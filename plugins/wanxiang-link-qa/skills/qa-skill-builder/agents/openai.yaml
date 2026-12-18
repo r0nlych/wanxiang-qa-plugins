@@ -1,0 +1,6 @@
+interface:
+  display_name: "自动化测试技能构建"
+  short_description: "盘点万象 Link 业务技能的测试数据和现有脚本，固化成可复用的自动化测试技能"
+  default_prompt: "使用 $qa-skill-builder 把我指定的万象 Link 业务技能做成现有插件里的自动化测试技能，复用自动备数和结果核验流程，先离线验证。"
+policy:
+  allow_implicit_invocation: true

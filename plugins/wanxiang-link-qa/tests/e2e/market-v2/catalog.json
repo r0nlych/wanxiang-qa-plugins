@@ -1,0 +1,5313 @@
+{
+  "dy-action": {
+    "id": "com.wanfan.dy-action",
+    "name": "抖音Agent互动助手",
+    "version": "2.0.0",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-action/skill.json",
+    "hash": "960b7f9a07f145e7a1d5bbdb646a26cdf8cf1b9d36cf5b4dd7e9b9d3fb579334",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "task",
+          "import",
+          "manual"
+        ],
+        "defaultValue": "task"
+      },
+      {
+        "type": "task-source-picker",
+        "required": true,
+        "key": "sourceTask",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "task"
+          }
+        ]
+      },
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx",
+          "csv",
+          "txt"
+        ],
+        "key": "sourceFile",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "text-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "targetUrls",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "isFollow",
+        "defaultValue": false
+      },
+      {
+        "type": "switch",
+        "key": "isDigg",
+        "defaultValue": false
+      },
+      {
+        "type": "switch",
+        "key": "isComment",
+        "defaultValue": false
+      },
+      {
+        "type": "textarea",
+        "key": "commentCorpus"
+      },
+      {
+        "type": "switch",
+        "key": "isMsg",
+        "defaultValue": false
+      },
+      {
+        "type": "textarea",
+        "key": "msgCorpus"
+      },
+      {
+        "type": "radio",
+        "key": "pressType",
+        "options": [
+          "insert",
+          "type"
+        ],
+        "defaultValue": "type"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 60,
+        "key": "minIntervalSec",
+        "defaultValue": 3
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 120,
+        "key": "maxIntervalSec",
+        "defaultValue": 8
+      }
+    ],
+    "tables": {
+      "interactions": [
+        "target_url",
+        "is_follow",
+        "is_digg",
+        "is_comment",
+        "comment_text",
+        "is_msg",
+        "msg_text",
+        "status",
+        "message"
+      ],
+      "results": [
+        "kind",
+        "status"
+      ]
+    },
+    "documents": false
+  },
+  "dy-author": {
+    "id": "com.wanfan.dy-author",
+    "name": "抖音作者作品意向匹配",
+    "version": "2.0.0",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-author/skill.json",
+    "hash": "519d48403a38da67161686be97eb0b6ed64398e5c00cef3c94618f1a0ef39950",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "import",
+          "manual"
+        ],
+        "defaultValue": "import"
+      },
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx",
+          "csv",
+          "txt"
+        ],
+        "key": "sourceFile",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "text-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "authorUrls",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "triggerKeywords"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "key": "targetCount",
+        "defaultValue": 20
+      },
+      {
+        "type": "tabs",
+        "key": "kwsNoType",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "blockKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "blockCommentKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "blockNameKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "select-month",
+        "key": "publishDate"
+      },
+      {
+        "type": "switch",
+        "key": "includeTopVideos",
+        "defaultValue": true
+      },
+      {
+        "type": "multiselect",
+        "key": "ipList"
+      },
+      {
+        "type": "user-activity-time",
+        "key": "userActivityTime",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": {
+          "active": "0",
+          "active_num": "0"
+        }
+      },
+      {
+        "type": "switch",
+        "key": "dedupCustomer",
+        "defaultValue": true
+      },
+      {
+        "type": "hidden",
+        "key": "maxCommentLoops",
+        "defaultValue": 0
+      },
+      {
+        "type": "hidden",
+        "key": "maxVideosPerAuthor",
+        "defaultValue": 0
+      },
+      {
+        "type": "hidden",
+        "key": "filterAuthorComment",
+        "defaultValue": true
+      }
+    ],
+    "tables": {
+      "videos": [
+        "title",
+        "video_url",
+        "cover",
+        "avatar_url",
+        "nick_name",
+        "publish_time",
+        "duration",
+        "digg",
+        "comment",
+        "collect",
+        "forward",
+        "author_url",
+        "is_top"
+      ],
+      "comments": [
+        "nickname",
+        "avatar_url",
+        "signature",
+        "content",
+        "matched_keyword",
+        "phone",
+        "wechat",
+        "author_url",
+        "video_url",
+        "ip_label",
+        "publish_time"
+      ],
+      "results": [
+        "kind",
+        "video_id"
+      ]
+    },
+    "documents": false
+  },
+  "dy-keyword-author": {
+    "id": "com.wanfan.dy-keyword-author",
+    "name": "抖音行业词作者集",
+    "version": "2.0.0",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-keyword-author/skill.json",
+    "hash": "0fb23bf8a7b9f25bce777f41adeb196710e2a56616a07e72ff0044fc2cddbb37",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "keywords",
+        "required": true,
+        "key": "keywords"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "key": "targetCount",
+        "defaultValue": 20
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNo"
+      },
+      {
+        "type": "radio",
+        "key": "sortOrder",
+        "options": [
+          "0",
+          "1",
+          "2"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "filterDays",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "switch",
+        "key": "average",
+        "defaultValue": false
+      },
+      {
+        "type": "switch",
+        "key": "dedupCustomer",
+        "defaultValue": true
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "maxPages",
+        "defaultValue": 0
+      }
+    ],
+    "tables": {
+      "videos": [
+        "title",
+        "video_url",
+        "cover",
+        "nick_name",
+        "avatar_url",
+        "publish_time",
+        "duration",
+        "digg",
+        "comment",
+        "collect",
+        "forward",
+        "keyword",
+        "author_url"
+      ],
+      "authors": [
+        "nick_name",
+        "avatar_url",
+        "uid",
+        "signature",
+        "ip_label",
+        "gender",
+        "fans_num",
+        "follow_num",
+        "digg_num",
+        "video_num",
+        "wechat",
+        "phone",
+        "author_url",
+        "video_url",
+        "keyword",
+        "profile_enriched"
+      ],
+      "results": [
+        "keyword"
+      ]
+    },
+    "documents": false
+  },
+  "dy-keyword-user": {
+    "id": "com.wanfan.dy-keyword-user",
+    "name": "抖音行业词用户集",
+    "version": "2.0.0",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-keyword-user/skill.json",
+    "hash": "5b6d90cae999085213778ddc6d9ca5606c0203ef6cc00b903e89f59079faac15",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "keywords",
+        "required": true,
+        "key": "keywords"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "key": "targetCount",
+        "defaultValue": 20
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNo"
+      },
+      {
+        "type": "radio",
+        "key": "followerRange",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "userType",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "switch",
+        "key": "average",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "key": "dedupCustomer",
+        "defaultValue": true
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "maxPages",
+        "defaultValue": 0
+      }
+    ],
+    "tables": {
+      "users": [
+        "nick_name",
+        "avatar_url",
+        "uid",
+        "signature",
+        "follower_count",
+        "total_favorited",
+        "custom_verify",
+        "enterprise_verify_reason",
+        "wechat",
+        "phone",
+        "author_url",
+        "keyword"
+      ],
+      "results": [
+        "keyword"
+      ]
+    },
+    "documents": false
+  },
+  "dy-keyword": {
+    "id": "com.wanfan.dy-keyword",
+    "name": "抖音行业词作品意向匹配",
+    "version": "9.2.0",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-keyword/skill.json",
+    "hash": "c4003f8017a18160b5a894b77a69cff3834a6853ea2501c49c85e58c45cda241",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "keywords",
+        "required": true,
+        "key": "keywords"
+      },
+      {
+        "type": "keywords",
+        "key": "triggerKeywords"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "key": "targetCount",
+        "defaultValue": 20
+      },
+      {
+        "type": "tabs",
+        "key": "kwsNoType",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNo",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNoComment",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNoName",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "radio",
+        "key": "videoType",
+        "options": [
+          "0",
+          "1",
+          "2"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "sortOrder",
+        "options": [
+          "0",
+          "1",
+          "2"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "filterDays",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "features",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "multiselect",
+        "key": "ipList"
+      },
+      {
+        "type": "switch",
+        "key": "average",
+        "defaultValue": false
+      },
+      {
+        "type": "user-activity-time",
+        "key": "userActivityTime",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": {
+          "active": "0",
+          "active_num": "0"
+        }
+      },
+      {
+        "type": "switch",
+        "key": "dedupCustomer",
+        "defaultValue": false
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "maxPages",
+        "defaultValue": 0
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "maxCommentLoops",
+        "defaultValue": 0
+      }
+    ],
+    "tables": {
+      "video": [
+        "video_id",
+        "title",
+        "video_url",
+        "cover",
+        "avatar_url",
+        "nick_name",
+        "publish_time",
+        "duration",
+        "digg",
+        "comment",
+        "collect",
+        "forward",
+        "keyword",
+        "author_url"
+      ],
+      "custom": [
+        "nick_name",
+        "avatar_url",
+        "signature",
+        "ip_label",
+        "comment",
+        "comment_time",
+        "comment_count",
+        "trigger_text",
+        "wechat",
+        "phone",
+        "author_url",
+        "video_id",
+        "video_url",
+        "keyword"
+      ],
+      "results": [
+        "kind",
+        "keyword",
+        "video_id"
+      ]
+    },
+    "documents": false
+  },
+  "dy-monitor-user": {
+    "id": "com.wanfan.dy-monitor-user",
+    "name": "抖音作者新评速递",
+    "version": "2.0.0",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-monitor-user/skill.json",
+    "hash": "960e28b45cd660db46b6e166dd8e452ed9f59a05b195b862f1c3cd6b0f7b6140",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "authorUrl"
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "max": 20,
+        "key": "tracedNum",
+        "defaultValue": 3
+      },
+      {
+        "type": "keywords",
+        "key": "triggerKeywords"
+      },
+      {
+        "type": "tabs",
+        "key": "kwsNoType",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNo",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNoComment",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNoName",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "multiselect",
+        "key": "ipList"
+      },
+      {
+        "type": "switch",
+        "key": "dedupCustomer",
+        "defaultValue": false
+      },
+      {
+        "type": "slider",
+        "min": 60,
+        "max": 86400,
+        "key": "intervalSec",
+        "defaultValue": 1800
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "maxRounds",
+        "defaultValue": 0
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 50,
+        "key": "maxTrackedVideos",
+        "defaultValue": 20
+      },
+      {
+        "type": "slider",
+        "min": 0,
+        "max": 600,
+        "key": "commentScrollSeconds",
+        "defaultValue": 60
+      },
+      {
+        "type": "number",
+        "min": 10,
+        "max": 1000,
+        "key": "maxCommentPages",
+        "defaultValue": 200
+      },
+      {
+        "type": "select",
+        "key": "videoNotFoundAction",
+        "options": [
+          "backoff",
+          "skip",
+          "stop"
+        ],
+        "defaultValue": "backoff"
+      },
+      {
+        "type": "text",
+        "key": "email"
+      }
+    ],
+    "tables": {
+      "monitor_videos": [
+        "round",
+        "title",
+        "video_url",
+        "cover",
+        "digg",
+        "comment",
+        "collect",
+        "forward",
+        "duration",
+        "topics",
+        "publish_time",
+        "is_new",
+        "nick_name",
+        "avatar_url",
+        "author_url",
+        "create_time"
+      ],
+      "monitor_comments": [
+        "round",
+        "nick_name",
+        "avatar_url",
+        "author_url",
+        "signature",
+        "ip_label",
+        "comment",
+        "trigger_text",
+        "wechat",
+        "phone",
+        "comment_time",
+        "video_url",
+        "create_time"
+      ]
+    },
+    "documents": false
+  },
+  "dy-monitor": {
+    "id": "com.wanfan.dy-monitor",
+    "name": "抖音新评速递",
+    "version": "0.5.11",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-monitor/skill.json",
+    "hash": "e1459ff91222e7b0bb6a0a48623e0249a94ce8597b0478f84b8af271bf154c2c",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "videoUrl"
+      },
+      {
+        "type": "text",
+        "key": "email"
+      },
+      {
+        "type": "select",
+        "key": "videoNotFoundAction",
+        "options": [
+          "backoff",
+          "stop",
+          "skip"
+        ],
+        "defaultValue": "backoff"
+      },
+      {
+        "type": "slider",
+        "min": 0,
+        "max": 600,
+        "key": "commentScrollSeconds",
+        "defaultValue": 60
+      },
+      {
+        "type": "number",
+        "min": 10,
+        "max": 1000,
+        "key": "maxCommentPages",
+        "defaultValue": 200
+      },
+      {
+        "type": "slider",
+        "min": 60,
+        "max": 3600,
+        "key": "intervalSec",
+        "defaultValue": 600
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "maxRounds",
+        "defaultValue": 0
+      }
+    ],
+    "tables": {
+      "monitor_videos": [
+        "round",
+        "title",
+        "video_url",
+        "cover",
+        "digg",
+        "comment",
+        "collect",
+        "forward",
+        "duration",
+        "topics",
+        "publish_time",
+        "nick_name",
+        "avatar_url",
+        "author_url",
+        "create_time",
+        "video_id",
+        "video_type"
+      ],
+      "monitor_comments": [
+        "cid",
+        "round",
+        "nick_name",
+        "avatar_url",
+        "author_url",
+        "signature",
+        "ip_label",
+        "comment",
+        "comment_time",
+        "create_time",
+        "video_id"
+      ],
+      "results": [
+        "kind",
+        "video_id"
+      ]
+    },
+    "documents": false
+  },
+  "dy-video-comment": {
+    "id": "com.douyin.video-comment",
+    "name": "抖音行业词作品评论助手",
+    "version": "2.0.0",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-video-comment/skill.json",
+    "hash": "9d44e8424184dda84aeee53c60b07fc3ab960972baf12d628fe38193531298ea",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "search",
+          "import"
+        ],
+        "defaultValue": "search"
+      },
+      {
+        "type": "keywords",
+        "key": "keywords",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "search"
+          }
+        ]
+      },
+      {
+        "type": "file-picker",
+        "extensions": [
+          "xlsx",
+          "csv",
+          "txt"
+        ],
+        "key": "sourceFile",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "content"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "key": "targetCount",
+        "defaultValue": 20
+      },
+      {
+        "type": "tabs",
+        "key": "kwsNoType",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "blockKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "blockCommentKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "blockNameKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "radio",
+        "key": "pressType",
+        "options": [
+          1,
+          0
+        ],
+        "defaultValue": 0
+      },
+      {
+        "type": "radio",
+        "key": "videoType",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": [
+              "",
+              "search"
+            ]
+          }
+        ],
+        "options": [
+          0,
+          1,
+          2
+        ],
+        "defaultValue": 0
+      },
+      {
+        "type": "radio",
+        "key": "filterDays",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": [
+              "",
+              "search"
+            ]
+          }
+        ],
+        "options": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "defaultValue": 0
+      },
+      {
+        "type": "radio",
+        "key": "features",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": [
+              "",
+              "search"
+            ]
+          }
+        ],
+        "options": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "defaultValue": 0
+      },
+      {
+        "type": "radio",
+        "key": "sortOrder",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": [
+              "",
+              "search"
+            ]
+          }
+        ],
+        "options": [
+          0,
+          1,
+          2
+        ],
+        "defaultValue": 0
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 100,
+        "key": "maxPages",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": [
+              "",
+              "search"
+            ]
+          }
+        ],
+        "defaultValue": 30
+      },
+      {
+        "type": "switch",
+        "key": "average",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": [
+              "",
+              "search"
+            ]
+          }
+        ],
+        "defaultValue": true
+      },
+      {
+        "type": "number",
+        "min": 2,
+        "max": 60,
+        "key": "minIntervalSec",
+        "defaultValue": 5
+      },
+      {
+        "type": "number",
+        "min": 5,
+        "max": 120,
+        "key": "maxIntervalSec",
+        "defaultValue": 10
+      }
+    ],
+    "tables": {
+      "videos": [
+        "video_id",
+        "title",
+        "nick_name",
+        "content",
+        "kw_text",
+        "publish_time",
+        "video_url",
+        "cover",
+        "status"
+      ],
+      "results": [
+        "kind",
+        "video_id"
+      ]
+    },
+    "documents": false
+  },
+  "dy-video": {
+    "id": "com.wanfan.dy-video",
+    "name": "抖音精准作品意向匹配",
+    "version": "2.0.0",
+    "driver": "browser",
+    "manifest": "skills/browser/douyin/dy-video/skill.json",
+    "hash": "365a4df61db6c45f276b07816658d80363701ef2a72e97b32729ecef1dd506b7",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "import",
+          "manual"
+        ],
+        "defaultValue": "import"
+      },
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx",
+          "csv",
+          "txt"
+        ],
+        "key": "sourceFile",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "text-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "videoUrls",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "triggerKeywords"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "key": "targetCount",
+        "defaultValue": 20
+      },
+      {
+        "type": "tabs",
+        "key": "kwsNoType",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "blockKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "blockCommentKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "blockNameKeywords",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "multiselect",
+        "key": "ipList"
+      },
+      {
+        "type": "user-activity-time",
+        "key": "userActivityTime",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": {
+          "active": "0",
+          "active_num": "0"
+        }
+      },
+      {
+        "type": "switch",
+        "key": "dedupCustomer",
+        "defaultValue": true
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "maxCommentLoops",
+        "defaultValue": 0
+      }
+    ],
+    "tables": {
+      "videos": [
+        "title",
+        "video_url",
+        "cover",
+        "avatar_url",
+        "nick_name",
+        "publish_time",
+        "duration",
+        "digg",
+        "comment",
+        "collect",
+        "forward",
+        "author_url"
+      ],
+      "comments": [
+        "nickname",
+        "avatar_url",
+        "signature",
+        "content",
+        "matched_keyword",
+        "phone",
+        "wechat",
+        "author_url",
+        "video_url",
+        "ip_label",
+        "publish_time"
+      ],
+      "results": [
+        "kind",
+        "video_id"
+      ]
+    },
+    "documents": false
+  },
+  "xhs-action": {
+    "id": "com.worker3.xhs-action",
+    "name": "小红书Agent互动助手",
+    "version": "2.0.1",
+    "driver": "browser",
+    "manifest": "skills/browser/xhs/xhs-action/skill.json",
+    "hash": "12967dc7295a8730d777cfe64e761c0322579b039cee6f5e0e933b079d5b1228",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "task",
+          "import",
+          "manual"
+        ],
+        "defaultValue": "import"
+      },
+      {
+        "type": "task-source-picker",
+        "required": true,
+        "key": "sourceTask",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "task"
+          }
+        ]
+      },
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx",
+          "csv",
+          "txt"
+        ],
+        "key": "sourceFile",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "text-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "targetUrls",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "enableLike",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "key": "enableComment",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "key": "enableFollow",
+        "defaultValue": false
+      },
+      {
+        "type": "textarea",
+        "key": "commentTemplates"
+      },
+      {
+        "type": "switch",
+        "key": "enableMsg",
+        "defaultValue": false
+      },
+      {
+        "type": "textarea",
+        "key": "msgTemplates"
+      },
+      {
+        "type": "number",
+        "min": 5,
+        "max": 180,
+        "key": "minDelaySec",
+        "defaultValue": 20
+      },
+      {
+        "type": "number",
+        "min": 5,
+        "max": 180,
+        "key": "maxDelaySec",
+        "defaultValue": 40
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "max": 50,
+        "key": "restEveryN",
+        "defaultValue": 5
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "max": 300,
+        "key": "restDurationSec",
+        "defaultValue": 45
+      }
+    ],
+    "tables": {
+      "xhs_actions": [
+        "target_url",
+        "author_id",
+        "author_name",
+        "is_liked",
+        "is_commented",
+        "is_followed",
+        "is_msg",
+        "comment_text",
+        "msg_text",
+        "note_url",
+        "status",
+        "remark",
+        "created_at"
+      ]
+    },
+    "documents": false
+  },
+  "xhs-author": {
+    "id": "com.worker3.xhs-author",
+    "name": "小红书作者作品意向匹配",
+    "version": "2.0.1",
+    "driver": "browser",
+    "manifest": "skills/browser/xhs/xhs-author/skill.json",
+    "hash": "467c77f5848d8357b42aac3a6b26b306060e8200c969a2c20ac49b25e03f0809",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "import",
+          "manual"
+        ],
+        "defaultValue": "import"
+      },
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx",
+          "csv",
+          "txt"
+        ],
+        "key": "sourceFile",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "text-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "targetUrls",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_filter"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 10
+      },
+      {
+        "type": "tabs",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "select-month",
+        "key": "filter_date"
+      },
+      {
+        "type": "multiselect",
+        "key": "ip_list"
+      },
+      {
+        "type": "user-activity-time",
+        "key": "user_activity_time",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": {
+          "active": "0",
+          "active_num": "0"
+        }
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      }
+    ],
+    "tables": {
+      "xhs_author_notes": [
+        "nick_name",
+        "author_url",
+        "video_url",
+        "title",
+        "cover",
+        "digg",
+        "comment",
+        "collect",
+        "forward",
+        "user_id",
+        "video_id",
+        "create_time"
+      ],
+      "xhs_author_comments": [
+        "video_url",
+        "avatar_url",
+        "nick_name",
+        "uid",
+        "signature",
+        "author_url",
+        "trigger_text",
+        "comment",
+        "ip_label",
+        "gender_text",
+        "age",
+        "digg_num",
+        "follow_num",
+        "fans_num",
+        "wechat",
+        "mobile",
+        "video_id",
+        "comment_count",
+        "user_id",
+        "create_time"
+      ],
+      "summary": [
+        "note_count",
+        "match_count"
+      ]
+    },
+    "documents": false
+  },
+  "xhs-keyword-author": {
+    "id": "com.worker3.xhs-keyword-author",
+    "name": "小红书行业词作者集",
+    "version": "2.0.1",
+    "driver": "browser",
+    "manifest": "skills/browser/xhs/xhs-keyword-author/skill.json",
+    "hash": "6c84159fb749ddefc577423258955987bb9140f7f6671e8941d50e8b4ff1d940",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "keywords",
+        "required": true,
+        "key": "kw"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no"
+      },
+      {
+        "type": "radio",
+        "key": "press_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "radio",
+        "key": "video_type",
+        "options": [
+          "0",
+          "1",
+          "2"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "filter_days",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "filter_view",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "sort_order",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      },
+      {
+        "type": "number",
+        "key": "kws_no_type",
+        "defaultValue": 1
+      },
+      {
+        "type": "textarea",
+        "key": "kws_no_name"
+      },
+      {
+        "type": "textarea",
+        "key": "kws_no_comment"
+      },
+      {
+        "type": "number",
+        "key": "platform",
+        "defaultValue": 2
+      }
+    ],
+    "tables": {
+      "video": [
+        "video_id",
+        "title",
+        "cover",
+        "video_url",
+        "nick_name",
+        "digg",
+        "comment",
+        "collect",
+        "ip_label",
+        "kw_text"
+      ],
+      "author": [
+        "user_id",
+        "nick_name",
+        "avatar_url",
+        "author_url",
+        "signature",
+        "ip_label",
+        "gender",
+        "fans_num",
+        "follow_num",
+        "digg_num",
+        "mobile",
+        "wechat",
+        "video_url",
+        "kw_text"
+      ],
+      "summary": [
+        "note_count",
+        "match_count"
+      ]
+    },
+    "documents": false
+  },
+  "xhs-keyword-comment": {
+    "id": "com.worker3.xhs-keyword-comment",
+    "name": "小红书笔记评论助手",
+    "version": "2.0.1",
+    "driver": "browser",
+    "manifest": "skills/browser/xhs/xhs-keyword-comment/skill.json",
+    "hash": "30f025059a2f22dda2d84541cb8be761feeb6baef6ac1ab06ac34f168c8675e4",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "keywords",
+        "required": true,
+        "key": "kw"
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "content"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 30,
+        "key": "end_num",
+        "defaultValue": 1
+      },
+      {
+        "type": "tabs",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "radio",
+        "key": "press_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "radio",
+        "key": "video_type",
+        "options": [
+          "0",
+          "1",
+          "2"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "filter_days",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "filter_view",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "radio",
+        "key": "sort_order",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "number",
+        "min": 5,
+        "max": 300,
+        "key": "min_rand_time",
+        "defaultValue": 120
+      },
+      {
+        "type": "number",
+        "min": 10,
+        "max": 600,
+        "key": "max_rand_time",
+        "defaultValue": 240
+      }
+    ],
+    "tables": {
+      "video": [
+        "kw_text",
+        "video_id",
+        "title",
+        "nick_name",
+        "content",
+        "video_url",
+        "status",
+        "created_at"
+      ]
+    },
+    "documents": false
+  },
+  "xhs-monitor-user": {
+    "id": "com.worker3.xhs-monitor-user",
+    "name": "小红书作者动态速递",
+    "version": "2.0.1",
+    "driver": "browser",
+    "manifest": "skills/browser/xhs/xhs-monitor-user/skill.json",
+    "hash": "172998e5a9aec318b2b074a62ebfc38e0fbcea8a6b5c9b5c9ea92f15ac6c5e2d",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "author_url"
+      },
+      {
+        "type": "keywords",
+        "key": "kws_filter"
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "max": 20,
+        "key": "traced_num",
+        "defaultValue": 0
+      },
+      {
+        "type": "tabs",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "multiselect",
+        "key": "ip_list"
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      },
+      {
+        "type": "slider",
+        "min": 60,
+        "max": 86400,
+        "key": "intervalSec",
+        "defaultValue": 3600
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "max": 1000,
+        "key": "maxRounds",
+        "defaultValue": 0
+      },
+      {
+        "type": "text",
+        "key": "email"
+      }
+    ],
+    "tables": {
+      "video": [
+        "round",
+        "title",
+        "video_url",
+        "cover",
+        "digg",
+        "comment",
+        "collect",
+        "publish_time",
+        "nick_name",
+        "avatar_url",
+        "author_url",
+        "create_time"
+      ],
+      "custom": [
+        "round",
+        "nick_name",
+        "avatar_url",
+        "comment",
+        "trigger_text",
+        "comment_time",
+        "ip_label",
+        "author_url",
+        "video_url",
+        "create_time"
+      ],
+      "summary": [
+        "round",
+        "note_count",
+        "match_count"
+      ]
+    },
+    "documents": false
+  },
+  "xhs-monitor-video": {
+    "id": "com.worker3.xhs-monitor-video",
+    "name": "小红书新评速递",
+    "version": "2.0.1",
+    "driver": "browser",
+    "manifest": "skills/browser/xhs/xhs-monitor-video/skill.json",
+    "hash": "e8dd9f8fc936e43e485e20bce65583438a4730563ba0edf48c958e21145ba00d",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "video_url"
+      },
+      {
+        "type": "text",
+        "key": "email"
+      },
+      {
+        "type": "slider",
+        "min": 60,
+        "max": 3600,
+        "key": "intervalSec",
+        "defaultValue": 600
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "max": 1000,
+        "key": "maxRounds",
+        "defaultValue": 0
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 200,
+        "key": "max_comment_pages",
+        "defaultValue": 200
+      },
+      {
+        "type": "switch",
+        "key": "is_first",
+        "defaultValue": false
+      }
+    ],
+    "tables": {
+      "video": [
+        "round",
+        "title",
+        "video_url",
+        "cover",
+        "digg",
+        "comment",
+        "collect",
+        "forward",
+        "duration",
+        "topics",
+        "publish_time",
+        "nick_name",
+        "avatar_url",
+        "author_url",
+        "create_time"
+      ],
+      "custom": [
+        "round",
+        "nick_name",
+        "avatar_url",
+        "comment",
+        "comment_time",
+        "ip_label",
+        "author_url",
+        "create_time"
+      ],
+      "summary": [
+        "round",
+        "note_count",
+        "match_count"
+      ]
+    },
+    "documents": false
+  },
+  "xhs-video": {
+    "id": "com.worker3.xhs-video",
+    "name": "小红书精准作品意向匹配",
+    "version": "2.0.1",
+    "driver": "browser",
+    "manifest": "skills/browser/xhs/xhs-video/skill.json",
+    "hash": "36be61e4b8853ca3d7819eccb902d5eecaf545259b8f4fb7571675b0c0576c91",
+    "inputs": [
+      {
+        "type": "browser-picker",
+        "required": true,
+        "key": "browser"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "import",
+          "manual"
+        ],
+        "defaultValue": "import"
+      },
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx",
+          "csv",
+          "txt"
+        ],
+        "key": "sourceFile",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "text-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "video_urls",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "triggerWords"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "key": "targetCount",
+        "defaultValue": 20
+      },
+      {
+        "type": "tabs",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "multiselect",
+        "key": "ip_list"
+      },
+      {
+        "type": "user-activity-time",
+        "key": "user_activity_time",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "defaultValue": {
+          "active": "0",
+          "active_num": "0"
+        }
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      }
+    ],
+    "tables": {
+      "xhs_video_notes": [
+        "note_id",
+        "title",
+        "desc",
+        "author_name",
+        "author_id",
+        "liked_count",
+        "comments_count",
+        "url",
+        "cover_url",
+        "created_at"
+      ],
+      "xhs_video_comments": [
+        "nickname",
+        "avatar",
+        "matched_word",
+        "content",
+        "ip_location",
+        "phone",
+        "wechat",
+        "is_intent",
+        "created_at"
+      ],
+      "summary": [
+        "note_count",
+        "match_count"
+      ]
+    },
+    "documents": false
+  },
+  "sph-action": {
+    "id": "com.wanfan.sph-action",
+    "name": "视频号批量互动助手",
+    "version": "2.0.0",
+    "driver": "video",
+    "manifest": "skills/python/sph/action/skill.json",
+    "hash": "1c7370ed34cbb1b152d17f08b98f6cd8e8687c504557df64b813d901c120dec7",
+    "inputs": [
+      {
+        "type": "checkbox",
+        "key": "is_digg",
+        "defaultValue": false
+      },
+      {
+        "type": "checkbox",
+        "key": "is_follow",
+        "defaultValue": false
+      },
+      {
+        "type": "checkbox",
+        "key": "is_msg",
+        "defaultValue": false
+      },
+      {
+        "type": "input-list",
+        "maxLength": 150,
+        "required": true,
+        "key": "content",
+        "when": [
+          {
+            "key": "is_msg",
+            "value": [
+              "true",
+              "1"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "key": "rand_time_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "2"
+      },
+      {
+        "type": "slider",
+        "min": 1,
+        "max": 10,
+        "key": "zxjg"
+      },
+      {
+        "type": "task-source-picker",
+        "required": true,
+        "key": "task_source"
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "uid",
+        "avatar_url",
+        "nick_name",
+        "signature",
+        "ip_label",
+        "author_url",
+        "is_digg",
+        "is_follow",
+        "is_msg",
+        "comment_video_url",
+        "status",
+        "msg",
+        "comment",
+        "comment_time"
+      ]
+    },
+    "documents": false
+  },
+  "sph-author": {
+    "id": "com.wanfan.sph-author",
+    "name": "视频号作者作品意向匹配",
+    "version": "2.0.0",
+    "driver": "video",
+    "manifest": "skills/python/sph/author/skill.json",
+    "hash": "8c6d9daeb6b146915bbb9326bdc14bcbd1ba370d119d8a4252fb4165d913cbf2",
+    "inputs": [
+      {
+        "type": "input-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "author_url"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_filter"
+      },
+      {
+        "type": "select-area",
+        "key": "ip_list",
+        "options": [
+          "河北",
+          "山西",
+          "辽宁",
+          "吉林",
+          "黑龙江",
+          "江苏",
+          "浙江",
+          "安徽",
+          "福建",
+          "江西",
+          "山东",
+          "河南",
+          "湖北",
+          "湖南",
+          "广东",
+          "海南",
+          "四川",
+          "贵州",
+          "云南",
+          "陕西",
+          "甘肃",
+          "青海",
+          "台湾",
+          "内蒙古",
+          "广西",
+          "西藏",
+          "宁夏",
+          "新疆",
+          "北京",
+          "天津",
+          "上海",
+          "重庆",
+          "香港",
+          "澳门"
+        ]
+      },
+      {
+        "type": "select-num",
+        "key": "active",
+        "options": [
+          "0",
+          "3",
+          "1",
+          "2"
+        ],
+        "defaultValue": "0"
+      },
+      {
+        "type": "hidden",
+        "key": "active_num",
+        "defaultValue": 1
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      },
+      {
+        "type": "radio",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "uid",
+        "avatar_url",
+        "nick_name",
+        "signature",
+        "trigger_text",
+        "comment",
+        "comment_count",
+        "ip_label",
+        "comment_time",
+        "video_url",
+        "author_url",
+        "digg",
+        "create_time"
+      ],
+      "summary": [
+        "collected",
+        "works"
+      ]
+    },
+    "documents": false
+  },
+  "sph-keyword": {
+    "id": "com.wanfan.sph-keyword",
+    "name": "视频号行业词作品意向匹配",
+    "version": "2.0.0",
+    "driver": "video",
+    "manifest": "skills/python/sph/keyword/skill.json",
+    "hash": "c8f45e3991deb71e409cfac466e9e32477c287e75322e01bb910aacd08840a33",
+    "inputs": [
+      {
+        "type": "keywords",
+        "maxLength": 250,
+        "maxItems": 250,
+        "required": true,
+        "key": "kw"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_filter"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      },
+      {
+        "type": "select-area",
+        "key": "ip_list",
+        "options": [
+          "河北",
+          "山西",
+          "辽宁",
+          "吉林",
+          "黑龙江",
+          "江苏",
+          "浙江",
+          "安徽",
+          "福建",
+          "江西",
+          "山东",
+          "河南",
+          "湖北",
+          "湖南",
+          "广东",
+          "海南",
+          "四川",
+          "贵州",
+          "云南",
+          "陕西",
+          "甘肃",
+          "青海",
+          "台湾",
+          "内蒙古",
+          "广西",
+          "西藏",
+          "宁夏",
+          "新疆",
+          "北京",
+          "天津",
+          "上海",
+          "重庆",
+          "香港",
+          "澳门"
+        ]
+      },
+      {
+        "type": "user-activity-time",
+        "key": "active",
+        "options": [
+          "0",
+          "3",
+          "1",
+          "2"
+        ],
+        "defaultValue": {
+          "active": "0",
+          "active_num": 1
+        }
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no"
+      }
+    ],
+    "tables": {
+      "video": [
+        "kw_text",
+        "title",
+        "nick_name",
+        "avatar_url",
+        "author_url",
+        "video_url",
+        "create_time"
+      ],
+      "custom": [
+        "id",
+        "kw_text",
+        "uid",
+        "avatar_url",
+        "nick_name",
+        "trigger_text",
+        "comment",
+        "ip_label",
+        "comment_time",
+        "video_url",
+        "author_url",
+        "create_time"
+      ],
+      "summary": [
+        "collected",
+        "works"
+      ]
+    },
+    "documents": false
+  },
+  "sph-monitor": {
+    "id": "com.wanfan.sph-monitor",
+    "name": "视频号新评速递",
+    "version": "2.0.0",
+    "driver": "video",
+    "manifest": "skills/python/sph/monitor/skill.json",
+    "hash": "fc7437c188649049fb6d80827cc020951121c9b214b72e47acf4910e9e99cac2",
+    "inputs": [
+      {
+        "type": "input-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "url_origin"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_filter"
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "email"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 120,
+        "required": true,
+        "key": "request_duration",
+        "defaultValue": 3
+      },
+      {
+        "type": "select-area",
+        "key": "ip_list",
+        "options": [
+          "河北",
+          "山西",
+          "辽宁",
+          "吉林",
+          "黑龙江",
+          "江苏",
+          "浙江",
+          "安徽",
+          "福建",
+          "江西",
+          "山东",
+          "河南",
+          "湖北",
+          "湖南",
+          "广东",
+          "海南",
+          "四川",
+          "贵州",
+          "云南",
+          "陕西",
+          "甘肃",
+          "青海",
+          "台湾",
+          "内蒙古",
+          "广西",
+          "西藏",
+          "宁夏",
+          "新疆",
+          "北京",
+          "天津",
+          "上海",
+          "重庆",
+          "香港",
+          "澳门"
+        ]
+      },
+      {
+        "type": "radio",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "avatar_url",
+        "nick_name",
+        "video_url",
+        "author_url",
+        "trigger_text",
+        "is_follow",
+        "is_digg",
+        "is_comment",
+        "comment",
+        "comment_count",
+        "comment_time",
+        "is_send"
+      ],
+      "summary": [
+        "collected",
+        "works"
+      ]
+    },
+    "documents": false
+  },
+  "sph-post": {
+    "id": "com.wanfan.sph-post",
+    "name": "视频号行业词作者集",
+    "version": "2.0.0",
+    "driver": "video",
+    "manifest": "skills/python/sph/post/skill.json",
+    "hash": "9b7684659454c60e08a2424f2a7d839b38bc6c7bb04953fc0fedeb01453d8503",
+    "inputs": [
+      {
+        "type": "keywords",
+        "maxLength": 250,
+        "maxItems": 250,
+        "required": true,
+        "key": "kw"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "kw_text",
+        "avatar_url",
+        "nick_name",
+        "signature",
+        "ip_label",
+        "author_url",
+        "create_time"
+      ],
+      "summary": [
+        "collected",
+        "works"
+      ]
+    },
+    "documents": false
+  },
+  "sph-user": {
+    "id": "com.wanfan.sph-user",
+    "name": "视频号行业词用户集",
+    "version": "2.0.0",
+    "driver": "video",
+    "manifest": "skills/python/sph/user/skill.json",
+    "hash": "242e920db303dae780adad133e3459397cd8931c6e42481809f658a7e76af841",
+    "inputs": [
+      {
+        "type": "keywords",
+        "maxLength": 250,
+        "maxItems": 250,
+        "required": true,
+        "key": "kw"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 60,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "kw_text",
+        "avatar_url",
+        "nick_name",
+        "signature",
+        "ip_label",
+        "author_url",
+        "create_time"
+      ],
+      "summary": [
+        "collected",
+        "works"
+      ]
+    },
+    "documents": false
+  },
+  "sph-video": {
+    "id": "com.wanfan.sph-video",
+    "name": "视频号精准作品意向匹配",
+    "version": "2.0.0",
+    "driver": "video",
+    "manifest": "skills/python/sph/video/skill.json",
+    "hash": "2db17fcd659a736567900e30632bbe4edede8044231f3d0b59e4e57af7b58902",
+    "inputs": [
+      {
+        "type": "input-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "video_url"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_filter"
+      },
+      {
+        "type": "select-area",
+        "key": "ip_list",
+        "options": [
+          "河北",
+          "山西",
+          "辽宁",
+          "吉林",
+          "黑龙江",
+          "江苏",
+          "浙江",
+          "安徽",
+          "福建",
+          "江西",
+          "山东",
+          "河南",
+          "湖北",
+          "湖南",
+          "广东",
+          "海南",
+          "四川",
+          "贵州",
+          "云南",
+          "陕西",
+          "甘肃",
+          "青海",
+          "台湾",
+          "内蒙古",
+          "广西",
+          "西藏",
+          "宁夏",
+          "新疆",
+          "北京",
+          "天津",
+          "上海",
+          "重庆",
+          "香港",
+          "澳门"
+        ]
+      },
+      {
+        "type": "user-activity-time",
+        "key": "active",
+        "options": [
+          "0",
+          "3",
+          "1",
+          "2"
+        ],
+        "defaultValue": {
+          "active": "0",
+          "active_num": 1
+        }
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      },
+      {
+        "type": "radio",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "kw_text",
+        "uid",
+        "avatar_url",
+        "nick_name",
+        "signature",
+        "trigger_text",
+        "comment",
+        "ip_label",
+        "comment_time",
+        "video_url",
+        "author_url",
+        "create_time"
+      ],
+      "summary": [
+        "collected",
+        "works"
+      ]
+    },
+    "documents": false
+  },
+  "wechat-multi-launch": {
+    "id": "com.wanfan.wechat-multi-launch",
+    "name": "微信多开助手",
+    "version": "0.1.16",
+    "driver": "node",
+    "manifest": "skills/python/wechat/wechat-multi-launch/skill.json",
+    "hash": "dbcc6eadf7f50c3635ced065189558a0afbb3ae6961d0cccccc95d8698e67054",
+    "inputs": [
+      {
+        "type": "folder-picker",
+        "required": false,
+        "key": "wechatPath"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 7,
+        "required": true,
+        "key": "count",
+        "defaultValue": 3
+      }
+    ],
+    "tables": {
+      "results": [
+        "index",
+        "exe_name",
+        "wechat_exe",
+        "pid",
+        "status",
+        "detail"
+      ]
+    },
+    "documents": false
+  },
+  "wx-batch-contact-tags": {
+    "id": "com.wanfan.wx-batch-contact-tags",
+    "name": "批量客资标签标记",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-batch-contact-tags/skill.json",
+    "hash": "1efed7acb8507e8a961ed2f1fd2ebb44e93bc27fc078cc1768a7caa57a308400",
+    "inputs": [
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx"
+        ],
+        "key": "xlsx"
+      },
+      {
+        "type": "wechat-account",
+        "required": true,
+        "key": "account"
+      },
+      {
+        "type": "hotkey",
+        "key": "hotkey"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 100,
+        "maxItems": 50,
+        "required": false,
+        "key": "tags"
+      },
+      {
+        "type": "hidden",
+        "key": "replace_from"
+      },
+      {
+        "type": "number",
+        "min": 0.5,
+        "key": "delay",
+        "defaultValue": 2.0
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "idle_gate",
+        "defaultValue": 10.0
+      },
+      {
+        "type": "text",
+        "key": "data_dir"
+      },
+      {
+        "type": "folder-picker",
+        "key": "output_dir"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "wechat_id",
+        "nick_name",
+        "requested_tags",
+        "added_tags",
+        "final_tags"
+      ],
+      "tags": [
+        "account",
+        "wechat_id",
+        "nick_name",
+        "requested_tags",
+        "added_tags",
+        "final_tags",
+        "reason",
+        "status"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": true
+  },
+  "wx-batch-remark-edit": {
+    "id": "com.wanfan.wx-batch-remark-edit",
+    "name": "批量客资备注修改",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-batch-remark-edit/skill.json",
+    "hash": "a796eb2878052248b2090e7eac0d5ca3457dbc336aa9bb9a9f4184eb69ab47d1",
+    "inputs": [
+      {
+        "type": "radio",
+        "required": true,
+        "key": "action",
+        "options": [
+          "contacts",
+          "remark",
+          "export"
+        ],
+        "defaultValue": "contacts"
+      },
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx"
+        ],
+        "key": "xlsx"
+      },
+      {
+        "type": "checkbox",
+        "key": "friend_types",
+        "when": [
+          {
+            "key": "action",
+            "value": [
+              "remark",
+              "export"
+            ]
+          }
+        ],
+        "options": [
+          "deleted",
+          "blocked"
+        ]
+      },
+      {
+        "type": "radio",
+        "key": "remark_mode",
+        "when": [
+          {
+            "key": "action",
+            "value": [
+              "contacts",
+              "remark"
+            ]
+          }
+        ],
+        "options": [
+          "overwrite",
+          "prepend",
+          "append",
+          "clear"
+        ],
+        "defaultValue": "overwrite"
+      },
+      {
+        "type": "text",
+        "required": false,
+        "key": "text",
+        "when": [
+          {
+            "key": "action",
+            "value": [
+              "contacts",
+              "remark"
+            ]
+          },
+          {
+            "key": "remark_mode",
+            "value": [
+              "overwrite",
+              "prepend",
+              "append"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "wechat-name-shortcut",
+        "maxItems": 1,
+        "required": true,
+        "key": "accounts"
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "idle_gate",
+        "defaultValue": 5
+      },
+      {
+        "type": "number",
+        "min": 0.5,
+        "key": "delay",
+        "defaultValue": 1
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "wechat_id",
+        "nick_name",
+        "old_remark",
+        "remark"
+      ],
+      "remark_details": [
+        "account",
+        "wechat_id",
+        "nick_name",
+        "old_remark",
+        "remark",
+        "status",
+        "reason"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": true
+  },
+  "wx-batch-timeline": {
+    "id": "com.wanfan.wx-batch-timeline",
+    "name": "矩阵朋友圈分发",
+    "version": "4.6.2",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-batch-timeline/skill.json",
+    "hash": "2feb8a09e120ec4d532296875fcf807f253678b49ae45a52611278b75c15d6a9",
+    "inputs": [
+      {
+        "type": "form-group",
+        "required": true,
+        "key": "follows"
+      },
+      {
+        "type": "wechat-moments",
+        "required": true,
+        "key": "moments"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "publish_time"
+      ],
+      "publication": [
+        "account",
+        "content_index",
+        "status",
+        "fail_reason",
+        "publish_time"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": false
+  },
+  "wx-customer-intent": {
+    "id": "com.wanfan.wx-customer-intent",
+    "name": "微信客户意向智能分级",
+    "version": "4.7.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-customer-intent/skill.json",
+    "hash": "efd839b9df02d4741f4a82009ac38f2acda550fc58edf25de21958be1914506d",
+    "inputs": [
+      {
+        "type": "wechat-account",
+        "required": true,
+        "key": "account"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 64,
+        "maxItems": 20,
+        "required": false,
+        "key": "additional_accounts"
+      },
+      {
+        "type": "text",
+        "required": false,
+        "key": "calendar_month"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 365,
+        "required": false,
+        "key": "days",
+        "defaultValue": 7
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 50,
+        "required": false,
+        "key": "min_customer_msgs",
+        "defaultValue": 3
+      },
+      {
+        "type": "select",
+        "required": false,
+        "key": "llm_max_customers",
+        "options": [
+          "3",
+          "7",
+          "30"
+        ],
+        "defaultValue": "7"
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "kw_a"
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "kw_b"
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "kw_c"
+      },
+      {
+        "type": "form-group",
+        "maxItems": 20,
+        "required": false,
+        "key": "custom_defs"
+      },
+      {
+        "type": "text",
+        "required": false,
+        "key": "data_dir"
+      },
+      {
+        "type": "folder-picker",
+        "required": false,
+        "key": "output_dir"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "username",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "grade",
+        "customer_msgs",
+        "my_msgs",
+        "last_chat_time",
+        "industry"
+      ],
+      "intent": [
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "grade",
+        "customer_msgs",
+        "my_msgs",
+        "last_chat_time",
+        "industry",
+        "status"
+      ],
+      "excluded": [
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "grade",
+        "customer_msgs",
+        "my_msgs",
+        "last_chat_time",
+        "industry",
+        "status"
+      ],
+      "summary": [
+        "account",
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": true
+  },
+  "wx-delete-moments": {
+    "id": "com.wanfan.wx-delete-moments",
+    "name": "朋友圈周期清理",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-delete-moments/skill.json",
+    "hash": "0cf33070c05f337176be31d93609a0acf48cea71a95d20d8ec60db5626f6a2ee",
+    "inputs": [
+      {
+        "type": "wechat-name-shortcut",
+        "required": true,
+        "key": "accounts"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "date",
+        "execution_time"
+      ],
+      "deletion": [
+        "account",
+        "date",
+        "execution_time",
+        "status"
+      ],
+      "account_complete": [
+        "account",
+        "date",
+        "status"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": false
+  },
+  "wx-follow-timeline": {
+    "id": "com.wanfan.wx-follow-timeline",
+    "name": "朋友圈智能跟发",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-follow-timeline/skill.json",
+    "hash": "d991e88eeff0ec7a007f9d25c11aa52cb1e7015abe5948eec378b9a27280a0c6",
+    "inputs": [
+      {
+        "type": "form-group",
+        "required": true,
+        "key": "follows"
+      },
+      {
+        "type": "datetime-picker-end",
+        "required": true,
+        "key": "since"
+      },
+      {
+        "type": "datetime-picker",
+        "required": false,
+        "key": "until"
+      },
+      {
+        "type": "slider",
+        "min": 0,
+        "max": 20,
+        "key": "refresh_wait",
+        "defaultValue": 1
+      },
+      {
+        "type": "switch",
+        "key": "follow_one",
+        "defaultValue": false
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "target",
+        "sns_id",
+        "publish_time"
+      ],
+      "repost": [
+        "account",
+        "target",
+        "sns_id",
+        "publish_time",
+        "status"
+      ],
+      "summary": [
+        "account",
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": false
+  },
+  "wx-friend-check": {
+    "id": "com.wanfan.wechat-friend-check",
+    "name": "导出异常好友",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-friend-check/skill.json",
+    "hash": "de9017eb1e0d41d0daeebf3f7479240787616b43e2a732b4e67217b7f7c6c9f8",
+    "inputs": [
+      {
+        "type": "file-picker",
+        "required": true,
+        "extensions": [
+          "xlsx"
+        ],
+        "key": "xlsx"
+      },
+      {
+        "type": "radio",
+        "required": true,
+        "key": "action",
+        "options": [
+          "remark",
+          "export"
+        ],
+        "defaultValue": "remark"
+      },
+      {
+        "type": "checkbox",
+        "key": "friend_types",
+        "options": [
+          "deleted",
+          "blocked"
+        ]
+      },
+      {
+        "type": "radio",
+        "key": "remark_mode",
+        "when": [
+          {
+            "key": "action",
+            "value": "remark"
+          }
+        ],
+        "options": [
+          "overwrite",
+          "prepend",
+          "append"
+        ],
+        "defaultValue": "prepend"
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "text",
+        "when": [
+          {
+            "key": "action",
+            "value": "remark"
+          },
+          {
+            "key": "xlsx_match_state",
+            "value": "mismatch"
+          }
+        ]
+      },
+      {
+        "type": "wechat-name-shortcut",
+        "maxItems": 1,
+        "required": true,
+        "key": "accounts"
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "key": "idle_gate",
+        "defaultValue": 5
+      },
+      {
+        "type": "number",
+        "min": 0.5,
+        "key": "delay",
+        "defaultValue": 1
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "friend_status"
+      ],
+      "friend": [
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "friend_status",
+        "reason",
+        "status"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": true
+  },
+  "wx-invite-to-group": {
+    "id": "com.wanfan.wx-invite-to-group",
+    "name": "客群批量拉新助手",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-invite-to-group/skill.json",
+    "hash": "ecfe56a79cc070eb6c6534d8c6fa63dd1d78fccb15ad9b429bb87a784a9da268",
+    "inputs": [
+      {
+        "type": "file-picker",
+        "required": false,
+        "extensions": [
+          "xlsx"
+        ],
+        "key": "rosterFile"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 40,
+        "key": "batchSize",
+        "defaultValue": 5
+      },
+      {
+        "type": "number",
+        "min": 5,
+        "max": 60,
+        "key": "intervalSec",
+        "defaultValue": 10
+      },
+      {
+        "type": "json",
+        "required": false,
+        "key": "plan"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "group",
+        "wxid",
+        "nickname",
+        "selection",
+        "batch_index",
+        "chunk_index",
+        "stage",
+        "sel_count"
+      ],
+      "invitation": [
+        "account",
+        "group",
+        "wxid",
+        "nickname",
+        "selection",
+        "status",
+        "fail_reason",
+        "batch_index",
+        "chunk_index"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": false
+  },
+  "wx-kefu": {
+    "id": "com.wanfan.wx-kefu",
+    "name": "AI客服助手",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-kefu/skill.json",
+    "hash": "977f966a30f089f95d1244584bd95deb8bc3aa815027e17d13c255a6d28c2c6f",
+    "inputs": [
+      {
+        "type": "wechat-name-shortcut",
+        "required": true,
+        "key": "accounts"
+      },
+      {
+        "type": "number",
+        "required": false,
+        "key": "since"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 8640,
+        "required": false,
+        "key": "checks"
+      },
+      {
+        "type": "json",
+        "required": false,
+        "key": "reply"
+      },
+      {
+        "type": "switch",
+        "key": "enable_auto_reply",
+        "defaultValue": false
+      },
+      {
+        "type": "radio-group",
+        "required": true,
+        "key": "enable_knowledge_base",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          }
+        ],
+        "options": [
+          "true",
+          "false"
+        ],
+        "defaultValue": "false"
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "system_persona",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          },
+          {
+            "key": "enable_knowledge_base",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "kb-picker",
+        "required": true,
+        "key": "knowledge_base_name",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          },
+          {
+            "key": "enable_knowledge_base",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "form-group",
+        "required": true,
+        "key": "custom_rules",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          },
+          {
+            "key": "enable_knowledge_base",
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "type": "textarea",
+        "key": "fallback_reply",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          },
+          {
+            "key": "enable_knowledge_base",
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "enable_remark_filter",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          }
+        ],
+        "defaultValue": false
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 50,
+        "key": "remark_filter",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          },
+          {
+            "key": "enable_remark_filter",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "enable_label_filter",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          }
+        ],
+        "defaultValue": false
+      },
+      {
+        "type": "wechat-tags",
+        "maxLength": 50,
+        "maxItems": 50,
+        "key": "label_filter",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          },
+          {
+            "key": "enable_label_filter",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "include_chatrooms",
+        "when": [
+          {
+            "key": "enable_auto_reply",
+            "value": "true"
+          }
+        ],
+        "defaultValue": false
+      },
+      {
+        "type": "switch",
+        "key": "enable_greeting",
+        "defaultValue": false
+      },
+      {
+        "type": "input-list-file",
+        "maxItems": 3,
+        "required": true,
+        "key": "greeting_messages",
+        "when": [
+          {
+            "key": "enable_greeting",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "key": "detection_interval_seconds",
+        "defaultValue": 10
+      },
+      {
+        "type": "number",
+        "min": 0.5,
+        "key": "delay",
+        "defaultValue": 2.5
+      },
+      {
+        "type": "text",
+        "key": "data_dir"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "username",
+        "wechat_id",
+        "nick_name",
+        "message_ref",
+        "latest_type",
+        "latest_time",
+        "sent_count"
+      ],
+      "session": [
+        "account",
+        "username",
+        "wechat_id",
+        "nick_name",
+        "message_ref",
+        "latest_type",
+        "latest_time",
+        "status"
+      ],
+      "reply": [
+        "account",
+        "username",
+        "message_ref",
+        "sent_count",
+        "status"
+      ],
+      "summary": [
+        "account",
+        "status",
+        "count",
+        "sent_count",
+        "summary"
+      ]
+    },
+    "documents": false
+  },
+  "wx-moments-activate-new": {
+    "id": "com.wanfan.wx-activate",
+    "name": "微信朋友圈客资激活",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-moments-activate-new/skill.json",
+    "hash": "4ec84272c89fc239a84182a0b1ae0f5f726528f79abb2e36b09b198532248499",
+    "inputs": [
+      {
+        "type": "wechat-name-shortcut",
+        "required": true,
+        "key": "accounts"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "wechat",
+          "manual",
+          "import"
+        ],
+        "defaultValue": "wechat"
+      },
+      {
+        "type": "wechat-contacts",
+        "required": false,
+        "key": "target_wechats",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "wechat"
+          }
+        ]
+      },
+      {
+        "type": "wechat-contacts",
+        "required": false,
+        "key": "target_nicknames",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "wechat-contacts",
+        "required": false,
+        "key": "target_remarks",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "wechat-tags",
+        "required": false,
+        "key": "target_labels",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "file-picker",
+        "required": false,
+        "extensions": [
+          "xlsx"
+        ],
+        "key": "excel_file",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "enable_like",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "key": "enable_comment",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "key": "enable_dm",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "key": "enable_image_vision",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "key": "enable_video_vision",
+        "defaultValue": true
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "dm_persona",
+        "when": [
+          {
+            "key": "enable_dm",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "required": true,
+        "key": "time_range",
+        "options": [
+          "today",
+          "yesterday",
+          "before_yesterday"
+        ],
+        "defaultValue": "yesterday"
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "system_persona",
+        "when": [
+          {
+            "key": "enable_comment",
+            "value": "true"
+          }
+        ]
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "friend_wechat",
+        "friend_name",
+        "post_uid",
+        "post_time",
+        "like_result",
+        "comment_result",
+        "comment_content",
+        "dm_result",
+        "dm_content",
+        "like_time",
+        "comment_time",
+        "dm_time",
+        "fail_reason"
+      ],
+      "activations": [
+        "account",
+        "friend_wechat",
+        "friend_name",
+        "post_uid",
+        "post_time",
+        "like_result",
+        "comment_result",
+        "comment_content",
+        "dm_result",
+        "dm_content",
+        "like_time",
+        "comment_time",
+        "dm_time",
+        "status",
+        "fail_reason"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": false
+  },
+  "wx-moments-activate": {
+    "id": "com.wanfan.wx-moments-activate",
+    "name": "朋友圈客资智能激活",
+    "version": "1.1.24",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-moments-activate/skill.json",
+    "hash": "8ebd8a8b21276d2bc0e52ffc2627f4add4f1088734fe5071c207fbb195f372e0",
+    "inputs": [
+      {
+        "type": "wechat-name-shortcut",
+        "required": true,
+        "key": "accounts"
+      },
+      {
+        "type": "tabs",
+        "key": "sourceMode",
+        "options": [
+          "wechat",
+          "manual",
+          "import"
+        ],
+        "defaultValue": "wechat"
+      },
+      {
+        "type": "wechat-contacts",
+        "required": false,
+        "key": "target_wechats",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "wechat"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "required": false,
+        "key": "target_nicknames",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "required": false,
+        "key": "target_remarks",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "required": false,
+        "key": "target_labels",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "type": "file-picker",
+        "required": false,
+        "extensions": [
+          "xlsx"
+        ],
+        "key": "excel_file",
+        "when": [
+          {
+            "key": "sourceMode",
+            "value": "import"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "required": false,
+        "key": "enable_like",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "required": false,
+        "key": "enable_comment",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "required": false,
+        "key": "enable_dm",
+        "defaultValue": false
+      },
+      {
+        "type": "switch",
+        "required": false,
+        "key": "enable_image_vision",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "required": false,
+        "key": "enable_video_vision",
+        "defaultValue": true
+      },
+      {
+        "type": "textarea",
+        "required": false,
+        "key": "dm_persona",
+        "when": [
+          {
+            "key": "enable_dm",
+            "value": true
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "required": true,
+        "key": "time_range_type",
+        "options": [
+          "today",
+          "yesterday",
+          "before_yesterday"
+        ],
+        "defaultValue": "before_yesterday"
+      },
+      {
+        "type": "textarea",
+        "required": false,
+        "key": "system_persona",
+        "when": [
+          {
+            "key": "enable_comment",
+            "value": true
+          }
+        ]
+      }
+    ],
+    "tables": {
+      "results": [
+        "wechat_account",
+        "friend_name",
+        "friend_wechat",
+        "post_content",
+        "post_time",
+        "like_result",
+        "comment_content",
+        "comment_result",
+        "like_time",
+        "comment_time",
+        "dm_content",
+        "dm_result",
+        "dm_time",
+        "status",
+        "fail_reason"
+      ]
+    },
+    "documents": false
+  },
+  "wx-overlap-detect": {
+    "id": "com.wanfan.wx-overlap-detect",
+    "name": "多账号客资去重检测",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wx-overlap-detect/skill.json",
+    "hash": "4f01b9cbfd71f10ccd44f2e91c0d57d262bd98cd3d8b48db9390d8256118d3d3",
+    "inputs": [
+      {
+        "type": "keywords",
+        "maxLength": 64,
+        "maxItems": 20,
+        "required": true,
+        "key": "accounts"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "overlap_accounts",
+        "overlap_count"
+      ],
+      "overlap": [
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "overlap_accounts",
+        "overlap_count",
+        "status"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": false
+  },
+  "wx-reply-status": {
+    "id": "com.wanfan.wechat-reply-status",
+    "name": "微信客户回复状态",
+    "version": "1.0.3",
+    "driver": "python",
+    "manifest": "skills/python/wechat/wx-reply-status/skill.json",
+    "hash": "5daa750a2798cb607e0db61aee1da2486fbeb6ca86f999940d4c236c054217a5",
+    "inputs": [
+      {
+        "type": "keywords",
+        "maxLength": 64,
+        "maxItems": 50,
+        "required": true,
+        "key": "accounts"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "required": true,
+        "key": "time_value",
+        "when": [
+          {
+            "key": "time_unit",
+            "value": [
+              "hour",
+              "minute"
+            ]
+          }
+        ],
+        "defaultValue": 24
+      },
+      {
+        "type": "radio",
+        "key": "time_unit",
+        "options": [
+          "hour",
+          "minute",
+          "none"
+        ],
+        "defaultValue": "hour"
+      },
+      {
+        "type": "checkbox",
+        "key": "pending_only",
+        "defaultValue": false
+      },
+      {
+        "type": "folder-picker",
+        "key": "output_dir"
+      },
+      {
+        "type": "text",
+        "key": "data_dir"
+      }
+    ],
+    "tables": {
+      "results": [
+        "account",
+        "remark",
+        "nick_name",
+        "customer_wechat_id",
+        "customer_last_time",
+        "customer_last_content",
+        "self_last_time",
+        "self_last_content",
+        "reply_status"
+      ]
+    },
+    "documents": true
+  },
+  "wxcontacts-db-msg": {
+    "id": "com.wanfan.wechat-msg-sender",
+    "name": "存量客户激活",
+    "version": "4.6.9",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wxcontacts-db-msg/skill.json",
+    "hash": "11eefdbbba9dee1e3f9d627c2ea2e160aaef925bbfd811ec8f6260411f47dcc7",
+    "inputs": [
+      {
+        "type": "file-picker-message",
+        "required": true,
+        "key": "xlsx",
+        "when": [
+          {
+            "key": "single_mode",
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "type": "input-list-file",
+        "min": 1,
+        "required": true,
+        "key": "custom_messages",
+        "when": [
+          {
+            "key": "xlsx_missing_msg_col",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "input-list-file",
+        "key": "append_messages",
+        "when": [
+          {
+            "key": "single_mode",
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "single_mode",
+        "defaultValue": false
+      },
+      {
+        "type": "wechat-contact",
+        "key": "single_wechat_id",
+        "when": [
+          {
+            "key": "single_mode",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "wechat-contact",
+        "key": "single_remark",
+        "when": [
+          {
+            "key": "single_mode",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "wechat-contact",
+        "key": "single_nickname",
+        "when": [
+          {
+            "key": "single_mode",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "input-list-file",
+        "min": 1,
+        "required": true,
+        "key": "single_messages",
+        "when": [
+          {
+            "key": "single_mode",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "hidden",
+        "key": "single_message",
+        "when": [
+          {
+            "key": "single_mode",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "type": "wechat-name-shortcut",
+        "maxItems": 1,
+        "required": true,
+        "key": "accounts"
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "required": true,
+        "key": "delay",
+        "defaultValue": 2.5
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "required": true,
+        "key": "retries",
+        "defaultValue": 1
+      },
+      {
+        "type": "number",
+        "min": 0,
+        "max": 480,
+        "key": "timeout_minutes",
+        "defaultValue": 0
+      },
+      {
+        "type": "switch",
+        "key": "check_friend_status",
+        "defaultValue": true
+      },
+      {
+        "type": "switch",
+        "key": "include_wework",
+        "defaultValue": false
+      },
+      {
+        "type": "switch",
+        "key": "include_chatrooms",
+        "defaultValue": false
+      },
+      {
+        "type": "folder-picker",
+        "key": "output_dir"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "friend_status",
+        "sent_count"
+      ],
+      "message": [
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "friend_status",
+        "sent_count",
+        "status"
+      ],
+      "summary": [
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": true
+  },
+  "wxcontacts-db": {
+    "id": "com.wanfan.wechat-contacts-export",
+    "name": "私域客资盘点",
+    "version": "4.6.1",
+    "driver": "desktop",
+    "manifest": "skills/python/wechat/wxcontacts-db/skill.json",
+    "hash": "ad084feafd57e518c81257942b22eb6aa4dd4737710576979c01e68010f9a160",
+    "inputs": [
+      {
+        "type": "wechat-account",
+        "required": true,
+        "key": "account"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 64,
+        "maxItems": 20,
+        "required": false,
+        "key": "additional_accounts"
+      },
+      {
+        "type": "switch",
+        "key": "include_wework",
+        "defaultValue": false
+      },
+      {
+        "type": "switch",
+        "key": "include_chatrooms",
+        "defaultValue": false
+      },
+      {
+        "type": "tabs",
+        "key": "filter_mode",
+        "options": [
+          "include",
+          "exclude"
+        ],
+        "defaultValue": "include"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 100,
+        "maxItems": 50,
+        "required": false,
+        "key": "remark_filters",
+        "when": [
+          {
+            "key": "filter_mode",
+            "value": "include"
+          }
+        ]
+      },
+      {
+        "type": "wechat-tags",
+        "maxLength": 100,
+        "maxItems": 50,
+        "required": false,
+        "key": "label_filters",
+        "when": [
+          {
+            "key": "filter_mode",
+            "value": "include"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 100,
+        "maxItems": 50,
+        "required": false,
+        "key": "exclude_remark_filters",
+        "when": [
+          {
+            "key": "filter_mode",
+            "value": "exclude"
+          }
+        ]
+      },
+      {
+        "type": "wechat-tags",
+        "maxLength": 100,
+        "maxItems": 50,
+        "required": false,
+        "key": "exclude_label_filters",
+        "when": [
+          {
+            "key": "filter_mode",
+            "value": "exclude"
+          }
+        ]
+      },
+      {
+        "type": "folder-picker",
+        "key": "output_dir"
+      },
+      {
+        "type": "text",
+        "key": "file_name"
+      },
+      {
+        "type": "select",
+        "key": "chat_time_direction",
+        "options": [
+          "after",
+          "before"
+        ],
+        "defaultValue": "after"
+      },
+      {
+        "type": "datetime-picker",
+        "key": "chat_time"
+      },
+      {
+        "type": "switch",
+        "key": "include_empty_chat",
+        "when": [
+          {
+            "key": "chat_time_direction",
+            "value": "before"
+          }
+        ],
+        "defaultValue": true
+      },
+      {
+        "type": "text",
+        "required": false,
+        "key": "label_filter"
+      },
+      {
+        "type": "text",
+        "required": false,
+        "key": "remark_filter"
+      }
+    ],
+    "tables": {
+      "results": [
+        "status",
+        "count",
+        "summary",
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "labels",
+        "type",
+        "last_chat_time",
+        "province",
+        "city"
+      ],
+      "contact": [
+        "account",
+        "wechat_id",
+        "nick_name",
+        "remark",
+        "labels",
+        "type",
+        "last_chat_time",
+        "province",
+        "city",
+        "status"
+      ],
+      "summary": [
+        "account",
+        "status",
+        "count",
+        "summary"
+      ]
+    },
+    "documents": true
+  },
+  "wxsubmit": {
+    "id": "com.wanfan.wxsubmit",
+    "name": "微信聊天记录生成钉钉工单",
+    "version": "1.0.82",
+    "driver": "python",
+    "manifest": "skills/python/wechat/wxsubmit/skill.json",
+    "hash": "1fc7259607a218ff1c9f78fd88dba8ff15312d003c3f4c566b7c8d3694014217",
+    "inputs": [
+      {
+        "type": "tabs",
+        "key": "mode",
+        "options": [
+          "info",
+          "submit"
+        ],
+        "defaultValue": "info"
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "salesName",
+        "when": [
+          {
+            "key": "mode",
+            "value": "info"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "wechatName",
+        "when": [
+          {
+            "key": "mode",
+            "value": "info"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "contactName",
+        "when": [
+          {
+            "key": "mode",
+            "value": "info"
+          }
+        ]
+      },
+      {
+        "type": "folder-picker",
+        "required": false,
+        "key": "output_dir",
+        "when": [
+          {
+            "key": "mode",
+            "value": "info"
+          }
+        ]
+      },
+      {
+        "type": "folder-picker",
+        "required": false,
+        "key": "draft_dir",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "contract_no",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "sales_name",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "biz_wxid",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "multiselect",
+        "required": true,
+        "key": "biz_category",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "textarea",
+        "required": true,
+        "key": "biz_detail",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "multiselect",
+        "required": true,
+        "key": "wanxiang_type",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "image-picker",
+        "required": true,
+        "key": "skill_duration",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "customer_name",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "datepicker",
+        "required": true,
+        "key": "add_date",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "customer_phone",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "customer_wxid",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "customer_wxnick",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "customer_industry",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "required": true,
+        "key": "customer_source",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ],
+        "options": [
+          "新客户",
+          "渠道部资源",
+          "投流资源",
+          "复购",
+          "转介绍"
+        ]
+      },
+      {
+        "type": "select",
+        "required": true,
+        "key": "sign_subject",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ],
+        "options": [
+          "其它"
+        ]
+      },
+      {
+        "type": "select",
+        "required": true,
+        "key": "pay_method",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ],
+        "options": [
+          "其他"
+        ]
+      },
+      {
+        "type": "number",
+        "required": true,
+        "key": "actual_amount",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "datetime-picker",
+        "required": true,
+        "key": "actual_time",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "number",
+        "required": true,
+        "key": "custom_cost",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": true,
+        "key": "payer_info",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "required": true,
+        "key": "need_invoice",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ],
+        "options": [
+          "是",
+          "否"
+        ]
+      },
+      {
+        "type": "textarea",
+        "required": false,
+        "key": "invoice_info",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "required": false,
+        "key": "invoice_email",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "image-picker",
+        "required": true,
+        "key": "payment_screenshot",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "image-picker",
+        "maxItems": 25,
+        "required": false,
+        "key": "chat_screenshot",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "image-picker",
+        "maxItems": 9,
+        "required": false,
+        "key": "confirm_screenshot",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "image-picker",
+        "maxItems": 9,
+        "required": false,
+        "key": "customer_qualification",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      },
+      {
+        "type": "file-picker",
+        "maxItems": 1,
+        "required": false,
+        "key": "sales_contract",
+        "when": [
+          {
+            "key": "mode",
+            "value": "submit"
+          }
+        ]
+      }
+    ],
+    "tables": {
+      "results": [
+        "mode",
+        "salesName",
+        "contactName",
+        "status",
+        "resultDir",
+        "instanceId",
+        "message"
+      ]
+    },
+    "documents": true
+  }
+}

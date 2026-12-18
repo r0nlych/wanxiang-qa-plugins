@@ -1,0 +1,6 @@
+interface:
+  display_name: "万象 Link 自动化测试"
+  short_description: "用一句话选择平台和业务，快速下发测试，按批次收集事实，由 Agent 判断并汇报"
+  default_prompt: "使用 $wanxiang-link-qa 按我的指令自动选择测试范围和执行方式。"
+policy:
+  allow_implicit_invocation: true

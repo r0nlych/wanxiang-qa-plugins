@@ -1,0 +1,6 @@
+interface:
+  display_name: "微信聊天记录生成钉钉工单回归"
+  short_description: "核对微信聊天记录生成钉钉工单的参数、结果表和本轮异常计数，区分离线与实际执行"
+  default_prompt: "使用 $wxsubmit-qa 准备微信聊天记录生成钉钉工单的离线数据，列出需要现场核实的资源，不提交任务。"
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,6 @@
+interface:
+  display_name: "视频号行业词用户集回归"
+  short_description: "核对视频号行业词用户集的参数、结果表和本轮异常计数，区分离线与实际执行"
+  default_prompt: "使用 $sph-user-qa 准备视频号行业词用户集的离线数据，列出需要现场核实的资源，不提交任务。"
+policy:
+  allow_implicit_invocation: true

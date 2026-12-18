@@ -1,0 +1,6 @@
+interface:
+  display_name: "抖音行业词用户集回归"
+  short_description: "核对抖音行业词用户集的参数、结果表和本轮异常计数，区分离线与实际执行"
+  default_prompt: "使用 $dy-keyword-user-qa 准备抖音行业词用户集的离线数据，列出需要现场核实的资源，不提交任务。"
+policy:
+  allow_implicit_invocation: true

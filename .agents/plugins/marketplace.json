@@ -1,0 +1,20 @@
+{
+  "name": "wanxiang-qa-plugins",
+  "interface": {
+    "displayName": "万象 Link 自动化测试"
+  },
+  "plugins": [
+    {
+      "name": "wanxiang-link-qa",
+      "source": {
+        "source": "local",
+        "path": "./plugins/wanxiang-link-qa"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

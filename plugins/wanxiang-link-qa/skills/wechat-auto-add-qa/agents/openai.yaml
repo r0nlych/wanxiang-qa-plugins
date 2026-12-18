@@ -1,0 +1,6 @@
+interface:
+  display_name: "精准客资自动添加回归"
+  short_description: "准备微信号和手机号离线样本，检查新版技能清单并复核指定申请报告"
+  default_prompt: "使用 $wechat-auto-add-qa 准备精准客资自动添加的离线数据，报告样本数量，不提交任务。"
+policy:
+  allow_implicit_invocation: true

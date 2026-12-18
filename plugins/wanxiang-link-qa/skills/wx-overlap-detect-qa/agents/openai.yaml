@@ -1,0 +1,6 @@
+interface:
+  display_name: "多账号客资去重检测回归"
+  short_description: "核对多账号客资去重检测的参数、结果表和本轮异常计数，区分离线与实际执行"
+  default_prompt: "使用 $wx-overlap-detect-qa 准备多账号客资去重检测的离线数据，列出需要现场核实的资源，不提交任务。"
+policy:
+  allow_implicit_invocation: true
