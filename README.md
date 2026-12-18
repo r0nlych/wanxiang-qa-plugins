@@ -30,10 +30,23 @@ codex plugin add wanxiang-link-qa@wanxiang-qa-plugins
 
 ## 数据与执行
 
+首次连接前，让 Agent「只查看测试资产，告诉我工作目录和素材目录」。返回的 `workspace` 是配置和报告所在的数据目录，`dir` 是素材仓。把文件放在这两个位置，避免升级时随插件缓存一起被替换。
+
 - 默认将配置、请求与报告保存在用户主目录的 `.wanxiang-link-qa` 下。可以用进程变量 `WANXIANG_QA_ROOT` 指定其他绝对路径。升级插件不会覆盖数据。维护者在原测试仓运行时仍使用原目录。
 - 已有资产仓可把 `WANXIANG_QA_ASSETS` 指向该仓绝对路径。默认目录为数据目录下的 `data/private/wanxiang-qa-assets`。已有缓存按需手动快进，未提交内容请先自行保存。个人真实目标单独准备，合成链接不能实跑。
 - 真实业务需要公司授权的受控 MCP。让管理员提供已部署的 `qa-host.mjs` 完整路径，用 `WANXIANG_QA_HOST` 指向它，也可以使用数据目录下的 `bin/qa-host.mjs`。启动器自身的环境配置、权限及依赖由公司提供，不能只拷贝孤立脚本。插件不分发公司程序和账号。
 - 默认目标为测试机。需要在本机执行时明确说「主力机」。远程执行需已授权的 SSH 别名 `test-pc`、已配套部署的目标端启动器和数据目录中的 `config/local/test-pc.local.json`。该文件填写 `sshHost` 为 `test-pc`，`expectedHostname` 为实际测试机名。配置不符时停止，不切机。
+
+远程测试机配置样例。把占位文字换成 SSH 登录后核对到的实际计算机名，不填地址或凭据。
+
+```json
+{
+  "sshHost": "test-pc",
+  "expectedHostname": "REPLACE-WITH-TEST-HOSTNAME"
+}
+```
+
+## 适用范围
 - 如需测试源码差异或使用研发构建器，仍需要维护仓及相应依赖。独立安装的离线检查只验证分发样本，不代表客户端业务通过。
 - 更多用法见插件中的 `技能清单.md` 和 `tests/e2e/_support/link-qa/execution.md`。用户可直接使用自然语言。默认只下发，需要完整结果请明确说「等待执行完成」。
 

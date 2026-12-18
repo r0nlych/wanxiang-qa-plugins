@@ -177,7 +177,7 @@ export async function dispatch(
     if (neg && !p.negative && given?.params === undefined)
       return result(p, 'BLOCKED', '未提供异常参数，未替换为正常任务');
     if (runtime.simulate) return runtime.simulate.submit(p, item.operationId);
-    if (!canConnect) return result(p, 'BLOCKED', '测试机绑定缺失或目标不符，未切换机器');
+    if (!canConnect) return result(p, 'BLOCKED', '请检查数据目录的 config/local/test-pc.local.json 与目标主机绑定，未切换机器');
     // 明确请求优先。自动备数按每个业务自己的场景取值，绝不将正常样本用于负向或边界。
     const spec: Spec | undefined =
       given ??
@@ -385,6 +385,8 @@ export async function forms(root: string, plan: Plan, input?: Input, ensure = fa
     throw Error('请指定测试机并使用列出技能的范围单独准备');
   const host = targetHost(root, plan.target);
   const env = input?.environment ?? 'dev';
+  if (!host && plan.target === 'test-pc')
+    throw Error('未找到测试机绑定，请检查数据目录的 config/local/test-pc.local.json 和 SSH 别名 test-pc');
   if (!host || (input && input.host !== host) || !['dev', 'test'].includes(env) ||
       plan.latest || !plan.skills.length) throw Error('请求目标不明确');
   // 先核对全部准备范围，避免读到后面的无效分组时前面已经发生安装。

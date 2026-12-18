@@ -37,6 +37,6 @@ export function assets(root: string, acquire = false) {
   };
   if (realpathSync(git('rev-parse', '--show-toplevel')) !== dir)
     throw Error('未找到测试资产独立仓库');
-  return { dir, index, commit: git('rev-parse', '--verify', 'HEAD'),
+  return { workspace: root, dir, index, commit: git('rev-parse', '--verify', 'HEAD'),
     dirty: !!git('status', '--porcelain', '--untracked-files=normal') };
 }
