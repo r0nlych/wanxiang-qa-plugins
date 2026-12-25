@@ -1,0 +1,361 @@
+{
+  "contractType": "data-prep-result",
+  "schemaVersion": "1.0",
+  "scenarioId": "offline-wx-overlap-detect-normal",
+  "skillId": "com.wanfan.wx-overlap-detect",
+  "slug": "wx-overlap-detect",
+  "skillName": "多账号客资去重检测",
+  "platform": "wechat",
+  "driver": "desktop",
+  "kind": "normal",
+  "offlineOnly": true,
+  "status": "READY",
+  "mode": "offline",
+  "verification": {
+    "scope": "offline-verification",
+    "realEnvironment": false,
+    "businessExecutionVerified": false,
+    "note": "离线验证：基于共享合成素材与提供的合成快照完成备数校验，不代表真实客户端/业务通过"
+  },
+  "runId": "example-1",
+  "generatedAt": "2026-12-20T12:00:00.000Z",
+  "data": {
+    "account": {
+      "accountId": "QA_OFFLINE_A",
+      "wechatId": "QA_OFFLINE_A",
+      "wxid": "qa_offline_wx_a",
+      "nickname": "离线账号甲",
+      "loggedIn": true,
+      "desktop": "host",
+      "sessionId": 1
+    },
+    "accounts": [
+      {
+        "accountId": "QA_OFFLINE_A",
+        "wechatId": "QA_OFFLINE_A",
+        "wxid": "qa_offline_wx_a",
+        "nickname": "离线账号甲",
+        "loggedIn": true,
+        "desktop": "host",
+        "sessionId": 1
+      },
+      {
+        "accountId": "QA_OFFLINE_B",
+        "wechatId": "QA_OFFLINE_B",
+        "wxid": "qa_offline_wx_b",
+        "nickname": "离线账号乙",
+        "loggedIn": true,
+        "desktop": "host",
+        "sessionId": 2
+      },
+      {
+        "accountId": "QA_OFFLINE_C",
+        "wechatId": "QA_OFFLINE_C",
+        "wxid": "qa_offline_wx_c",
+        "nickname": "离线账号丙",
+        "loggedIn": true,
+        "desktop": "host",
+        "sessionId": 3
+      }
+    ],
+    "overlap": {
+      "accounts": [
+        {
+          "accountId": "QA_OFFLINE_A",
+          "wechatId": "QA_OFFLINE_A",
+          "nickname": "离线账号甲",
+          "friendCount": 6
+        },
+        {
+          "accountId": "QA_OFFLINE_B",
+          "wechatId": "QA_OFFLINE_B",
+          "nickname": "离线账号乙",
+          "friendCount": 2
+        },
+        {
+          "accountId": "QA_OFFLINE_C",
+          "wechatId": "QA_OFFLINE_C",
+          "nickname": "离线账号丙",
+          "friendCount": 3
+        }
+      ],
+      "union": 8,
+      "shared": 2,
+      "intersection": 1,
+      "samples": {
+        "shared": [
+          {
+            "inventoryRef": "QA_REF_F01",
+            "accounts": [
+              "QA_OFFLINE_A",
+              "QA_OFFLINE_B",
+              "QA_OFFLINE_C"
+            ]
+          },
+          {
+            "inventoryRef": "QA_REF_F03",
+            "accounts": [
+              "QA_OFFLINE_A",
+              "QA_OFFLINE_C"
+            ]
+          }
+        ],
+        "intersection": [
+          "QA_REF_F01"
+        ],
+        "exclusive": {
+          "QA_OFFLINE_A": [
+            "QA_REF_F02",
+            "QA_REF_F04"
+          ],
+          "QA_OFFLINE_B": [
+            "QA_REF_F07"
+          ],
+          "QA_OFFLINE_C": [
+            "QA_REF_F08"
+          ]
+        }
+      },
+      "sharedRefs": [
+        "QA_REF_F01",
+        "QA_REF_F03"
+      ],
+      "intersectionRefs": [
+        "QA_REF_F01"
+      ],
+      "exclusiveByAccount": {
+        "QA_OFFLINE_A": [
+          "QA_REF_F02",
+          "QA_REF_F04",
+          "QA_REF_F05",
+          "QA_REF_F06"
+        ],
+        "QA_OFFLINE_B": [
+          "QA_REF_F07"
+        ],
+        "QA_OFFLINE_C": [
+          "QA_REF_F08"
+        ]
+      }
+    }
+  },
+  "bindings": {
+    "{$wechat.accounts}": {
+      "slot": "{$wechat.accounts}",
+      "kind": "wechat-account",
+      "required": true,
+      "value": [
+        {
+          "accountId": "QA_OFFLINE_A",
+          "wechatId": "QA_OFFLINE_A",
+          "wxid": "qa_offline_wx_a",
+          "nickname": "离线账号甲",
+          "loggedIn": true,
+          "desktop": "host",
+          "sessionId": 1
+        },
+        {
+          "accountId": "QA_OFFLINE_B",
+          "wechatId": "QA_OFFLINE_B",
+          "wxid": "qa_offline_wx_b",
+          "nickname": "离线账号乙",
+          "loggedIn": true,
+          "desktop": "host",
+          "sessionId": 2
+        },
+        {
+          "accountId": "QA_OFFLINE_C",
+          "wechatId": "QA_OFFLINE_C",
+          "wxid": "qa_offline_wx_c",
+          "nickname": "离线账号丙",
+          "loggedIn": true,
+          "desktop": "host",
+          "sessionId": 3
+        }
+      ],
+      "status": "resolved",
+      "source": {
+        "type": "provided-input",
+        "accountId": "QA_OFFLINE_A,QA_OFFLINE_B,QA_OFFLINE_C",
+        "detail": "当前登录微信账号列表（多账号）"
+      }
+    }
+  },
+  "files": [
+    {
+      "id": "asset:wechat/accounts.adoc#wx-people",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\wechat\\examples.adoc",
+      "relativePath": "wechat/accounts.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 15291,
+      "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d",
+      "usage": "offline-prototype",
+      "source": {
+        "type": "shared-asset",
+        "path": "wechat/accounts.adoc",
+        "tag": "wx-people",
+        "offlineOnly": true,
+        "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d"
+      },
+      "offlineOnly": true,
+      "verified": true
+    }
+  ],
+  "sources": [
+    {
+      "type": "shared-asset",
+      "path": "wechat/accounts.adoc",
+      "tag": "wx-people",
+      "offlineOnly": true,
+      "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d"
+    },
+    {
+      "type": "runtime-snapshot",
+      "id": "accounts",
+      "path": "data/private/data-prep-example\\snapshots\\wx-overlap-detect\\example-1\\wechat-accounts-accounts.json",
+      "sha256": "ab2d63ab78f3c9d37fb7d07e6807ea4dd217fb3046f0f20c7f2171c74f215ef0",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "detail": "wechat-accounts"
+    },
+    {
+      "type": "provided-input",
+      "id": "wechat_accounts",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "detail": "当前登录微信账号列表，共 3 个"
+    },
+    {
+      "type": "runtime-snapshot",
+      "id": "contacts-QA_OFFLINE_A",
+      "path": "data/private/data-prep-example\\snapshots\\wx-overlap-detect\\example-1\\wechat-contacts-contacts-QA_OFFLINE_A.json",
+      "sha256": "0d006e3e0bab65ca98c763493a25d0d0a9afd75c1ad71710ac6bda75d1c7efe8",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "accountId": "QA_OFFLINE_A",
+      "detail": "wechat-contacts"
+    },
+    {
+      "type": "provided-input",
+      "id": "wechat_contacts",
+      "accountId": "QA_OFFLINE_A",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "taskUid": "fixture-inventory-QA_OFFLINE_A",
+      "detail": "完整好友快照，共 8 条"
+    },
+    {
+      "type": "runtime-snapshot",
+      "id": "contacts-QA_OFFLINE_B",
+      "path": "data/private/data-prep-example\\snapshots\\wx-overlap-detect\\example-1\\wechat-contacts-contacts-QA_OFFLINE_B.json",
+      "sha256": "4b645d60d0af2a45d0deb6aab929eeb7bee654acb35f5e18b0102b3110c02a8d",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "accountId": "QA_OFFLINE_B",
+      "detail": "wechat-contacts"
+    },
+    {
+      "type": "provided-input",
+      "id": "wechat_contacts",
+      "accountId": "QA_OFFLINE_B",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "taskUid": "fixture-inventory-QA_OFFLINE_B",
+      "detail": "完整好友快照，共 2 条"
+    },
+    {
+      "type": "runtime-snapshot",
+      "id": "contacts-QA_OFFLINE_C",
+      "path": "data/private/data-prep-example\\snapshots\\wx-overlap-detect\\example-1\\wechat-contacts-contacts-QA_OFFLINE_C.json",
+      "sha256": "e666b7073f4eb7044ced3e6d3fa3d1acf595f829bcc8132f7f3d476b3521e5d1",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "accountId": "QA_OFFLINE_C",
+      "detail": "wechat-contacts"
+    },
+    {
+      "type": "provided-input",
+      "id": "wechat_contacts",
+      "accountId": "QA_OFFLINE_C",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "taskUid": "fixture-inventory-QA_OFFLINE_C",
+      "detail": "完整好友快照，共 3 条"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "accounts",
+      "kind": "wechat-accounts",
+      "path": "data/private/data-prep-example\\snapshots\\wx-overlap-detect\\example-1\\wechat-accounts-accounts.json",
+      "sha256": "ab2d63ab78f3c9d37fb7d07e6807ea4dd217fb3046f0f20c7f2171c74f215ef0",
+      "bytes": 854,
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "scope": "runtime-private",
+      "itemCount": 3,
+      "owner": {
+        "host": "fixture-host",
+        "environment": "test",
+        "observedAt": "2026-12-20T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "contacts-QA_OFFLINE_A",
+      "kind": "wechat-contacts",
+      "path": "data/private/data-prep-example\\snapshots\\wx-overlap-detect\\example-1\\wechat-contacts-contacts-QA_OFFLINE_A.json",
+      "sha256": "0d006e3e0bab65ca98c763493a25d0d0a9afd75c1ad71710ac6bda75d1c7efe8",
+      "bytes": 2551,
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "scope": "runtime-private",
+      "itemCount": 8,
+      "owner": {
+        "host": "fixture-host",
+        "environment": "test",
+        "accountId": "QA_OFFLINE_A",
+        "wxid": "qa_offline_wx_a",
+        "taskUid": "fixture-inventory-QA_OFFLINE_A",
+        "inventoryScope": "fixture-full"
+      }
+    },
+    {
+      "id": "contacts-QA_OFFLINE_B",
+      "kind": "wechat-contacts",
+      "path": "data/private/data-prep-example\\snapshots\\wx-overlap-detect\\example-1\\wechat-contacts-contacts-QA_OFFLINE_B.json",
+      "sha256": "4b645d60d0af2a45d0deb6aab929eeb7bee654acb35f5e18b0102b3110c02a8d",
+      "bytes": 1087,
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "scope": "runtime-private",
+      "itemCount": 2,
+      "owner": {
+        "host": "fixture-host",
+        "environment": "test",
+        "accountId": "QA_OFFLINE_B",
+        "wxid": "qa_offline_wx_b",
+        "taskUid": "fixture-inventory-QA_OFFLINE_B",
+        "inventoryScope": "fixture-full"
+      }
+    },
+    {
+      "id": "contacts-QA_OFFLINE_C",
+      "kind": "wechat-contacts",
+      "path": "data/private/data-prep-example\\snapshots\\wx-overlap-detect\\example-1\\wechat-contacts-contacts-QA_OFFLINE_C.json",
+      "sha256": "e666b7073f4eb7044ced3e6d3fa3d1acf595f829bcc8132f7f3d476b3521e5d1",
+      "bytes": 1329,
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "scope": "runtime-private",
+      "itemCount": 3,
+      "owner": {
+        "host": "fixture-host",
+        "environment": "test",
+        "accountId": "QA_OFFLINE_C",
+        "wxid": "qa_offline_wx_c",
+        "taskUid": "fixture-inventory-QA_OFFLINE_C",
+        "inventoryScope": "fixture-full"
+      }
+    }
+  ],
+  "missing": [],
+  "warnings": [],
+  "coverage": {
+    "acquisition": [
+      "2 至 20 个互异的已登录微信账号（wechat_accounts + 逐账号完整好友快照）",
+      "按稳定身份 inventoryRef 计算并集/至少两簿重叠/共同交集，返回多账号快照与对照候选",
+      "共享离线对照 wx-people（最小子集、两簿、三簿、空交集与重复账号）"
+    ],
+    "noPrep": false
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "contractType": "data-prep-result",
+  "schemaVersion": "1.0",
+  "scenarioId": "offline-wxsubmit-normal",
+  "skillId": "com.wanfan.wxsubmit",
+  "slug": "wxsubmit",
+  "skillName": "微信聊天记录生成钉钉工单",
+  "platform": "wechat",
+  "driver": "python",
+  "kind": "normal",
+  "offlineOnly": true,
+  "status": "BLOCKED",
+  "mode": "offline",
+  "verification": {
+    "scope": "offline-verification",
+    "realEnvironment": false,
+    "businessExecutionVerified": false,
+    "note": "离线验证：基于共享合成素材与提供的合成快照完成备数校验，不代表真实客户端/业务通过"
+  },
+  "runId": "example-1",
+  "generatedAt": "2026-12-20T12:00:00.000Z",
+  "data": {
+    "accounts": [
+      {
+        "accountId": "QA_OFFLINE_A",
+        "wechatId": "QA_OFFLINE_A",
+        "wxid": "qa_offline_wx_a",
+        "nickname": "离线账号甲",
+        "loggedIn": true,
+        "desktop": "host",
+        "sessionId": 1
+      }
+    ],
+    "account": {
+      "accountId": "QA_OFFLINE_A",
+      "wechatId": "QA_OFFLINE_A",
+      "wxid": "qa_offline_wx_a",
+      "nickname": "离线账号甲",
+      "loggedIn": true,
+      "desktop": "host",
+      "sessionId": 1
+    },
+    "order": {
+      "mode": "submit",
+      "account": "QA_OFFLINE_A",
+      "customer": {
+        "inventoryRef": "QA_REF_F01",
+        "wechatId": "QA_OFFLINE_F01",
+        "nickname": "离线甲",
+        "remark": "蓝组一"
+      },
+      "fields": {
+        "salesName": "离线销售甲",
+        "sales_name": "离线销售甲",
+        "wechatName": "QA_OFFLINE_A",
+        "contactName": "QA_OFFLINE_CONTACT",
+        "customer_name": "离线客户甲",
+        "customer_wxid": "QA_OFFLINE_CONTACT",
+        "customer_wxnick": "离线昵称",
+        "customer_industry": "离线行业",
+        "biz_detail": "离线合成工单字段，仅用于信息提取与草稿离线验证，不提交真实工单",
+        "contract_no": "QA-OFFLINE-CONTRACT-001",
+        "actual_amount": 0
+      },
+      "screenshots": {
+        "chat": [
+          "F:\\wanfan\\worker3\\wanxiang-qa-assets\\media\\images\\qa-img-01.png"
+        ]
+      }
+    }
+  },
+  "bindings": {
+    "{$wechat.account}": {
+      "slot": "{$wechat.account}",
+      "kind": "wechat-account",
+      "required": true,
+      "value": {
+        "accountId": "QA_OFFLINE_A",
+        "wechatId": "QA_OFFLINE_A",
+        "wxid": "qa_offline_wx_a",
+        "nickname": "离线账号甲",
+        "loggedIn": true,
+        "desktop": "host",
+        "sessionId": 1
+      },
+      "status": "resolved",
+      "source": {
+        "type": "provided-input",
+        "accountId": "QA_OFFLINE_A",
+        "detail": "当前登录微信账号（自动获取）"
+      }
+    }
+  },
+  "files": [
+    {
+      "id": "asset:wechat/accounts.adoc#wx-order",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\wechat\\examples.adoc",
+      "relativePath": "wechat/accounts.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 15291,
+      "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d",
+      "usage": "offline-prototype",
+      "source": {
+        "type": "shared-asset",
+        "path": "wechat/accounts.adoc",
+        "tag": "wx-order",
+        "offlineOnly": true,
+        "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d"
+      },
+      "offlineOnly": true,
+      "verified": true
+    },
+    {
+      "id": "asset:common/copywriting.json",
+      "kind": "copy",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\common\\copywriting.json",
+      "relativePath": "common/copywriting.json",
+      "scope": "shared-asset",
+      "format": "json",
+      "size": 1387,
+      "sha256": "86ee6830e42c644cd9b3e1aa9d41bbd4934ce6722314a0956c2678ba166d3c57",
+      "usage": "copywriting",
+      "source": {
+        "type": "shared-asset",
+        "path": "common/copywriting.json",
+        "offlineOnly": false,
+        "sha256": "86ee6830e42c644cd9b3e1aa9d41bbd4934ce6722314a0956c2678ba166d3c57"
+      },
+      "offlineOnly": false,
+      "verified": true
+    },
+    {
+      "id": "media:wanxiang-qa-assets/media/images/qa-img-01.png",
+      "kind": "image",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\media\\images\\qa-img-01.png",
+      "relativePath": "wanxiang-qa-assets/media/images/qa-img-01.png",
+      "scope": "shared-asset",
+      "format": "png",
+      "size": 26167,
+      "sha256": "99b7114d7bb900175dcf4a0af3dfed97f333a5ddf260971efeee6b5361a6a73a",
+      "usage": "合成聊天截图",
+      "source": {
+        "type": "shared-asset",
+        "path": "wanxiang-qa-assets/media/images/qa-img-01.png",
+        "offlineOnly": false,
+        "sha256": "99b7114d7bb900175dcf4a0af3dfed97f333a5ddf260971efeee6b5361a6a73a",
+        "detail": "图文私聊 / 单图朋友圈"
+      },
+      "offlineOnly": false,
+      "verified": true
+    }
+  ],
+  "sources": [
+    {
+      "type": "shared-asset",
+      "path": "wechat/accounts.adoc",
+      "tag": "wx-order",
+      "offlineOnly": true,
+      "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/copywriting.json",
+      "offlineOnly": false,
+      "sha256": "86ee6830e42c644cd9b3e1aa9d41bbd4934ce6722314a0956c2678ba166d3c57"
+    },
+    {
+      "type": "runtime-snapshot",
+      "id": "accounts",
+      "path": "data/private/data-prep-example\\snapshots\\wxsubmit\\example-1\\wechat-accounts-accounts.json",
+      "sha256": "bb3f3065e30529ff6541ec8462c26d0f091f7ca2566dacad0ce415c563ca13a9",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "detail": "wechat-accounts"
+    },
+    {
+      "type": "provided-input",
+      "id": "wechat_accounts",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "detail": "当前登录微信账号列表，共 1 个"
+    },
+    {
+      "type": "runtime-snapshot",
+      "id": "contacts-QA_OFFLINE_A",
+      "path": "data/private/data-prep-example\\snapshots\\wxsubmit\\example-1\\wechat-contacts-contacts-QA_OFFLINE_A.json",
+      "sha256": "0d006e3e0bab65ca98c763493a25d0d0a9afd75c1ad71710ac6bda75d1c7efe8",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "accountId": "QA_OFFLINE_A",
+      "detail": "wechat-contacts"
+    },
+    {
+      "type": "provided-input",
+      "id": "wechat_contacts",
+      "accountId": "QA_OFFLINE_A",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "taskUid": "fixture-inventory-QA_OFFLINE_A",
+      "detail": "完整好友快照，共 8 条"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/copywriting.json",
+      "tag": "order_info",
+      "sha256": "86ee6830e42c644cd9b3e1aa9d41bbd4934ce6722314a0956c2678ba166d3c57",
+      "detail": "共享合成文案"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "accounts",
+      "kind": "wechat-accounts",
+      "path": "data/private/data-prep-example\\snapshots\\wxsubmit\\example-1\\wechat-accounts-accounts.json",
+      "sha256": "bb3f3065e30529ff6541ec8462c26d0f091f7ca2566dacad0ce415c563ca13a9",
+      "bytes": 374,
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "scope": "runtime-private",
+      "itemCount": 1,
+      "owner": {
+        "host": "fixture-host",
+        "environment": "test",
+        "observedAt": "2026-12-20T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "contacts-QA_OFFLINE_A",
+      "kind": "wechat-contacts",
+      "path": "data/private/data-prep-example\\snapshots\\wxsubmit\\example-1\\wechat-contacts-contacts-QA_OFFLINE_A.json",
+      "sha256": "0d006e3e0bab65ca98c763493a25d0d0a9afd75c1ad71710ac6bda75d1c7efe8",
+      "bytes": 2551,
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "scope": "runtime-private",
+      "itemCount": 8,
+      "owner": {
+        "host": "fixture-host",
+        "environment": "test",
+        "accountId": "QA_OFFLINE_A",
+        "wxid": "qa_offline_wx_a",
+        "taskUid": "fixture-inventory-QA_OFFLINE_A",
+        "inventoryScope": "fixture-full"
+      }
+    }
+  ],
+  "missing": [
+    {
+      "code": "AUTHORIZED_SOURCE_MATERIAL_REQUIRED",
+      "message": "提交分支缺少授权原件（禁止伪造付款凭证、资质或合同）: payment_screenshot、customer_qualification、sales_contract",
+      "required": true,
+      "blocking": true,
+      "detail": {
+        "missing": [
+          "payment_screenshot",
+          "customer_qualification",
+          "sales_contract"
+        ]
+      }
+    }
+  ],
+  "warnings": [],
+  "coverage": {
+    "acquisition": [
+      "微信当前登录账号与客户对象（好友快照按精确标识/备注/昵称匹配，同名歧义直接报缺失）",
+      "信息提取/草稿分支：共享合成字段与共享图片用于聊天截图；提交分支的付款凭证、资质、合同必须由调用方提供授权原件，禁止伪造",
+      "共享离线对话样例 wx-order"
+    ],
+    "noPrep": false
+  }
+}

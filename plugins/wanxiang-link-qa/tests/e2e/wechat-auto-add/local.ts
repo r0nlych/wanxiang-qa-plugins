@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { inspectManifest, version } from './contract.ts';
 import type { Check } from '../_support/link-qa/report.ts';
 const read = (p: string) => JSON.parse(readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
-function dataset(root: string) {
+export function dataset(root: string) {
   const d = spawnSync('python', ['-B', resolve(import.meta.dirname, 'datasets.py'), '--ensure'], {
     cwd: root,
     env: { ...process.env, WANXIANG_QA_ACTIVE_ROOT: root, PYTHONUTF8: '1' },
@@ -34,7 +34,7 @@ export function prepare(root?: string): { check: Check; data?: unknown } {
     };
   return {
     data,
-    check: { status: 'PASS', files: data.files, reason: '仅供离线的文件批次 ' + data.dataset },
+    check: { status: 'PASS', files: data.files, reason: '合成样本批次 ' + data.dataset },
   };
 }
 export function offline(root: string) {

@@ -1,0 +1,649 @@
+= 小红书作者作品意向匹配 测试场景 · xhs-author-qa
+
+唯一事实源：本文件定义 `com.worker3.xhs-author` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "xhs-author",
+  "skillId": "com.worker3.xhs-author",
+  "qaSkillName": "xhs-author-qa",
+  "name": "小红书作者作品意向匹配",
+  "aliases": [],
+  "platform": "xhs",
+  "driver": "browser",
+  "businessCategory": "采集",
+  "knowledgeDoc": "xhs/xhs-author/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "xhs-author.normal.manual-author-month",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "xhs-author.normal.manual-author-month",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "手填作者主页按月份筛选笔记与意向评论",
+      "purpose": "验证 sourceMode=manual 指定作者 A、filter_date 与触发词时，笔记归属作者 A 且意向评论准确关联本批笔记。",
+      "riskTags": [
+        "采集",
+        "月份与置顶边界"
+      ],
+      "kbRefs": [
+        "xhs/xhs-author/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "小红书登录态正常"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "目标作者 A（含 P1/P2）及同名对照作者 B"
+        ],
+        "baselineRequired": [
+          "作者主页笔记列表与实际发布时间"
+        ],
+        "blockingConditions": [
+          "作者不可达或当月无命中评论"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "targetUrls": [
+            "{$target.xhsAuthorA}"
+          ],
+          "kws_filter": [
+            "多少钱",
+            "求链接"
+          ],
+          "end_num": 5,
+          "kws_no_type": "1",
+          "kws_no": [
+            "广告"
+          ],
+          "filter_date": "{$time.publishMonth}",
+          "is_repeat": true
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 激活 targetUrls；kws_no_type=1 激活 kws_no",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "targetUrls"
+            ],
+            "forbiddenFields": [
+              "sourceFile"
+            ]
+          },
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=1 隐藏分列屏蔽字段",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "kws_no"
+            ],
+            "forbiddenFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "获准采集的小红书作者主页",
+            "controlGroups": [
+              "目标作者 A",
+              "同名对照作者 B"
+            ]
+          },
+          {
+            "slot": "{$time.publishMonth}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "YYYY-MM 目标发布月份"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 xhs_author_notes 与 xhs_author_comments 关联及月份归属"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态不能代替作者归属、发布月份与评论回链核查，须区分无评与读取失败。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_author_comments.video_url",
+        "outputTables": [
+          {
+            "table": "xhs_author_notes",
+            "requiredColumns": [
+              "author_url",
+              "video_url",
+              "create_time",
+              "video_id"
+            ],
+            "checkRule": "仅归属作者 A 且符合月份（区分置顶与实际发布时间）。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          },
+          {
+            "table": "xhs_author_comments",
+            "requiredColumns": [
+              "video_url",
+              "video_id",
+              "comment",
+              "trigger_text"
+            ],
+            "checkRule": "每条评论均关联本批笔记且命中触发词"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对两表关联、作者范围及月份筛选"
+          }
+        ],
+        "violationCounters": [
+          "作者范围错误",
+          "未关联评论"
+        ],
+        "passCriteria": [
+          "笔记范围与月份准确、评论全关联本批笔记、未混入作者 B"
+        ],
+        "failCriteria": [
+          "混入其他作者笔记或出现未关联评论"
+        ],
+        "unverifiedConditions": [
+          "目标月份无命中评论"
+        ],
+        "blockedConditions": [
+          "登录失效或作者不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "两表完整输出"
+        ]
+      }
+    },
+    {
+      "id": "xhs-author.negative.missing-target-urls",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "手填模式缺作者链接拦截",
+      "purpose": "验证 sourceMode=manual 省略 targetUrls 时提交前拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "xhs/xhs-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺链接负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "end_num": 5,
+          "kws_no_type": "1"
+        },
+        "omittedKeys": [
+          "targetUrls",
+          "sourceFile",
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 必填 targetUrls",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "targetUrls"
+            ],
+            "forbiddenFields": [
+              "sourceFile"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "targetUrls",
+          "expectedErrorHint": "manual 模式下 targetUrls 为必填项"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "abnormal",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对拒绝 targetUrls"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空链接必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_author_comments.video_url",
+        "outputTables": [
+          {
+            "table": "xhs_author_comments",
+            "requiredColumns": [
+              "video_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "明确拒绝 targetUrls"
+          }
+        ],
+        "violationCounters": [
+          "作者范围错误",
+          "未关联评论",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空目标进入执行"
+        ],
+        "unverifiedConditions": [
+          "预检无响应"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-author.boundary.end-num-and-split-block",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标人数边界(1..5000)与导入分列屏蔽对照",
+      "purpose": "验证 end_num 端点值(1/5000)、0/5001 拒绝、sourceMode=import 及 kws_no_type=2 分列屏蔽与活跃时间组合。",
+      "riskTags": [
+        "边界",
+        "分列屏蔽"
+      ],
+      "kbRefs": [
+        "xhs/xhs-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "作者导入表与端点参数"
+        ],
+        "baselineRequired": [
+          "表单上下限"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "import",
+          "sourceFile": "{$asset.xhsAuthors}",
+          "end_num": 1,
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ],
+          "kws_no_name": [
+            "旗舰店"
+          ],
+          "user_activity_time": {
+            "active": "1",
+            "active_num": "7"
+          },
+          "is_repeat": false
+        },
+        "omittedKeys": [
+          "targetUrls",
+          "kws_no"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "end_num 1..5000，sourceMode=import 激活 sourceFile",
+            "targetFields": [
+              "end_num",
+              "sourceFile",
+              "kws_no_comment",
+              "kws_no_name"
+            ],
+            "forbiddenFields": [
+              "targetUrls",
+              "kws_no"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/tables/links.xlsx",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检档案"
+          },
+          {
+            "slot": "{$asset.xhsAuthors}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "作者链接导入表"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对 end_num=[0,1,5000,5001] 与隐藏字段剔除"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证边界点合法及越界被拒。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_author_comments.video_url",
+        "outputTables": [
+          {
+            "table": "xhs_author_comments",
+            "requiredColumns": [
+              "video_url"
+            ],
+            "checkRule": "边界校验通过"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对边界预检矩阵"
+          }
+        ],
+        "violationCounters": [
+          "作者范围错误",
+          "未关联评论"
+        ],
+        "passCriteria": [
+          "1/5000 通过、0/5001 拒绝、隐藏字段未混入"
+        ],
+        "failCriteria": [
+          "越界值通过校验"
+        ],
+        "unverifiedConditions": [
+          "未实跑导入文件解析"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认未下发真实任务"
+        ],
+        "preserveArtifacts": [
+          "边界校验矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

@@ -1,10 +1,14 @@
 = 私域客资盘点 · wxcontacts-db-qa
 
-2026-12-19 静态基线 · `com.wanfan.wechat-contacts-export` 4.6.8。来源为技能仓 09064cb0 的 `skills/python/wechat/wxcontacts-db/` 及测试仓 `tests/e2e/market-v2/catalog.json:4793`、`scenarios.json:40`。下述集合按源码推演，未核实现场包及需求。
+2026-12-20 已核对本机表单与清单 · `com.wanfan.wechat-contacts-export` 4.6.9。来源为技能仓 f6bbb502 的 `skills/python/wechat/wxcontacts-db/` 及测试仓 `tests/e2e/market-v2/catalog.json`、`scenarios.json:40`。下述集合按源码推演，未确认完整通讯录结果。
+
+== 过滤模式切换要查最终入参
+
+2026-12-20，4.6.9。主力机运行中的表单组装逻辑切到排除页后只保留排除字段，不应把包含词也算进本轮。切换“早于”和“晚于”时检查 `include_empty_chat` 是否仍参与。缺少执行账号的真实请求被拒绝。计划层分别检查了标签和备注词列表的保留。完整性仍需用独立授权的名单、当轮导出和观察时间核对。
 
 == 先确定盘点范围
 
-取素材仓 `wechat/examples.adoc` 的 `wx-people`。先用独立维护的通讯录基准锁定甲、四名个人好友和分界时间 T。现场需核对目标机、桌面、账号归属、通讯录可读性、导出目录权限。一次表单要求一个 `account`，多账号按账号分开核对，不把不同账号的同一好友合并计数。
+取素材仓 `wechat/accounts.adoc` 的 `wx-people`。先用独立维护的通讯录基准锁定甲、四名个人好友和分界时间 T。现场需核对目标机、桌面、账号归属、通讯录可读性、导出目录权限。一次表单要求一个 `account`，多账号按账号分开核对，不把不同账号的同一好友合并计数。
 
 按账号读取 → 限定联系人类型 → 备注或标签过滤 → 可选最后对话时间过滤 → 输出明细和 Excel。默认 `include_wework`、`include_chatrooms` 都关。单独开启一项时分别比较 E、G，企业客服号不能充当企微好友。用 `output_dir`、`file_name` 区分本轮文件。见 `skill.json:40–238,348–398`、`executor/adapter.py:9–23`。
 
@@ -18,3 +22,10 @@
 受理只记任务号。终态后按账号对齐 `contact.wechat_id`、本轮 Excel 明细与 `summary.count`，再与独立基准逐人比对。字段和集合一致、无跨账号或排除项混入才通过相应目标；已确认原始范围且出现漏选、误选或文件差异则该项不通过。微信号缺失或无法唯一关联时不靠昵称补齐。
 
 联系人查询本身可能复用同一盘点技能和缓存（客户端 `packages/worker3-harness/mcp/src/v2/qa-wechat.ts:490–524,600–636`）。同源结果只能检查一致性。无独立原始名单、时间精度不明或仅有缓存时，相关业务效果未验证；文件缺失原因未明时不能用汇总替代文件核验。
+
+== 假性未就绪：SKILL_NOT_READY 不等于没装（2026-12-21）
+
+2026-12-21 主力机 local / dev 实测。`wechat_contacts` 等只读查询报 `SKILL_NOT_READY`「请先安装『私域客资盘点』技能」时，先排除假性未就绪：本机已装（当时 4.6.13）但 dev 客户端技能注册表未加载，`skill_get` 即报未就绪。技能 id 无误（manifest 与 catalog 均为 `com.wanfan.wechat-contacts-export`），不是查询通道错。
+
+*解法*：对盘点技能触发一次幂等 `skill_install` 确认——已装会回读校验并返回 verified，不会装坏；随后联系人查询恢复。主力机安装需用户授权，确认前先问。
+*必查*：报未就绪时先核对技能仓 manifest id 与 catalog id 是否一致、本机是否实际安装，再决定是加载确认还是真缺技能；不要直接判「用户没装」或擅自安装。所有依赖联系人快照的微信技能（备注修改、标签标记等）取数前都可能遇到此坑。

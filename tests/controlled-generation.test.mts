@@ -87,7 +87,9 @@ for (const [name, terminal, pages, expected] of [
       assert.equal(result.counts['tableCounts.empty'], 0);
       assert.deepEqual(result.evidence, {
         generationKnown: terminal !== undefined,
-        rows: { first: Array.from({ length: 101 }, (_, i) => ({ ordinal: i + 1 })), empty: [] },
+        rows: Object.assign(Object.create(null), {
+          first: Array.from({ length: 101 }, (_, i) => ({ ordinal: i + 1 })), empty: [],
+        }),
       });
     }
     assert.equal(reads.length, pages.length);

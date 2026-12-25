@@ -4,6 +4,6 @@
 
 核对 V2 市场版 4.6.3（历史 4.6.1）。目标来源只选一个，单个微信号、结构化名单或 XLSX。文件首列是微信号或手机号，号码保留文本。覆盖空表、重复、错表头、损坏文件、混合标识、长备注等。旧样本附带的解析预期不能当作新版本的验收标准。验证消息非空，每条最多 100 字。间隔、空闲等待按清单约束判定，快捷键旁的名字不代表已选中正确账号。
 
-verify 接受脱敏申请提交场景，数据为插件内部证据格式，不规定 MCP 服务端字段。用独立指定的 host、taskUid、generation 对照报告，代次可为 0。还需 skillId、version、source（market）、status、snapshotMatches（快照一致）、accountVerified（账号已确认）、allLinked（全属本轮）、expected（应提交数）、applications（添加明细数）、summaryCount（汇总计数）、confirmed（明确提交回执数）。这些值必须来自实际证据。缺少必要证据标未验证。由 Agent 判断提交计数是否一致，不能证明对方收到或已经成为好友。
+verify 接受申请提交场景的原始证据，数据为插件内部证据格式，不规定 MCP 服务端字段。用独立指定的 host、taskUid、generation 对照报告，代次可为 0。还需 skillId、version、source（market）、status、snapshotMatches（快照一致）、accountVerified（账号已确认）、allLinked（全属本轮）、expected（应提交数）、applications（添加明细数）、summaryCount（汇总计数）、confirmed（明确提交回执数）。这些值必须来自实际证据。缺少必要证据标未验证。由 Agent 判断提交计数是否一致，不能证明对方收到或已经成为好友。
 
 异常参数和空名单拦截需要单独场景及受控接口。negative 仅预留无收件人且验证语为空的合成样本。客户端明确拒绝且命中指定错误才算拦截通过。账号能力未绑定时阻塞。

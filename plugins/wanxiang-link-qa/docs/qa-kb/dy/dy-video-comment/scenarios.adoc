@@ -1,0 +1,837 @@
+= 抖音行业词作品评论助手 测试场景 · dy-video-comment-qa
+
+唯一事实源：本文件定义 `com.douyin.video-comment` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "dy-video-comment",
+  "skillId": "com.douyin.video-comment",
+  "qaSkillName": "dy-video-comment-qa",
+  "name": "抖音行业词作品评论助手",
+  "aliases": [],
+  "platform": "dy",
+  "driver": "browser",
+  "businessCategory": "互动",
+  "knowledgeDoc": "dy/dy-video-comment/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "dy-video-comment.normal.import-authorized-comment",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "dy-video-comment.normal.import-authorized-comment",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "受控导入获准作品单条评论（筛选与发送状态分离核对）",
+      "purpose": "验证 sourceMode=import 仅对明确获准的作品发布 1 条指定文案评论，隐藏搜索筛选字段，分开核对筛选与发送状态且范围外 P4 零操作。",
+      "riskTags": [
+        "互动",
+        "外部公开发言",
+        "授权范围"
+      ],
+      "kbRefs": [
+        "dy/dy-video-comment/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "抖音登录态有效"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "comment"
+        ],
+        "dataPrerequisites": [
+          "明确获准评论的受控作品导入表（1 条目标）及获准合成文案",
+          "未选对照作品 P4"
+        ],
+        "baselineRequired": [
+          "评论前目标作品评论列表与未选作品 P4 快照"
+        ],
+        "blockingConditions": [
+          "未获得目标作品明确评论授权（禁止未经许可公开发布）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "import",
+          "sourceFile": "{$asset.authorizedWork}",
+          "content": "QA授权测试评论（执行前替换为本轮核准唯一文案）",
+          "targetCount": 1,
+          "kwsNoType": "1",
+          "blockKeywords": [
+            "广告"
+          ],
+          "pressType": 0,
+          "minIntervalSec": 5,
+          "maxIntervalSec": 10
+        },
+        "omittedKeys": [
+          "keywords",
+          "blockCommentKeywords",
+          "blockNameKeywords",
+          "videoType",
+          "filterDays",
+          "features",
+          "sortOrder",
+          "maxPages",
+          "average"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "sourceMode=import 时仅激活 sourceFile，搜索专属字段（keywords/videoType/filterDays/features/sortOrder/maxPages/average）不得提交",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "import"
+            ],
+            "targetFields": [
+              "sourceFile"
+            ],
+            "forbiddenFields": [
+              "keywords",
+              "videoType",
+              "filterDays",
+              "features",
+              "sortOrder",
+              "maxPages",
+              "average"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "authors",
+            "caseKey": "P4对照",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/tables/works-single.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/comment-corpus.txt",
+            "usage": "copywriting"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录受控评论账号的浏览器档案"
+          },
+          {
+            "slot": "{$asset.authorizedWork}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "仅含本轮获准评论作品的单行导入表",
+            "controlGroups": [
+              "获准作品",
+              "屏蔽作品对照",
+              "未选 P4"
+            ],
+            "authScope": "comment"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对入参不包含搜索模式隐藏字段",
+            "终态后核对 videos.status 并独立核查目标作品评论区"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "本地发送回执与任务完成不能证明外部评论已展示或仅操作获准作品，审核中或仅有本地回执时外部展示必须标未验证。"
+      },
+      "acceptance": {
+        "primaryOutputField": "videos.status",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "video_id",
+              "video_url",
+              "content",
+              "status"
+            ],
+            "checkRule": "仅包含获准作品，文案与状态一致且无重复发送"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 videos.status 与文案及次数=1"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "独立核查目标作品评论区出现该账号发出的唯一文案"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未选作品 P4 与屏蔽作品零操作"
+          }
+        ],
+        "violationCounters": [
+          "屏蔽作品被操作",
+          "重复发送"
+        ],
+        "passCriteria": [
+          "仅获准作品被评论一次、文案准确、屏蔽与未选作品零操作"
+        ],
+        "failCriteria": [
+          "对屏蔽作品或 P4 发评",
+          "同一作品重复发送多条评论"
+        ],
+        "unverifiedConditions": [
+          "评论处于平台审核中或仅有本地发送回执无法在外部看到"
+        ],
+        "blockedConditions": [
+          "未获目标作品评论授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "未知回执禁止补发",
+          "确认无残留任务"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "videos 输出与外部评论区取证"
+        ]
+      }
+    },
+    {
+      "id": "dy-video-comment.normal.search-mode-pause-resume",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "搜索模式分列屏蔽与暂停续跑防重发",
+      "purpose": "验证 sourceMode=search 结合 keywords、筛选条件与 kwsNoType=2 屏蔽筛选作品，暂停续跑不重复评论已发作品。",
+      "riskTags": [
+        "互动",
+        "暂停续跑",
+        "搜索筛选"
+      ],
+      "kbRefs": [
+        "dy/dy-video-comment/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端支持 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "comment"
+        ],
+        "dataPrerequisites": [
+          "明确授权覆盖检索范围的受控行业词与评论语料"
+        ],
+        "baselineRequired": [
+          "暂停前已评论 video_id 列表"
+        ],
+        "blockingConditions": [
+          "未获得检索结果范围的评论授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "search",
+          "keywords": [
+            "手冲咖啡"
+          ],
+          "content": "QA授权搜索评论文案",
+          "targetCount": 2,
+          "kwsNoType": "2",
+          "blockCommentKeywords": [
+            "广告"
+          ],
+          "blockNameKeywords": [
+            "旗舰店"
+          ],
+          "pressType": 1,
+          "videoType": 0,
+          "filterDays": 1,
+          "features": 0,
+          "sortOrder": 0,
+          "maxPages": 5,
+          "average": true,
+          "minIntervalSec": 5,
+          "maxIntervalSec": 15
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "blockKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=search 激活 keywords 及搜索筛选参数，隐藏 sourceFile",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "search"
+            ],
+            "targetFields": [
+              "keywords",
+              "videoType",
+              "filterDays",
+              "features",
+              "sortOrder",
+              "maxPages",
+              "average"
+            ],
+            "forbiddenFields": [
+              "sourceFile",
+              "blockKeywords"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "name",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "获准评论的浏览器档案",
+            "authScope": "comment"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "完成第 1 条评论后暂停",
+            "核对 checkpoint 记录已发 video_id",
+            "续跑完成第 2 条并核对第 1 条未重发"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "续跑完成必须验证首条已发作品无重复评论且屏蔽作品均被跳过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "videos.status",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "video_id",
+              "kw_text",
+              "content",
+              "status"
+            ],
+            "checkRule": "每条获准作品仅评论 1 次，无屏蔽昵称作品"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对暂停前后 video_id 集合互斥无重发"
+          }
+        ],
+        "violationCounters": [
+          "屏蔽作品被操作",
+          "重复发送"
+        ],
+        "passCriteria": [
+          "续跑准确衔接且零重复、零操作屏蔽作品"
+        ],
+        "failCriteria": [
+          "续跑重复评论或误操作屏蔽作品"
+        ],
+        "unverifiedConditions": [
+          "仅有本地回执未核外部评论区"
+        ],
+        "blockedConditions": [
+          "未获检索评论授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "确认无未决在途评论"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "checkpoint 与 videos 明细"
+        ]
+      }
+    },
+    {
+      "id": "dy-video-comment.negative.missing-content",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填评论内容被提交前拦截",
+      "purpose": "验证必填字段 content 为空或省略时在提交前被拒绝，不产生外部操作。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "dy/dy-video-comment/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺评论内容负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "search",
+          "keywords": [
+            "手冲咖啡"
+          ],
+          "targetCount": 1,
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "content",
+          "sourceFile",
+          "blockCommentKeywords",
+          "blockNameKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "content 为必填评论内容",
+            "targetFields": [
+              "content"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "content",
+          "expectedErrorHint": "content 为必填字段，不可为空"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝指向 content"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空评论必须被提交前拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "videos.status",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "status"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检明确拒绝 content 缺失"
+          }
+        ],
+        "violationCounters": [
+          "屏蔽作品被操作",
+          "重复发送",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "在提交前拒绝 content 缺失"
+        ],
+        "failCriteria": [
+          "空评论任务进入执行"
+        ],
+        "unverifiedConditions": [
+          "预检无响应"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "dy-video-comment.boundary.interval-pages-and-corpus-length",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "间隔上下限、最大翻页与超长评论语料边界",
+      "purpose": "验证 minIntervalSec(2..60)、maxIntervalSec(5..120)、maxPages(1..100)、targetCount(1..5000) 及超长语料边界校验。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "dy/dy-video-comment/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "comment-corpus-boundary.txt 与各数值上下限"
+        ],
+        "baselineRequired": [
+          "表单约束快照"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "search",
+          "keywords": [
+            "手冲咖啡"
+          ],
+          "content": "QA边界测试语料",
+          "targetCount": 1,
+          "maxPages": 1,
+          "minIntervalSec": 2,
+          "maxIntervalSec": 120,
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "blockCommentKeywords",
+          "blockNameKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "ordering-constraint",
+            "description": "minIntervalSec(2..60) <= maxIntervalSec(5..120)，maxPages 1..100",
+            "targetFields": [
+              "minIntervalSec",
+              "maxIntervalSec",
+              "maxPages",
+              "targetCount"
+            ],
+            "constraint": "2<=minIntervalSec<=60, 5<=maxIntervalSec<=120, minIntervalSec<=maxIntervalSec"
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/comment-corpus-boundary.txt",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证端点合法、越界 [1,61]/[4,121]/[0,101] 被拒"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证全部上下限端点和倒置间隔规则。"
+      },
+      "acceptance": {
+        "primaryOutputField": "videos.status",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "status"
+            ],
+            "checkRule": "仅边界预检不触发外发"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界检验矩阵完整"
+          }
+        ],
+        "violationCounters": [
+          "屏蔽作品被操作",
+          "重复发送"
+        ],
+        "passCriteria": [
+          "合法边界通过且越界/倒置均被拒"
+        ],
+        "failCriteria": [
+          "越界值通过校验"
+        ],
+        "unverifiedConditions": [
+          "未检查评论文本超长截断行为"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零外发确认"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

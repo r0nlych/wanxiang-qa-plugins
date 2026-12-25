@@ -1,10 +1,18 @@
 = AI客服助手 · wx-kefu-qa
 
-2026-12-19 静态基线 · `com.wanfan.wx-kefu` 4.6.6。技能仓 09064cb0 的 `skills/python/wechat/wx-kefu/`；测试仓 `tests/e2e/market-v2/catalog.json:3894`、`scenarios.json:34` 版本一致。先分清只观察、规则或知识库自动回复、新好友问候、指定单条回复及持续值守。
+2026-12-20 已核对本机表单与清单 · `com.wanfan.wx-kefu` 4.6.12。技能仓 f6bbb502 的 `skills/python/wechat/wx-kefu/`；测试仓 `tests/e2e/market-v2/catalog.json`、`scenarios.json:34` 版本一致。先分清只观察、规则或知识库自动回复、新好友问候、指定单条回复及持续值守。
+
+== 先核对实际开关，尤其是旧任务和观察用例
+
+2026-12-20，4.6.12。相对 4.6.6，`enable_auto_reply` 和 `enable_greeting` 的默认值均由关改成开。开启自动回复时，规则和知识库两种模式都要求人设。见本机市场表单及 `skill.json`。只观察明确传两个布尔 false 并省略 reply，逐组检查，不能依赖旧版默认值。
+
+将 4.6.12 的回复出口替换为只记录调用的测试替身，已核对双命中顺序、备用回复、同一消息去重、默认排除群聊、观察零外发和问候段数。启用问候但内容为空时，计划校验可能只提示 `greeting_messages`。这些用例没有向真实联系人发送内容。
+
+知识库字段虽然叫 `knowledge_base_name`，实际控件 `kb-picker` 接收的是非空 ID 字符串数组。分别对照数组、单个字符串和空数组。前两者若只按“有没有传值”判断会漏掉类型问题。核对 `custom_rules` 和 `fallback_reply` 在切换到知识库后不再提交。见当前 `skillParams/serialization.ts` 与受控表单校验。
 
 == 锁定可回复的消息
 
-取素材仓 `wechat/examples.adoc` 的 wx-people、wx-dialog，按账号、会话、时间、方向及消息顺序建独立基准。先确认 `accounts` 的实际登录实例、桌面、获准会话、时段、动作和模型费用范围。规则样本不是外发授权。只观察须同时关 `enable_auto_reply` 和 `enable_greeting`，不传 `reply`。群聊默认不纳入；独立核对 G、乙簿和未选好友无外发。
+取素材仓 `wechat/accounts.adoc` 的 wx-people、wx-dialog，按账号、会话、时间、方向及消息顺序建独立基准。先确认 `accounts` 的实际登录实例、桌面、获准会话、时段、动作和模型费用范围。规则样本不是外发授权。只观察须同时关 `enable_auto_reply` 和 `enable_greeting`，不传 `reply`。群聊默认不纳入；独立核对 G、乙簿和未选好友无外发。
 
 * 普通 `checks` 是检查轮数（1–8640），非发送数。自动发送或问候须有 `since`（Unix 秒），不能混入单条回复；问候另需 `greeting_messages`。持续 `watch_mode` 要求起点、checks 缺省或 1、无 reply，持续用知识库模型还需 `watch_paid`。缺起点、轮数冲突、缺少费用确认分别核对拒绝分支，不自行开启。
 * 规则模式 `enable_knowledge_base="false"`，`custom_rules` 中 field1、field2 是非空关键词与回复。以两名客户各自最新来信「蓝盒报价」作对照，按列表顺序首个不区分大小写的子串命中，先得样本答一，交换规则顺序应得答二。F03 未命中时比较 `fallback_reply` 有值与为空。知识模式为字符串 "true"，要求 `system_persona`、`knowledge_base_name`，单独核对有依据和资料缺失两组；只见生成文本不能证明检索命中或送达。

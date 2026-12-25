@@ -1,0 +1,613 @@
+{
+  "contract": {
+    "contractType": "data-prep",
+    "schemaVersion": "1.0",
+    "scenarioId": "offline-wx-batch-remark-edit-normal",
+    "skillId": "com.wanfan.wx-batch-remark-edit",
+    "slug": "wx-batch-remark-edit",
+    "skillName": "批量客资备注修改",
+    "platform": "wechat",
+    "driver": "desktop",
+    "kind": "normal",
+    "offlineOnly": true,
+    "authScopes": [],
+    "dataPrerequisites": [
+      "微信当前登录账号、完整好友快照与原始备注/标签基线",
+      "按备注状态筛选并生成 好友微信号/备注/昵称 + 备注 导入表与恢复表",
+      "仅导出分支使用共享异常名单素材 wechat/export（按 cases.json 对照）"
+    ],
+    "baselineRequired": [],
+    "blockingConditions": [],
+    "assetRefs": [
+      {
+        "repo": "wanxiang-qa-assets",
+        "path": "wechat/accounts.adoc",
+        "tag": "wx-remark",
+        "usage": "offline-prototype"
+      },
+      {
+        "repo": "wanxiang-qa-assets",
+        "path": "wechat/export/index.adoc",
+        "tag": "wx-export",
+        "usage": "export-fixture"
+      },
+      {
+        "repo": "wanxiang-qa-assets",
+        "path": "templates/wechat-remark.xlsx",
+        "usage": "template"
+      }
+    ],
+    "dynamicBindings": [
+      {
+        "slot": "{$wechat.account}",
+        "kind": "wechat-account",
+        "required": true,
+        "selectionRule": "当前登录微信账号"
+      },
+      {
+        "slot": "{$wechat.contact}",
+        "kind": "wechat-contact",
+        "required": true,
+        "selectionRule": "type=好友;hasRemark=true;requiresApproval"
+      }
+    ]
+  },
+  "target": {
+    "device": "local",
+    "environment": "test",
+    "wechatInstallDir": "C:/QAOffline/WeChat",
+    "browserProfiles": {
+      "browser": "qa-offline-profile"
+    },
+    "wechatHotkeys": {
+      "QA_OFFLINE_A": "ctrl+alt+w",
+      "QA_OFFLINE_B": "ctrl+alt+e"
+    }
+  },
+  "runtime": {
+    "privateRoot": "data/private/data-prep-example",
+    "now": "2026-12-20T12:00:00.000Z"
+  },
+  "provided": {
+    "wechat": {
+      "accounts": [
+        {
+          "accountId": "QA_OFFLINE_A",
+          "wechatId": "QA_OFFLINE_A",
+          "wxid": "qa_offline_wx_a",
+          "nickname": "离线账号甲",
+          "loggedIn": true,
+          "desktop": "host",
+          "sessionId": 1
+        }
+      ],
+      "contacts": {
+        "QA_OFFLINE_A": {
+          "ok": true,
+          "tool": "wechat_contacts",
+          "host": "fixture-host",
+          "environment": "test",
+          "data": {
+            "complete": true,
+            "filtered": false,
+            "account": {
+              "accountId": "QA_OFFLINE_A",
+              "wxid": "qa_offline_wx_a",
+              "wechatId": "QA_OFFLINE_A",
+              "desktop": "host",
+              "sessionId": 1
+            },
+            "observedAt": "2026-12-20T12:00:00.000Z",
+            "inventoryScope": "fixture-full",
+            "taskUid": "fixture-inventory-QA_OFFLINE_A",
+            "cached": false,
+            "total": 8,
+            "items": [
+              {
+                "inventoryRef": "QA_REF_F01",
+                "wechatId": "QA_OFFLINE_F01",
+                "wxid": "qa_offline_wx_f01",
+                "nickname": "离线甲",
+                "remark": "蓝组一",
+                "labels": [
+                  "叶",
+                  "芽"
+                ],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_F02",
+                "wechatId": "QA_OFFLINE_F02",
+                "wxid": "qa_offline_wx_f02",
+                "nickname": "离线乙",
+                "remark": "",
+                "labels": [
+                  "露"
+                ],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_F03",
+                "wechatId": "QA_OFFLINE_F03",
+                "wxid": "qa_offline_wx_f03",
+                "nickname": "离线丙",
+                "remark": "灰组三",
+                "labels": [],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_F04",
+                "wechatId": "QA_OFFLINE_F04",
+                "wxid": "qa_offline_wx_f04",
+                "nickname": "离线丁",
+                "remark": "",
+                "labels": [],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_F05",
+                "wechatId": "QA_OFFLINE_F05",
+                "wxid": "qa_offline_wx_f05",
+                "nickname": "同名好友",
+                "remark": "蓝组同",
+                "labels": [
+                  "叶"
+                ],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_F06",
+                "wechatId": "QA_OFFLINE_F06",
+                "wxid": "qa_offline_wx_f06",
+                "nickname": "同名好友",
+                "remark": "",
+                "labels": [
+                  "露"
+                ],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_G01",
+                "wechatId": "",
+                "wxid": "qa_offline_wx_group01",
+                "nickname": "离线测试群对象",
+                "remark": "",
+                "labels": [],
+                "type": "群聊"
+              },
+              {
+                "inventoryRef": "QA_REF_E01",
+                "wechatId": "",
+                "wxid": "qa_offline_wx_work01",
+                "nickname": "离线企微对象",
+                "remark": "",
+                "labels": [],
+                "type": "企业微信"
+              }
+            ],
+            "next": null
+          }
+        },
+        "QA_OFFLINE_B": {
+          "ok": true,
+          "tool": "wechat_contacts",
+          "host": "fixture-host",
+          "environment": "test",
+          "data": {
+            "complete": true,
+            "filtered": false,
+            "account": {
+              "accountId": "QA_OFFLINE_B",
+              "wxid": "qa_offline_wx_b",
+              "wechatId": "QA_OFFLINE_B",
+              "desktop": "host",
+              "sessionId": 2
+            },
+            "observedAt": "2026-12-20T12:00:00.000Z",
+            "inventoryScope": "fixture-full",
+            "taskUid": "fixture-inventory-QA_OFFLINE_B",
+            "cached": false,
+            "total": 2,
+            "items": [
+              {
+                "inventoryRef": "QA_REF_F01",
+                "wechatId": "QA_OFFLINE_B_F01",
+                "wxid": "qa_offline_wx_b_f01",
+                "nickname": "离线甲在乙",
+                "remark": "蓝组乙一",
+                "labels": [
+                  "叶"
+                ],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_F07",
+                "wechatId": "QA_OFFLINE_F07",
+                "wxid": "qa_offline_wx_f07",
+                "nickname": "仅乙好友",
+                "remark": "乙独有",
+                "labels": [
+                  "石"
+                ],
+                "type": "好友"
+              }
+            ],
+            "next": null
+          }
+        },
+        "QA_OFFLINE_C": {
+          "ok": true,
+          "tool": "wechat_contacts",
+          "host": "fixture-host",
+          "environment": "test",
+          "data": {
+            "complete": true,
+            "filtered": false,
+            "account": {
+              "accountId": "QA_OFFLINE_C",
+              "wxid": "qa_offline_wx_c",
+              "wechatId": "QA_OFFLINE_C",
+              "desktop": "host",
+              "sessionId": 3
+            },
+            "observedAt": "2026-12-20T12:00:00.000Z",
+            "inventoryScope": "fixture-full",
+            "taskUid": "fixture-inventory-QA_OFFLINE_C",
+            "cached": false,
+            "total": 3,
+            "items": [
+              {
+                "inventoryRef": "QA_REF_F01",
+                "wechatId": "QA_OFFLINE_C_F01",
+                "wxid": "qa_offline_wx_c_f01",
+                "nickname": "离线甲在丙",
+                "remark": "蓝组丙一",
+                "labels": [
+                  "叶"
+                ],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_F03",
+                "wechatId": "QA_OFFLINE_C_F03",
+                "wxid": "qa_offline_wx_c_f03",
+                "nickname": "离线丙在丙",
+                "remark": "丙组三",
+                "labels": [],
+                "type": "好友"
+              },
+              {
+                "inventoryRef": "QA_REF_F08",
+                "wechatId": "QA_OFFLINE_F08",
+                "wxid": "qa_offline_wx_f08",
+                "nickname": "仅丙好友",
+                "remark": "",
+                "labels": [
+                  "芽"
+                ],
+                "type": "好友"
+              }
+            ],
+            "next": null
+          }
+        }
+      },
+      "chatrooms": {
+        "QA_OFFLINE_A": {
+          "ok": true,
+          "tool": "wechat_chatrooms",
+          "host": "fixture-host",
+          "environment": "test",
+          "data": {
+            "complete": true,
+            "filtered": false,
+            "account": {
+              "accountId": "QA_OFFLINE_A",
+              "wxid": "qa_offline_wx_a",
+              "wechatId": "QA_OFFLINE_A",
+              "desktop": "host",
+              "sessionId": 1
+            },
+            "observedAt": "2026-12-20T12:00:00.000Z",
+            "inventoryScope": "fixture-full",
+            "taskUid": "fixture-rooms-QA_OFFLINE_A",
+            "cached": false,
+            "total": 3,
+            "items": [
+              {
+                "inventoryRef": "QA_REF_ROOM_TEST",
+                "chatroomId": "QA_OFFLINE_ROOM_TEST",
+                "name": "离线测试群",
+                "remark": "",
+                "memberCount": 5
+              },
+              {
+                "inventoryRef": "QA_REF_ROOM_DUP1",
+                "chatroomId": "QA_OFFLINE_ROOM_DUP1",
+                "name": "离线同名群",
+                "remark": "",
+                "memberCount": 3
+              },
+              {
+                "inventoryRef": "QA_REF_ROOM_DUP2",
+                "chatroomId": "QA_OFFLINE_ROOM_DUP2",
+                "name": "离线同名群",
+                "remark": "",
+                "memberCount": 4
+              }
+            ],
+            "next": null
+          }
+        },
+        "QA_OFFLINE_B": {
+          "ok": true,
+          "tool": "wechat_chatrooms",
+          "host": "fixture-host",
+          "environment": "test",
+          "data": {
+            "complete": true,
+            "filtered": false,
+            "account": {
+              "accountId": "QA_OFFLINE_B",
+              "wxid": "qa_offline_wx_b",
+              "wechatId": "QA_OFFLINE_B",
+              "desktop": "host",
+              "sessionId": 2
+            },
+            "observedAt": "2026-12-20T12:00:00.000Z",
+            "inventoryScope": "fixture-full",
+            "taskUid": "fixture-rooms-QA_OFFLINE_B",
+            "cached": false,
+            "total": 1,
+            "items": [
+              {
+                "inventoryRef": "QA_REF_ROOM_B",
+                "chatroomId": "QA_OFFLINE_ROOM_B",
+                "name": "离线乙群",
+                "remark": "",
+                "memberCount": 2
+              }
+            ],
+            "next": null
+          }
+        },
+        "QA_OFFLINE_C": {
+          "ok": true,
+          "tool": "wechat_chatrooms",
+          "host": "fixture-host",
+          "environment": "test",
+          "data": {
+            "complete": true,
+            "filtered": false,
+            "account": {
+              "accountId": "QA_OFFLINE_C",
+              "wxid": "qa_offline_wx_c",
+              "wechatId": "QA_OFFLINE_C",
+              "desktop": "host",
+              "sessionId": 3
+            },
+            "observedAt": "2026-12-20T12:00:00.000Z",
+            "inventoryScope": "fixture-full",
+            "taskUid": "fixture-rooms-QA_OFFLINE_C",
+            "cached": false,
+            "total": 0,
+            "items": [],
+            "next": null
+          }
+        }
+      },
+      "meta": {
+        "host": "fixture-host",
+        "environment": "test",
+        "observedAt": "2026-12-20T12:00:00.000Z",
+        "taskUid": "fixture-inventory",
+        "inventoryScope": "fixture-full"
+      }
+    },
+    "approvedRefs": [
+      "QA_REF_F01",
+      "QA_REF_F02",
+      "QA_REF_F03",
+      "QA_REF_F04",
+      "QA_REF_F05",
+      "QA_REF_F06"
+    ],
+    "targets": {
+      "dy": [
+        {
+          "kind": "author",
+          "platform": "dy",
+          "id": "https://example.invalid/user/alpha",
+          "url": "https://example.invalid/user/alpha",
+          "nickname": "离线作者甲",
+          "raw": {
+            "top": true
+          }
+        },
+        {
+          "kind": "author",
+          "platform": "dy",
+          "id": "https://example.invalid/user/bravo",
+          "url": "https://example.invalid/user/bravo",
+          "nickname": "离线作者乙",
+          "raw": {
+            "top": false
+          }
+        },
+        {
+          "kind": "work",
+          "platform": "dy",
+          "id": "https://example.invalid/video/1001",
+          "url": "https://example.invalid/video/1001",
+          "authorUrl": "https://example.invalid/user/alpha",
+          "title": "离线图文一",
+          "commentCount": 2,
+          "hasComments": true,
+          "raw": {
+            "top": true,
+            "mediaType": "note"
+          }
+        },
+        {
+          "kind": "work",
+          "platform": "dy",
+          "id": "https://example.invalid/video/1002",
+          "url": "https://example.invalid/video/1002",
+          "authorUrl": "https://example.invalid/user/alpha",
+          "title": "离线视频一",
+          "commentCount": 0,
+          "hasComments": false,
+          "raw": {
+            "top": false,
+            "mediaType": "video"
+          }
+        },
+        {
+          "kind": "work",
+          "platform": "dy",
+          "id": "https://example.invalid/note/1003",
+          "url": "https://example.invalid/note/1003",
+          "authorUrl": "https://example.invalid/user/bravo",
+          "title": "离线图文二",
+          "commentCount": 0,
+          "hasComments": false,
+          "raw": {
+            "top": false,
+            "mediaType": "note"
+          }
+        }
+      ],
+      "xhs": [
+        {
+          "kind": "author",
+          "platform": "xhs",
+          "id": "https://example.invalid/xhs/author-1",
+          "url": "https://example.invalid/xhs/author-1",
+          "nickname": "离线小红书作者甲",
+          "raw": {
+            "top": false
+          }
+        },
+        {
+          "kind": "author",
+          "platform": "xhs",
+          "id": "https://example.invalid/xhs/author-2",
+          "url": "https://example.invalid/xhs/author-2",
+          "nickname": "离线小红书作者乙",
+          "raw": {
+            "top": false
+          }
+        },
+        {
+          "kind": "work",
+          "platform": "xhs",
+          "id": "https://example.invalid/xhs/note-1",
+          "url": "https://example.invalid/xhs/note-1",
+          "authorUrl": "https://example.invalid/xhs/author-1",
+          "title": "离线笔记一",
+          "commentCount": 3,
+          "hasComments": true,
+          "raw": {
+            "mediaType": "note"
+          }
+        },
+        {
+          "kind": "work",
+          "platform": "xhs",
+          "id": "https://example.invalid/xhs/note-2",
+          "url": "https://example.invalid/xhs/note-2",
+          "authorUrl": "https://example.invalid/xhs/author-2",
+          "title": "离线笔记二",
+          "commentCount": 0,
+          "hasComments": false,
+          "raw": {
+            "mediaType": "note"
+          }
+        }
+      ],
+      "sph": [
+        {
+          "kind": "author",
+          "platform": "sph",
+          "id": "https://example.invalid/sph/author-1",
+          "url": "https://example.invalid/sph/author-1",
+          "nickname": "离线视频号作者甲",
+          "raw": {
+            "top": false
+          }
+        },
+        {
+          "kind": "author",
+          "platform": "sph",
+          "id": "https://example.invalid/sph/author-2",
+          "url": "https://example.invalid/sph/author-2",
+          "nickname": "离线视频号作者乙",
+          "raw": {
+            "top": false
+          }
+        },
+        {
+          "kind": "work",
+          "platform": "sph",
+          "id": "https://example.invalid/sph/work-1",
+          "url": "https://example.invalid/sph/work-1",
+          "authorUrl": "https://example.invalid/sph/author-1",
+          "title": "离线视频号作品一",
+          "commentCount": 1,
+          "hasComments": true,
+          "raw": {
+            "mediaType": "video"
+          }
+        },
+        {
+          "kind": "work",
+          "platform": "sph",
+          "id": "https://example.invalid/sph/work-2",
+          "url": "https://example.invalid/sph/work-2",
+          "authorUrl": "https://example.invalid/sph/author-2",
+          "title": "离线视频号作品二",
+          "commentCount": 0,
+          "hasComments": false,
+          "raw": {
+            "mediaType": "video"
+          }
+        }
+      ]
+    },
+    "fields": {
+      "wechatAccountId": "QA_OFFLINE_A",
+      "wechatAccountIds": [
+        "QA_OFFLINE_A"
+      ],
+      "groupName": "离线测试群",
+      "dateRange": [
+        "2026-11-10",
+        "2026-11-11"
+      ],
+      "calendarMonth": "2026-11",
+      "timeValue": 24,
+      "timeUnit": "hour",
+      "since": "2026-11-01 00:00:00",
+      "until": "2026-11-02 00:00:00",
+      "caseKey": "both",
+      "addTargets": [
+        {
+          "id": "QA_OFFLINE_ADD_01",
+          "remark": "离线目标一",
+          "prefix": "QA-"
+        },
+        {
+          "id": "QA_OFFLINE_ADD_02",
+          "remark": "",
+          "prefix": ""
+        }
+      ],
+      "customerRef": "QA_REF_F01",
+      "mode": "info"
+    }
+  },
+  "options": {
+    "mode": "offline",
+    "runId": "example-1"
+  }
+}

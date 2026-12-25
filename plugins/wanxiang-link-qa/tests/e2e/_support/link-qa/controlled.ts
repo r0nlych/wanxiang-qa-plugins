@@ -1,10 +1,11 @@
-import { explicitRefusal, validVersion, timing, schema } from './runtime.ts';
+import { explicitRefusal, validVersion, timing, schema, SchemaError } from './runtime.ts';
 // 正式接口映射。授权、现场登录、执行代次和独立取证由可信宿主提供，不从样本读取。
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Client, ReadRefusal, type Rpc } from './rpc.ts';
-import { rawReply, redactRows, safeId, validGeneration, type Profile } from './report.ts';
+import { canCollect } from './session.ts';
+import { rawReply, safeId, validGeneration, type Profile } from './report.ts';
 import type {
   Context,
   Intent,
@@ -32,6 +33,7 @@ export type Options = {
   device?: 'local' | 'test-pc';
   accountContext?: string;
   expectedGeneration?: number;
+  collectFailedFinal?: boolean;
   // 名称仅用于客户端显示。
   scenarioName?: string;
   host: string;
@@ -44,6 +46,10 @@ export type Options = {
   pollMs?: number;
   operationId?: string;
   source: 'live' | 'simulation';
+  // 完整分页通过校验后，向同批场景传递原始明细。
+  onRawRows?: (uid:string, rows:Record<string,unknown[]>)=>void;
+  onSphRows?: (uid:string, rows:Record<string,unknown[]>)=>void;
+  onSphDuplicateWorks?: (uid: string, rows: unknown[]) => void;
   recordAttempt?: (args: Args) => void;
   generation?: (
     request: Context & { taskUid: string },
@@ -74,7 +80,14 @@ export function prepareCall(profile: Profile, opt: Options, params: unknown): Ar
     !['normal', 'negative', 'preflight'].includes(opt.intent)
   )
     throw Error('请求范围无效');
-  if (opt.scenarioName !== undefined && !safeId(opt.scenarioName)) throw Error('无效的任务名称');
+  // 显示名随 JSON 传给客户端，只检查非空与长度，不用作任务号、文件名或授权范围。
+  if (
+    opt.scenarioName !== undefined &&
+    (typeof opt.scenarioName !== 'string' ||
+      !opt.scenarioName.trim() ||
+      opt.scenarioName.trim().length > 128)
+  )
+    throw new SchemaError('任务名称应为 1 至 128 个非空字符');
   if (
     opt.intent !== 'preflight' &&
     profile.resource === 'browser' &&
@@ -212,6 +225,7 @@ export class Controlled implements Transport {
     const info = await c.probe(signal);
     if (info.target !== host || info.identifier !== identifier || info.backend !== backend)
       return block('设备或环境不符', 'TARGET_MISMATCH');
+    if(this.opt.accountContext && this.opt.accountContext!==c.accountContext)throw Error('提交账号已变化');
     const preview = this.intent === 'preflight';
     const meta = preview || (this.intent === 'negative' && !this.opt.version)
       ? await loadSkill(c, this.profile, this.opt.version || undefined, signal)
@@ -264,7 +278,9 @@ export class Controlled implements Transport {
     if (result.skillId !== skillId || result.version !== version)
       return block('预检回执身份不一致');
     const keys = (name: string) => (Array.isArray(result[name]) ? result[name].filter(safeId) : []);
-    const fields = {
+    const fields: NonNullable<Preflight['fields']> = {
+      scope: result.scope === 'marketForm' ? 'marketForm' : undefined,
+      status: ['valid', 'invalid', 'needs_client_check'].includes(result.status) ? result.status : undefined,
       valid: typeof result.valid === 'boolean' ? result.valid : null,
       missingKeys: keys('missingKeys'),
       invalidKeys: keys('invalidKeys'),
@@ -273,6 +289,19 @@ export class Controlled implements Transport {
       uncertainIntegerKeys: keys('uncertainIntegerKeys'),
       truncatedKeys: keys('truncatedKeys'),
     };
+    if (this.profile.platform === '微信' && meta?.form.length) {
+      const declared = new Set<string>();
+      function visit(nodes: any[]) {
+        for (const f of nodes) {
+          const key = f?.bindKey || f?.key;
+          if (safeId(key)) declared.add(key);
+          if (Array.isArray(f?.children)) visit(f.children);
+        }
+      }
+      visit(meta.form);
+      fields.declaredKeys = [...declared];
+      fields.providedKeys = fields.declaredKeys.filter(k => Object.hasOwn(args.params, k));
+    }
     return { ...ctx, ready: false, fields, tables: meta?.tables, platformLogin, raw: rawReply(reply) };
   }
   async submit(
@@ -446,7 +475,8 @@ export class Controlled implements Transport {
       await delay(timing(this.opt.pollMs, 5000), undefined, { signal });
     }
   }
-  private async pages(taskUid: string, kind: string, generation: number | undefined, signal: AbortSignal) {
+  private async pages(final: Final, kind: string, signal: AbortSignal, filter = this.opt.resultFilter) {
+    const { taskUid, generation } = final;
     const rows: unknown[] = [];
     let expectedTotal: number | undefined;
     for (let page = 1; ; page++) {
@@ -461,9 +491,7 @@ export class Controlled implements Transport {
           page,
           limit: 100,
           requireFinal: true,
-          ...(this.opt.resultFilter && this.opt.resultFilter !== 'kept'
-            ? { filter: this.opt.resultFilter }
-            : {}),
+          ...(filter && filter !== 'kept' ? { filter } : {}),
           ...(page > 1 ? { expectedTotal } : {}),
         },
         signal,
@@ -481,8 +509,9 @@ export class Controlled implements Transport {
         throw Error('分页身份不一致');
       if (
         !r.ok ||
-        r.outcome !== 'completed' ||
-        d?.status !== 'completed' ||
+        r.outcome !== final.state ||
+        d?.status !== final.state ||
+        d?.waitReason === 'needs_review' ||
         p?.taskUid !== taskUid ||
         p.kind !== kind ||
         p.page !== page ||
@@ -505,8 +534,8 @@ export class Controlled implements Transport {
   async collect(req: Scope, signal: AbortSignal) {
     const end = this.final;
     if (
-      end?.state !== 'completed' ||
-      end.rawStatus !== 'completed' ||
+      !end || !canCollect(end, this.opt.collectFailedFinal) ||
+      end.rawStatus !== end.state ||
       end.host !== req.host ||
       end.skillId !== req.skillId ||
       end.version !== req.version ||
@@ -520,11 +549,22 @@ export class Controlled implements Transport {
     {
       const rows: Record<string, unknown[]> = Object.create(null);
       for (const kind of kinds) {
-        const part = await this.pages(req.taskUid, kind, end.generation, signal);
+        const part = await this.pages(end, kind, signal);
         if (!part) throw Error('分页已变化');
         rows[kind] = part;
       }
 
+      // 旧作品可能有新评论。只为核对来源补读重复作品，保留行计数与回流素材不变。
+      if (this.opt.onSphDuplicateWorks && validGeneration(end.generation) &&
+          /^com\.wanfan\.sph-(keyword|author)$/.test(req.skillId) &&
+          (this.opt.resultFilter ?? 'kept') === 'kept' && rows.video && rows.custom?.length) {
+        const urls = new Set(rows.video.map((r: any) => r?.video_url));
+        if (rows.custom.some((r: any) => r?.video_url && !urls.has(r.video_url))) {
+          const duplicates = await this.pages(end, 'video', signal, 'duplicates');
+          if (!duplicates) throw Error('重复作品分页已变化');
+          this.opt.onSphDuplicateWorks(req.taskUid, duplicates);
+        }
+      }
       // 只统计完整行重复数，业务主键和是否合格由 Agent 结合预期判断。
       const observed = {
         tableCounts: Object.fromEntries(kinds.map((k) => [k, rows[k].length])),
@@ -535,7 +575,11 @@ export class Controlled implements Transport {
           ]),
         ),
       };
-      return { ...req, observed, rows: redactRows(rows) };
+      if (Number.isSafeInteger(end.generation)) {
+        this.opt.onRawRows?.(req.taskUid, rows);
+        if (req.skillId.startsWith('com.wanfan.sph-')) this.opt.onSphRows?.(req.taskUid, rows);
+      }
+      return { ...req, observed, rows };
     }
   }
 }

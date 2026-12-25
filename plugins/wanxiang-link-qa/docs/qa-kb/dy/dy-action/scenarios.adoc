@@ -1,0 +1,918 @@
+= 抖音Agent互动助手 测试场景 · dy-action-qa
+
+唯一事实源：本文件定义 `com.wanfan.dy-action` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "dy-action",
+  "skillId": "com.wanfan.dy-action",
+  "qaSkillName": "dy-action-qa",
+  "name": "抖音Agent互动助手",
+  "aliases": [
+    "抖音互动助手"
+  ],
+  "platform": "dy",
+  "driver": "browser",
+  "businessCategory": "互动",
+  "knowledgeDoc": "dy/dy-action/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "dy-action.normal.manual-single-digg",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "dy-action.normal.manual-single-digg",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "手填授权目标单开点赞（未勾选动作零执行）",
+      "purpose": "验证 sourceMode=manual 仅开启 isDigg 时，只对获准目标执行点赞，关注/评论/私信均不触发且不跨作品串单。",
+      "riskTags": [
+        "互动",
+        "外部副作用",
+        "开关隔离"
+      ],
+      "kbRefs": [
+        "dy/dy-action/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端已就绪",
+          "抖音登录态有效"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "like"
+        ],
+        "dataPrerequisites": [
+          "具备明确获准点赞的受控作品或作者目标 R1，以及同平台范围外对照 R2"
+        ],
+        "baselineRequired": [
+          "互动前记录目标作品点赞态、关注关系及未选目标初始状态"
+        ],
+        "blockingConditions": [
+          "未获明确互动授权（禁止将普通采集目标升级为互动目标）",
+          "浏览器未登录或触发风控验证码"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "targetUrls": [
+            "{$target.workR1}"
+          ],
+          "isFollow": false,
+          "isDigg": true,
+          "isComment": false,
+          "isMsg": false,
+          "pressType": "type",
+          "minIntervalSec": 3,
+          "maxIntervalSec": 8
+        },
+        "omittedKeys": [
+          "sourceTask",
+          "sourceFile"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 时仅激活 targetUrls，隐藏来源字段不得提交",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "targetUrls"
+            ],
+            "forbiddenFields": [
+              "sourceTask",
+              "sourceFile"
+            ]
+          },
+          {
+            "ruleType": "ordering-constraint",
+            "description": "最小操作间隔不得大于最大操作间隔",
+            "targetFields": [
+              "minIntervalSec",
+              "maxIntervalSec"
+            ],
+            "constraint": "minIntervalSec <= maxIntervalSec"
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "authors",
+            "caseKey": "R1/R2",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音测试账号的浏览器档案"
+          },
+          {
+            "slot": "{$target.workR1}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "本轮获准点赞的受控作品链接",
+            "controlGroups": [
+              "获准目标 R1",
+              "未选对照 R2"
+            ],
+            "authScope": "like"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对受理任务号与实际入参开关",
+            "终态后比对 interactions 明细与目标点赞态变化"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "任务 completed 仅表示互动脚本退出，必须分别核对点赞真实生效、关注/评论/私信均未误发且未跨目标串单。"
+      },
+      "acceptance": {
+        "primaryOutputField": "interactions.target_url",
+        "outputTables": [
+          {
+            "table": "interactions",
+            "requiredColumns": [
+              "target_url",
+              "is_follow",
+              "is_digg",
+              "is_comment",
+              "is_msg",
+              "status",
+              "message"
+            ],
+            "checkRule": "仅包含获准目标 R1，is_digg 为生效态，其余三个动作字段均为未执行"
+          },
+          {
+            "table": "results",
+            "requiredColumns": [
+              "kind",
+              "status"
+            ],
+            "checkRule": "汇总状态与 interactions 逐行结果一致"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "任务号、代次及入参快照确认仅开启 isDigg"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "interactions.target_url 仅指向 R1 且单动作回执一致"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "平台侧复核 R1 点赞态由未赞变为已赞，无新增关注/评论/私信"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "范围外对照 R2 保持零动作"
+          }
+        ],
+        "violationCounters": [
+          "跨作品串单",
+          "未勾选动作执行"
+        ],
+        "passCriteria": [
+          "R1 点赞前后状态变化吻合",
+          "未勾选关注/评论/私信零执行",
+          "R2 零动作且两项异常计数均为 0"
+        ],
+        "failCriteria": [
+          "对 R2 或其他作品执行互动",
+          "关闭的关注/评论/私信出现实际执行或回执为真"
+        ],
+        "unverifiedConditions": [
+          "仅有 interactions 回执未核对平台侧点赞态",
+          "互动前点赞基准缺失"
+        ],
+        "blockedConditions": [
+          "未获目标 R1 互动授权",
+          "账号触发登录失效或风控弹窗"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器档案租约"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "确认无额外互动队列残留",
+          "保留互动前后对比证据与任务号"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "generation",
+          "interactions 明细与平台前后状态记录"
+        ]
+      }
+    },
+    {
+      "id": "dy-action.normal.task-source-multi-action-pause",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "来源任务多动作互动与暂停续跑防重",
+      "purpose": "验证 sourceMode=task 仅执行选中条目 R1 的关注/评论/私信，并在执行中暂停后通过检查点续跑不重复发送。",
+      "riskTags": [
+        "互动",
+        "暂停续跑",
+        "跨任务关联"
+      ],
+      "kbRefs": [
+        "dy/dy-action/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端已就绪",
+          "上游已完成同平台采集任务"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "follow",
+          "comment",
+          "dm"
+        ],
+        "dataPrerequisites": [
+          "已完成的来源任务含获准条目 R1（含已关注对照乙）及未选条目 R2",
+          "获准评论语料与私信语料"
+        ],
+        "baselineRequired": [
+          "来源任务原始选中清单",
+          "互动前关注关系、作品评论区及接收端私信会话基准"
+        ],
+        "blockingConditions": [
+          "来源任务未完成或条目未获逐项授权",
+          "私信接收方不可观测"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "task",
+          "sourceTask": "{$source.taskSelection}",
+          "isFollow": true,
+          "isDigg": false,
+          "isComment": true,
+          "commentCorpus": "QA合成评论语料（需现场授权替换）",
+          "isMsg": true,
+          "msgCorpus": "QA合成私信语料（需现场授权替换）",
+          "pressType": "insert",
+          "minIntervalSec": 5,
+          "maxIntervalSec": 12
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "targetUrls"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=task 时激活 sourceTask，隐藏 sourceFile 与 targetUrls",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "task"
+            ],
+            "targetFields": [
+              "sourceTask"
+            ],
+            "forbiddenFields": [
+              "sourceFile",
+              "targetUrls"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/comment-corpus.txt",
+            "usage": "copywriting"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/msg-corpus.txt",
+            "usage": "copywriting"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录受控浏览器档案"
+          },
+          {
+            "slot": "{$source.taskSelection}",
+            "kind": "source-task",
+            "required": true,
+            "selectionRule": "仅勾选获准目标 R1 的来源任务选择对象",
+            "controlGroups": [
+              "已选中 R1",
+              "已关注跳过对照乙",
+              "未选中 R2"
+            ],
+            "authScope": "dm"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "首个目标处理后触发 pause 并确认进入 paused",
+            "记录已产出 checkpoint 与回执",
+            "resume 后核对已处理目标不重复评论/私信"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "续跑完成不代表未发生重发，必须逐项核对点赞关闭、已关注跳过不计新增、评论展示及接收端私信条数。"
+      },
+      "acceptance": {
+        "primaryOutputField": "interactions.target_url",
+        "outputTables": [
+          {
+            "table": "interactions",
+            "requiredColumns": [
+              "target_url",
+              "is_follow",
+              "is_digg",
+              "is_comment",
+              "comment_text",
+              "is_msg",
+              "msg_text",
+              "status"
+            ],
+            "checkRule": "已关注条目区分跳过与新增，is_digg=false，续跑后无重复行"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "仅选中条目产生回执，单项失败不覆盖其他动作状态"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "核对关注关系与作品评论区内容匹配且未重复"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "私信接收端独立确认仅收到预期条数与文案"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未选 R2 无任何互动痕迹"
+          }
+        ],
+        "violationCounters": [
+          "跨作品串单",
+          "未勾选动作执行",
+          "续跑重复发送"
+        ],
+        "passCriteria": [
+          "暂停后从断点续跑完成",
+          "关注/评论/私信分别有独立证据吻合",
+          "未勾选点赞零执行且 R2 未触达"
+        ],
+        "failCriteria": [
+          "未选 R2 被执行",
+          "续跑造成同一目标重复评论或私信",
+          "已关注误计为新增关注"
+        ],
+        "unverifiedConditions": [
+          "私信仅有发送回执无接收端证明",
+          "评论处于平台审核中无法在外部看到"
+        ],
+        "blockedConditions": [
+          "上游来源任务为空或未获互动授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器档案租约"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "确认无未确认在途动作",
+          "未知回执禁止自动重发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "checkpoint",
+          "interactions 明细与接收端截图/记录"
+        ]
+      }
+    },
+    {
+      "id": "dy-action.negative.missing-target-or-hidden-leak",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "手填模式缺少互动目标或混入隐藏来源字段被拦截",
+      "purpose": "验证 sourceMode=manual 缺少必填 targetUrls，或切页残留 sourceTask/sourceFile 时在提交前被拦截，不得创建执行任务。",
+      "riskTags": [
+        "参数校验",
+        "隐藏字段隔离"
+      ],
+      "kbRefs": [
+        "dy/dy-action/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端表单组装与预检接口可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅需表单预检，不启动真实互动"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "离线合成空目标请求样本"
+        ],
+        "baselineRequired": [
+          "当前技能表单字段定义快照"
+        ],
+        "blockingConditions": [
+          "表单 schema 不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "isDigg": true,
+          "isFollow": false,
+          "isComment": false,
+          "isMsg": false
+        },
+        "omittedKeys": [
+          "targetUrls",
+          "sourceTask",
+          "sourceFile"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "manual 模式下必填 targetUrls 且不得携带隐藏 tab 字段 sourceTask/sourceFile",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "targetUrls"
+            ],
+            "forbiddenFields": [
+              "sourceTask",
+              "sourceFile"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "targetUrls",
+          "expectedErrorHint": "manual 模式下 targetUrls 为必填项，缺值必须拒绝"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "abnormal",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "仅作参数占位或预检档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证预检返回无效输入并指向 targetUrls",
+            "确认任务中心未新增可执行任务"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "异常入参必须被明确拒绝且零外部动作，绝不能静默放行或落入 completed。"
+      },
+      "acceptance": {
+        "primaryOutputField": "interactions.target_url",
+        "outputTables": [
+          {
+            "table": "interactions",
+            "requiredColumns": [
+              "target_url",
+              "status"
+            ],
+            "checkRule": "不应产生任何互动输出记录"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检/提交明确拒绝并指出 targetUrls 缺失，任务中心无新任务"
+          }
+        ],
+        "violationCounters": [
+          "跨作品串单",
+          "未勾选动作执行",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "在提交前明确拒绝 targetUrls 缺失且无任何任务执行"
+        ],
+        "failCriteria": [
+          "异常参数成功建单并进入 running 或 completed"
+        ],
+        "unverifiedConditions": [
+          "返回 OUTCOME_UNKNOWN 且未核实任务中心是否落单"
+        ],
+        "blockedConditions": [
+          "预检接口不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放执行器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "核对任务中心无残留任务"
+        ],
+        "preserveArtifacts": [
+          "预检返回与错误字段快照"
+        ]
+      }
+    },
+    {
+      "id": "dy-action.boundary.import-and-interval-limits",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "文件导入前导零与操作间隔上下限边界",
+      "purpose": "验证 sourceMode=import 导入 CSV/XLSX（含前导零与混合链接）及 minIntervalSec(1..60)/maxIntervalSec(1..120) 边界处理。",
+      "riskTags": [
+        "边界",
+        "导入解析"
+      ],
+      "kbRefs": [
+        "dy/dy-action/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端表单组装与导入解析可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备导入边界素材 action-normal.xlsx、action-leading-zero.csv 与 action-mixed.xlsx"
+        ],
+        "baselineRequired": [
+          "导入文件原始行数与有效链接清单"
+        ],
+        "blockingConditions": [
+          "导入素材缺失或目标机不可读"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "import",
+          "sourceFile": "{$asset.actionImport}",
+          "isFollow": false,
+          "isDigg": true,
+          "isComment": false,
+          "isMsg": false,
+          "minIntervalSec": 1,
+          "maxIntervalSec": 120
+        },
+        "omittedKeys": [
+          "sourceTask",
+          "targetUrls"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=import 时仅激活 sourceFile，检验 min/max 上下限",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "import"
+            ],
+            "targetFields": [
+              "sourceFile",
+              "minIntervalSec",
+              "maxIntervalSec"
+            ],
+            "forbiddenFields": [
+              "sourceTask",
+              "targetUrls"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/tables/action-normal.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/action-leading-zero.csv",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/action-mixed.xlsx",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检或受控浏览器档案"
+          },
+          {
+            "slot": "{$asset.actionImport}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "导入边界表格（离线推演或受控目标）"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 1/60 与 1/120 边界可过、0/61/121 越界被拒",
+            "核对导入前导零未被吞掉且无效行单列"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "边界通过必须同时验证合法端点可解析、越界值被拒且前导零与无效行分类准确。"
+      },
+      "acceptance": {
+        "primaryOutputField": "interactions.target_url",
+        "outputTables": [
+          {
+            "table": "interactions",
+            "requiredColumns": [
+              "target_url",
+              "status",
+              "message"
+            ],
+            "checkRule": "导入解析保留前导零并准确识别无效链接"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对边界值 [0,1,60,61] / [0,1,120,121] 校验结果与文件解析清单"
+          }
+        ],
+        "violationCounters": [
+          "跨作品串单",
+          "未勾选动作执行",
+          "前导零丢失"
+        ],
+        "passCriteria": [
+          "合法端点被接受、越界值被拒绝、前导零完整保留"
+        ],
+        "failCriteria": [
+          "越界间隔被接受或前导零被转为数值截断"
+        ],
+        "unverifiedConditions": [
+          "仅测试文件存在性未回读解析后的目标列表"
+        ],
+        "blockedConditions": [
+          "导入解析器或素材文件不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无外部执行资源需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认离线素材未被下发真实互动"
+        ],
+        "preserveArtifacts": [
+          "边界校验矩阵与解析结果"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

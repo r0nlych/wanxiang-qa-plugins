@@ -2,9 +2,13 @@
 
 2026-12-19 静态基线 · 市场 ID `com.wanfan.wx-activate` 4.6.10。技能仓 09064cb0 的 `skills/python/wechat/wx-moments-activate-new/`；测试仓 `tests/e2e/market-v2/catalog.json:4154`、`scenarios.json:35` 版本一致。不要套用旧版 wx-moments-activate 的 time_range_type 或 results 口径。
 
+== 先验目标来源与隐藏字段
+
+2026-12-20，4.6.10。客户端切到手工筛选时，原微信号字段没有进入本轮组装值。跳过界面直接给安装包的 `moments` 函数混合两种来源时会拒绝。已核实全关拒绝、手工来源合并去重、导入缺表和关闭私信时人设字段隐藏。缺操作账号的真实请求在建单前拒绝。以上不包含真实点赞、评论、私信或媒体分析。
+
 == 先确认互动对象和动作范围
 
-取素材仓 `wechat/examples.adoc` 的 wx-people、wx-feed。**微信号模式空目标可能覆盖时间窗内可见的全部好友动态；点赞、评论和私信在当前清单均默认开启。** 明确目标机、桌面、操作账号、目标身份、可互动动态、动作和内容授权，逐个核对实际开关。缺范围、重名未消歧、标签成员未核全或只有查看许可时阻塞。单项对照显式关另两项；全关会触发校验，不能当预览。媒体识别和模型处理另核对许可与费用。
+取素材仓 `wechat/accounts.adoc` 的 wx-people、wx-feed。**微信号模式空目标可能覆盖时间窗内可见的全部好友动态；点赞、评论和私信在当前清单均默认开启。** 明确目标机、桌面、操作账号、目标身份、可互动动态、动作和内容授权，逐个核对实际开关。缺范围、重名未消歧、标签成员未核全或只有查看许可时阻塞。单项对照显式关另两项；全关会触发校验，不能当预览。媒体识别和模型处理另核对许可与费用。
 
 * `accounts` 必填。`sourceMode=wechat` 用 target_wechats，按清单区分微信号、昵称、备注；显式目标均未解析时不能放宽到全部。manual 合并 target_nicknames、target_remarks、target_labels，import 用 excel_file。来源混填、空手工组、读表失败分别核对拒绝或中止。标签「叶」在甲簿覆盖 F01 和 F03，不能用单个 F01 的授权代替整组。见 `skill.json:45–155`、`executor/adapter.py:92–126,245–286`、`python/main.py:2985–3016,5464–5467`。
 * `time_range` 为 today、yesterday（默认）、before_yesterday。常规窗口从所选日期本地零点到本轮起点 N，已有固定窗口时核对所用边界。只选 F01 时，按时间资格 today 留 P6；yesterday 还包含 P1–P5；before_yesterday 再加 P0。F02 的 P7 同文同秒也应排除。时间候选不保证每条都应互动，另核实可见、适用和已处理状态。见 `python/main.py:198–210,5488–5499`。

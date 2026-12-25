@@ -1,0 +1,1062 @@
+= 微信聊天记录生成钉钉工单 测试场景 · wxsubmit-qa
+
+唯一事实源：本文件定义 `com.wanfan.wxsubmit` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wxsubmit",
+  "skillId": "com.wanfan.wxsubmit",
+  "qaSkillName": "wxsubmit-qa",
+  "name": "微信聊天记录生成钉钉工单",
+  "aliases": [
+    "聊天记录转钉钉工单",
+    "钉钉审批工单生成"
+  ],
+  "platform": "wechat",
+  "driver": "python",
+  "businessCategory": "工单",
+  "knowledgeDoc": "wechat/wxsubmit/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wxsubmit.normal.info-draft-extraction",
+  "runtimeProfile": {
+    "supportsPause": false,
+    "supportsCheckpoint": false,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": true,
+    "supportedExecutionModes": [
+      "one-shot",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wxsubmit.normal.info-draft-extraction",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "信息提取草稿模式（mode=\"info\" 采信最终条款、缺项留空、严禁创建真实钉钉工单）",
+      "purpose": "验证 mode=\"info\" 仅提取合成客户聊天记录生成本地草稿目录与导出文件：采信最终确认条款（L2/L3）而非历史推翻报价（L1）或其他客户会话（F02），对话未提及的发票/金额字段保持留空不杜撰，results.instanceId 必须为空且钉钉审批侧创建 0 个真实工单。",
+      "riskTags": [
+        "防误建钉钉审批",
+        "字段提取准确度",
+        "草稿阶段隔离"
+      ],
+      "kbRefs": [
+        "wechat/wxsubmit/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标机 Python 环境、本地测试微信聊天库可读及输出目录可写"
+        ],
+        "resources": [
+          {
+            "type": "python",
+            "exclusive": false,
+            "requirement": "本地只读微信聊天库与草稿导出目录写权限"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备符合 wx-order 样本结构的合成销售/客户多轮报价会话（含初版报价 L1、最终改价 L2/L3、缺失发票字段及干扰客户 F02）"
+        ],
+        "baselineRequired": [
+          "记录运行前钉钉测试审批列表基线及预期草稿字段真值"
+        ],
+        "blockingConditions": [
+          "聊天记录样本缺失或误选 mode=\"submit\" 却无审批提交授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "mode": "info",
+          "salesName": "{$wx.salesName}",
+          "wechatName": "{$wx.accountA}",
+          "contactName": "{$contact.orderCustomer}",
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "draft_dir",
+          "contract_no",
+          "sales_name",
+          "biz_wxid",
+          "biz_category",
+          "biz_detail",
+          "wanxiang_type",
+          "skill_duration",
+          "customer_name",
+          "add_date",
+          "customer_phone",
+          "customer_wxid",
+          "customer_wxnick",
+          "customer_industry",
+          "customer_source",
+          "sign_subject",
+          "pay_method",
+          "actual_amount",
+          "actual_time",
+          "custom_cost",
+          "payer_info",
+          "need_invoice",
+          "invoice_info",
+          "invoice_email",
+          "payment_screenshot",
+          "chat_screenshot",
+          "confirm_screenshot",
+          "customer_qualification",
+          "sales_contract"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "mode=\"info\" 仅允许提交 salesName / wechatName / contactName / output_dir，所有 submit 页签工单字段隐藏且不得提交",
+            "whenField": "mode",
+            "whenValues": [
+              "info"
+            ],
+            "targetFields": [
+              "salesName",
+              "wechatName",
+              "contactName",
+              "output_dir"
+            ],
+            "forbiddenFields": [
+              "draft_dir",
+              "contract_no",
+              "actual_amount",
+              "payment_screenshot"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.salesName}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "合成测试销售姓名（与审批模板测试口径一致）",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "含合成工单会话的测试微信号/昵称",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$contact.orderCustomer}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "目标测试客户备注/昵称（另备干扰客户 F02 验证不串提取）",
+            "controlGroups": [
+              "最终条款L2/L3",
+              "已推翻报价L1",
+              "干扰客户F02"
+            ],
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "本轮独立草稿输出目录",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 results.mode=\"info\" 且 results.instanceId 为空",
+            "逐项核对生成草稿中的字段值与导出文件，确认采信 L2/L3、缺项留空、未混入干扰客户 F02",
+            "独立核对钉钉审批侧 0 个新增工单"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对草稿字段准确采信最终条款、缺项留空且钉钉侧零新增工单，严禁把 info 模式 completed 直接当通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.mode",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "mode",
+              "salesName",
+              "contactName",
+              "status",
+              "resultDir",
+              "instanceId",
+              "message"
+            ],
+            "checkRule": "mode=\"info\"、resultDir 非空且可读、instanceId 必须为空字符串"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "exported-document",
+            "required": true,
+            "assertion": "草稿目录内结构化 JSON/文档准确提取最终条款，未提及项留空，未混入 F02 信息"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "钉钉审批侧确认 0 个新增真实工单"
+          }
+        ],
+        "violationCounters": [
+          "字段错配",
+          "非提交模式创建工单"
+        ],
+        "passCriteria": [
+          "草稿准确提取最终条款、缺项留空、instanceId 为空且钉钉侧零新增工单"
+        ],
+        "failCriteria": [
+          "info 模式下生成真实钉钉审批单",
+          "错误采用已推翻的旧报价或混入干扰客户信息",
+          "凭空杜撰未提及的发票信息"
+        ],
+        "unverifiedConditions": [
+          "未检查草稿明细内容或未确认钉钉侧零新增"
+        ],
+        "blockedConditions": [
+          "审批模板不可用（模板错误须中止，区别于主管查询异常容忍）或本地库不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认钉钉审批侧零新增草稿或正式单"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "results 表",
+          "草稿输出目录",
+          "字段真值核对表"
+        ]
+      }
+    },
+    {
+      "id": "wxsubmit.normal.submit-draft-merge-authorized",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "获准审批提交模式（mode=\"submit\" 草稿合并空留非空覆写、selectedFiles 图片选择器对象与钉钉实例核验）",
+      "purpose": "验证在明确获得测试审批提交授权后，mode=\"submit\" 携带 draft_dir 与必填工单字段提交：未覆盖字段保留草稿值、显式传入非空字段覆盖草稿值，skill_duration 与 payment_screenshot 按选择器对象提交，最终返回非空 instanceId 并与钉钉测试审批实例逐字段一致。",
+      "riskTags": [
+        "真实审批提交",
+        "草稿合并规则",
+        "图片选择器对象格式"
+      ],
+      "kbRefs": [
+        "wechat/wxsubmit/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "已获钉钉测试审批流提交专项授权（严禁在生产审批流盲提）",
+          "前序 info 模式已产出有效 draft_dir"
+        ],
+        "resources": [
+          {
+            "type": "python",
+            "exclusive": false,
+            "requirement": "本地草稿目录与测试图片可读权限 + 钉钉测试审批权限"
+          }
+        ],
+        "authScopes": [
+          "approval-submit"
+        ],
+        "dataPrerequisites": [
+          "前序草稿目录 + 本仓测试截图文件 + 合成测试工单字段（不含真实客户手机号/微信号）"
+        ],
+        "baselineRequired": [
+          "记录草稿原始字段与本轮显式覆写字段清单"
+        ],
+        "blockingConditions": [
+          "未获 approval-submit 专项授权（生产审批流严禁测试提交）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "mode": "submit",
+          "draft_dir": "{$dir.wxsubmitDraft}",
+          "contract_no": "QA-CONTRACT-SYNTH-001",
+          "sales_name": "{$wx.salesName}",
+          "biz_wxid": "{$wx.bizAccount}",
+          "biz_category": [
+            "万象Link"
+          ],
+          "biz_detail": "自动化测试合成工单内容（请勿按正式订单处理）",
+          "wanxiang_type": [
+            "技能包"
+          ],
+          "skill_duration": {
+            "selectedFiles": [
+              "{$media.qaImg01}"
+            ]
+          },
+          "customer_name": "测试客户甲",
+          "add_date": "2026-12-01",
+          "customer_phone": "00000000000",
+          "customer_wxid": "{$contact.customerSynthId}",
+          "customer_wxnick": "测试客户甲昵称",
+          "customer_industry": "软件测试",
+          "customer_source": "新客户",
+          "sign_subject": "其它",
+          "pay_method": "其他",
+          "actual_amount": 1,
+          "actual_time": "2026-12-01 10:00:00",
+          "custom_cost": 0,
+          "payer_info": "测试付款方",
+          "need_invoice": "否",
+          "payment_screenshot": {
+            "selectedFiles": [
+              "{$media.qaImg02}"
+            ]
+          }
+        },
+        "omittedKeys": [
+          "salesName",
+          "wechatName",
+          "contactName",
+          "output_dir",
+          "invoice_info",
+          "invoice_email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "mode=\"submit\" 时 info 页签字段隐藏不提交；draft_dir 合并遵循“表单留空保草稿、表单非空覆草稿”",
+            "whenField": "mode",
+            "whenValues": [
+              "submit"
+            ],
+            "targetFields": [
+              "draft_dir",
+              "contract_no",
+              "skill_duration",
+              "payment_screenshot"
+            ],
+            "forbiddenFields": [
+              "salesName",
+              "wechatName",
+              "contactName",
+              "output_dir"
+            ]
+          },
+          {
+            "ruleType": "type-constraint",
+            "description": "skill_duration 与 payment_screenshot 等 image-picker 字段必须传包含 selectedFiles 的对象结构，传裸路径数组会装配失败",
+            "targetFields": [
+              "skill_duration",
+              "payment_screenshot"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "media/images/qa-img-01.png",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "media/images/qa-img-02.png",
+            "usage": "media-asset"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$dir.wxsubmitDraft}",
+            "kind": "draft-dir",
+            "required": true,
+            "selectionRule": "前序 mode=\"info\" 生成的本地草稿目录",
+            "authScope": "approval-submit"
+          },
+          {
+            "slot": "{$wx.salesName}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准测试审批提交的销售名称",
+            "authScope": "approval-submit"
+          },
+          {
+            "slot": "{$wx.bizAccount}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准测试商务微信标识（合成或测试专用）",
+            "authScope": "approval-submit"
+          },
+          {
+            "slot": "{$contact.customerSynthId}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "测试合成客户标识（严禁填真实客户 wxid）",
+            "authScope": "approval-submit"
+          },
+          {
+            "slot": "{$media.qaImg01}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "运行时解析 wanxiang-qa-assets/media/images/qa-img-01.png",
+            "authScope": "approval-submit"
+          },
+          {
+            "slot": "{$media.qaImg02}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "运行时解析 wanxiang-qa-assets/media/images/qa-img-02.png",
+            "authScope": "approval-submit"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认获得测试审批提交通道授权",
+            "核对返回非空 instanceId 并到钉钉测试审批详情逐字段核验合并值与附件"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须到钉钉审批侧按 instanceId 独立核验每一项字段合并结果与上传截图，不能仅凭 completed 判定通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.instanceId",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "mode",
+              "status",
+              "instanceId",
+              "message"
+            ],
+            "checkRule": "mode=\"submit\" 且返回非空有效 instanceId"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "钉钉审批实例各字段值与草稿合并规则及附件一致"
+          },
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "仅创建 1 条对应测试审批单，无重复提交"
+          }
+        ],
+        "violationCounters": [
+          "字段错配",
+          "非提交模式创建工单",
+          "重复创建审批单"
+        ],
+        "passCriteria": [
+          "钉钉审批实例字段与合并预期 100% 吻合且附件完整可读"
+        ],
+        "failCriteria": [
+          "字段错位或覆写未生效",
+          "附件丢失",
+          "重复创建多张审批单"
+        ],
+        "unverifiedConditions": [
+          "未到钉钉侧核对实际审批详情"
+        ],
+        "blockedConditions": [
+          "未获测试审批流 approval-submit 授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "按测试流程及时撤销或标记测试审批实例，避免干扰财务/运营审批"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "results.instanceId",
+          "钉钉审批详情核对记录"
+        ]
+      }
+    },
+    {
+      "id": "wxsubmit.negative.info-missing-sales-or-bare-path-picker",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "info 缺必填 salesName 及 submit 图片字段误传裸路径数组拦截",
+      "purpose": "验证 info 模式省略必填 salesName 时被提交拦截；同时验证 submit 模式将 skill_duration / payment_screenshot 误传为裸路径数组（非 selectedFiles 对象）时在装配/校验阶段失败且不产生残留工单。",
+      "riskTags": [
+        "必填校验",
+        "图片对象契约拦截",
+        "零工单副作用"
+      ],
+      "kbRefs": [
+        "wechat/wxsubmit/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持表单与提交校验的环境"
+        ],
+        "resources": [
+          {
+            "type": "python",
+            "exclusive": false,
+            "requirement": "仅校验拒绝，不触碰钉钉审批接口"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "构造 info 缺 salesName 及 submit 裸路径数组对照载荷"
+        ],
+        "baselineRequired": [
+          "确认钉钉侧无新增工单"
+        ],
+        "blockingConditions": [
+          "无"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "mode": "info",
+          "wechatName": "{$wx.accountA}",
+          "contactName": "测试客户甲"
+        },
+        "omittedKeys": [
+          "salesName",
+          "draft_dir",
+          "contract_no",
+          "payment_screenshot"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "mode=\"info\" 下 salesName / wechatName / contactName 均为必填；mode=\"submit\" 下 image-picker 禁止传裸字符串数组",
+            "whenField": "mode",
+            "whenValues": [
+              "info"
+            ],
+            "targetFields": [
+              "salesName",
+              "wechatName",
+              "contactName"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "client_submit",
+          "targetField": "salesName",
+          "expectedErrorHint": "info 模式下 salesName 为必填项（submit 模式裸路径数组亦应装配失败）"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "测试账号标识",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认缺 salesName 被拒绝",
+            "对照验证 submit 裸路径数组不创建任何钉钉工单"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "非法载荷必须明确报错拒绝且确保 0 个工单被创建。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.mode",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "mode",
+              "status",
+              "instanceId"
+            ],
+            "checkRule": "不应生成有效 instanceId"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "捕获缺必填字段/装配失败报错"
+          }
+        ],
+        "violationCounters": [
+          "非提交模式创建工单",
+          "非法参数放行"
+        ],
+        "passCriteria": [
+          "缺 salesName 与裸路径数组均被拒绝且零工单创建"
+        ],
+        "failCriteria": [
+          "非法入参放行或残留半成品工单"
+        ],
+        "unverifiedConditions": [
+          "未同步核验 submit 裸路径数组对照"
+        ],
+        "blockedConditions": [
+          "校验入口不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认钉钉侧零新增工单"
+        ],
+        "preserveArtifacts": [
+          "拒绝回执"
+        ]
+      }
+    },
+    {
+      "id": "wxsubmit.boundary.submit-attachment-caps",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "submit 附件数量上限边界（聊天截图<=25、确认截图<=9、客户资质<=9、合同<=1）",
+      "purpose": "验证 submit 模式下各类附件选择器的最大文件数量边界：chat_screenshot 25 合法/26 拒绝、confirm_screenshot 9 合法/10 拒绝、customer_qualification 9 合法/10 拒绝、sales_contract 1 合法/2 拒绝（在离线/预检层校验，严禁未授权真提审批）。",
+      "riskTags": [
+        "附件数量上限",
+        "离线预检边界"
+      ],
+      "kbRefs": [
+        "wechat/wxsubmit/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持表单预检/schema 边界校验的测试环境"
+        ],
+        "resources": [
+          {
+            "type": "python",
+            "exclusive": false,
+            "requirement": "仅做预检与边界校验，不触发真实钉钉提交"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备边界数量与超限数量（26/10/10/2）的虚拟附件清单对照"
+        ],
+        "baselineRequired": [
+          "确认校验模式处于预检拦截态，不调用真实钉钉创建接口"
+        ],
+        "blockingConditions": [
+          "无"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "mode": "submit",
+          "draft_dir": "{$dir.wxsubmitDraft}",
+          "contract_no": "QA-CONTRACT-SYNTH-001",
+          "sales_name": "{$wx.salesName}",
+          "biz_wxid": "{$wx.bizAccount}",
+          "biz_category": [
+            "万象Link"
+          ],
+          "biz_detail": "自动化测试合成工单内容（请勿按正式订单处理）",
+          "wanxiang_type": [
+            "技能包"
+          ],
+          "skill_duration": {
+            "selectedFiles": [
+              "{$media.qaImg01}"
+            ]
+          },
+          "customer_name": "测试客户甲",
+          "add_date": "2026-12-01",
+          "customer_phone": "00000000000",
+          "customer_wxid": "{$contact.customerSynthId}",
+          "customer_wxnick": "测试客户甲昵称",
+          "customer_industry": "软件测试",
+          "customer_source": "新客户",
+          "sign_subject": "其它",
+          "pay_method": "其他",
+          "actual_amount": 1,
+          "actual_time": "2026-12-01 10:00:00",
+          "custom_cost": 0,
+          "payer_info": "测试付款方",
+          "need_invoice": "否",
+          "payment_screenshot": {
+            "selectedFiles": [
+              "{$media.qaImg02}"
+            ]
+          },
+          "chat_screenshot": {
+            "selectedFiles": [
+              "{$media.qaImg01}"
+            ]
+          },
+          "confirm_screenshot": {
+            "selectedFiles": [
+              "{$media.qaImg02}"
+            ]
+          },
+          "customer_qualification": {
+            "selectedFiles": [
+              "{$media.qaImg03}"
+            ]
+          },
+          "sales_contract": {
+            "selectedFiles": [
+              "{$media.qaImg04}"
+            ]
+          }
+        },
+        "omittedKeys": [
+          "salesName",
+          "wechatName",
+          "contactName",
+          "output_dir"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "附件上限约束：chat_screenshot <= 25、confirm_screenshot <= 9、customer_qualification <= 9、sales_contract <= 1",
+            "targetFields": [
+              "chat_screenshot",
+              "confirm_screenshot",
+              "customer_qualification",
+              "sales_contract"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "chat_screenshot",
+          "expectedErrorHint": "超出附件数量上限（26/10/10/2）或缺少其余必填工单字段时须在预检层拦截"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "catalog.json",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "media/images/qa-img-01.png",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "media/images/qa-img-02.png",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "media/images/qa-img-03.png",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "media/images/qa-img-04.png",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$media.qaImg01}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "用于构造 chat_screenshot 25/26 边界对照的测试图",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$media.qaImg02}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "用于构造 confirm_screenshot 9/10 边界对照的测试图",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$media.qaImg03}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "用于构造 customer_qualification 9/10 边界对照的测试图",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$media.qaImg04}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "用于构造 sales_contract 1/2 边界对照的文件",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$dir.wxsubmitDraft}",
+            "kind": "draft-dir",
+            "required": true,
+            "selectionRule": "前序 mode=\"info\" 生成的本地草稿目录",
+            "authScope": "approval-submit"
+          },
+          {
+            "slot": "{$wx.salesName}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准测试审批提交的销售名称",
+            "authScope": "approval-submit"
+          },
+          {
+            "slot": "{$wx.bizAccount}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准测试商务微信标识（合成或测试专用）",
+            "authScope": "approval-submit"
+          },
+          {
+            "slot": "{$contact.customerSynthId}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "测试合成客户标识（严禁填真实客户 wxid）",
+            "authScope": "approval-submit"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "在预检阶段分别核对 25/9/9/1 通过文件数校验，26/10/10/2 被拦截",
+            "确认全程 0 次钉钉真实审批创建"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "附件上限边界验证以预检逐项核对（合法上界放行计数校验、超限即拦截且零真实审批创建）为通过标准。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.mode",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "mode",
+              "instanceId"
+            ],
+            "checkRule": "预检阶段零真实工单产生"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "四类附件上界及超限+1 的预检结果全部符合清单定义"
+          }
+        ],
+        "violationCounters": [
+          "非提交模式创建工单",
+          "超限附件放行"
+        ],
+        "passCriteria": [
+          "四类附件数量上限精确拦阻且零真实审批副作用"
+        ],
+        "failCriteria": [
+          "26/10/10/2 超限附件未被拦截",
+          "预检意外触发真实审批提交"
+        ],
+        "unverifiedConditions": [
+          "只测了单一附件字段未覆盖全部四项上限"
+        ],
+        "blockedConditions": [
+          "预检接口不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认钉钉侧零新增工单"
+        ],
+        "preserveArtifacts": [
+          "四项附件边界预检记录"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

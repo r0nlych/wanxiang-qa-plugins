@@ -1,4 +1,4 @@
-// 一个批次保留原始回执和后续只读核验，批次文件绝不记录账号、请求参数或凭据。
+// 批次保留回执字段和后续只读核验，提交参数只记录指纹，业务明细单独保存。
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,6 +9,8 @@ import type { Plan } from './route.ts';
 
 export type Item = {
   ordinal?: number;
+  inputSource?: 'built-in' | 'offline-only';
+  sampleCase?: string;
   paramsSha256?: string;
   key: string;
   operationId: string;
@@ -130,6 +132,49 @@ export function persist(root: string, r: Report, p: Profile, existingDir?: strin
   save(dir, r);
   return p.slug + '/' + r.batch + '/report.json';
 }
+function taskReason(task: import('./report.ts').TaskEvidence) {
+  if (task.status === 'UNVERIFIED' || task.status === 'BLOCKED')
+    return '本轮任务证据未核齐，请按任务号检查，勿重发';
+  if (task.waitReason === 'needs_review') return '任务等待人工复核';
+  switch (task.outcome) {
+    case 'failed': return '任务执行失败，请核对本轮错误和场景预期';
+    case 'completed': return '任务已完成，业务效果需独立核验';
+    case 'cancelled': return '任务已取消';
+    case 'running': return '任务正在执行';
+    case 'queued': return '任务排队中';
+    default: return '已查询任务，请核对当前状态和等待原因';
+  }
+}
+// 统计表单层的输入范围，不将显式传值、默认值和已验证的业务效果混为一谈。
+function fieldCoverage(items: Item[]) {
+  const groups = new Map<string, {
+    skillId: string; version: string; declared: Set<string>; provided: Set<string>;
+    active: Set<string>; unchecked: Set<string>;
+  }>();
+  for (const {initial: row} of items) {
+    const v = row?.validation;
+    if (!row?.skillId || !row.version || !v?.declaredKeys?.length || !v.providedKeys) continue;
+    const key = JSON.stringify([row.skillId, row.version]);
+    const group = groups.get(key) ?? {
+      skillId: row.skillId, version: row.version, declared: new Set<string>(), provided: new Set<string>(),
+      active: new Set<string>(), unchecked: new Set<string>(),
+    };
+    for (const k of v.declaredKeys) group.declared.add(k);
+    for (const k of v.providedKeys) {
+      group.provided.add(k);
+      if (!v.ignoredKeys.includes(k)) group.active.add(k);
+    }
+    for (const k of [...v.uncheckedKeys, ...v.uncertainIntegerKeys])
+      if (group.declared.has(k)) group.unchecked.add(k);
+    groups.set(key, group);
+  }
+  return Array.from(groups.values(), g => ({
+    skillId: g.skillId, version: g.version, declared: g.declared.size, provided: g.provided.size,
+    notProvided: [...g.declared].filter(k => !g.provided.has(k)),
+    alwaysIgnored: [...g.provided].filter(k => !g.active.has(k)),
+    needsClientCheck: [...g.unchecked],
+  }));
+}
 export function summary(dir: string, b: Batch, failedOnly = false) {
   // 批次只是按操作归档的证据索引，终态和错误来自 MCP，业务判定由 Agent 完成。
   const rows = b.items.map((i) => {
@@ -140,6 +185,8 @@ export function summary(dir: string, b: Batch, failedOnly = false) {
       skill: profiles[i.key].name,
       installation: r?.installation,
       ordinal: i.ordinal,
+      inputSource: i.inputSource,
+      sampleCase: i.sampleCase,
       paramsSha256: i.paramsSha256,
       skillId: r?.skillId,
       operationId: i.operationId,
@@ -148,17 +195,20 @@ export function summary(dir: string, b: Batch, failedOnly = false) {
       submission: r?.outcome,
       raw: r?.raw,
       code: r?.code,
+      queryCode: one?.queryCode,
+      resultFilter: one?.resultFilter,
       rejectedBy: r?.rejectedBy,
       expectedError: r?.expectedError,
+      reviewNote: r?.reviewNote,
       expectations: r?.expectations,
       version: r?.version,
       validation: r?.validation,
       platformLogin: r?.platformLogin,
       rawStatus: one?.rawStatus ?? r?.rawStatus,
       waitReason: one?.waitReason ?? r?.waitReason,
-      state: one?.outcome ?? r?.outcome,
+      state: one ? (one.outcome ?? 'unknown') : r?.outcome,
       status: one?.status ?? r?.status ?? 'UNVERIFIED',
-      reason: r?.steps.at(-1)?.reason,
+      reason: one ? taskReason(one) : tasks.length ? '多项任务，请逐项核对执行状态' : r?.steps.at(-1)?.reason,
       counts: one?.counts ?? r?.counts,
       elapsedMs: r?.elapsedMs,
       file: i.file,
@@ -169,10 +219,11 @@ export function summary(dir: string, b: Batch, failedOnly = false) {
     Object.keys(labels).map((k) => [k, rows.filter((r) => r.status === k).length]),
   );
   const kbCandidates = rows
-    .filter((r) => r.status === 'FAIL' || r.status === 'BLOCKED' || r.status === 'UNVERIFIED')
+    .filter((r) => r.status === 'FAIL' || r.status === 'BLOCKED' || r.status === 'UNVERIFIED' ||
+      r.tasks.some((t) => t.outcome === 'failed' || t.status === 'UNVERIFIED'))
     .map((r) => ({
       type:
-        r.status === 'FAIL'
+        r.status === 'FAIL' || r.tasks.some((t) => t.outcome === 'failed')
           ? '待复核异常'
           : r.status === 'BLOCKED'
             ? '阻塞/前置条件缺口'
@@ -207,6 +258,13 @@ export function summary(dir: string, b: Batch, failedOnly = false) {
       (n, r) => n + (r.submission === 'accepted' ? (r.knownIds?.length ?? (r.taskUid ? 1 : 0)) : 0),
       0,
     ),
+    fieldCoverage: b.action === 'preflight' ? fieldCoverage(b.items) : undefined,
+    formChecks: b.action === 'preflight' ? {
+      valid: rows.filter(r => r.validation?.valid === true).length,
+      invalid: rows.filter(r => r.validation?.valid === false).length,
+      needsClientCheck: rows.filter(r => r.validation?.valid === null).length,
+      noResult: rows.filter(r => !r.validation).length,
+    } : undefined,
     totals,
     kbCandidates,
     rows,

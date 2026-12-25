@@ -1,0 +1,621 @@
+= 多账号客资去重检测 测试场景 · wx-overlap-detect-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-overlap-detect` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-overlap-detect",
+  "skillId": "com.wanfan.wx-overlap-detect",
+  "qaSkillName": "wx-overlap-detect-qa",
+  "name": "多账号客资去重检测",
+  "aliases": [
+    "多账号好友重合检测"
+  ],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "分析",
+  "knowledgeDoc": "wechat/wx-overlap-detect/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-overlap-detect.normal.two-and-three-account-overlap",
+  "runtimeProfile": {
+    "supportsPause": false,
+    "supportsCheckpoint": false,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-overlap-detect.normal.two-and-three-account-overlap",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "三账号共同好友重合检测（>=2 簿共有入表、同名不同人不误并、summary 计重人数非总人数）",
+      "purpose": "验证传入 3 个互异微信账号时，准确找出出现在 >=2 个账号通讯录中的共同好友（如 F01 计 3、F02/F03 计 2，summary.count=3 而非总好友数 7），排除仅属单一账号的独有好友及仅昵称相同的不同人（F04/F05）。",
+      "riskTags": [
+        "去重计数",
+        "同名不同人防误并",
+        "只读分析"
+      ],
+      "kbRefs": [
+        "wechat/wx-overlap-detect/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标机可独立读取全部参与比对的 3 个测试微信账号通讯录"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "只读读取 3 个获准测试微信账号数据"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备 3 个测试账号，满足：3 簿共有好友、两两共有好友、各账号独有好友及同名不同身份好友"
+        ],
+        "baselineRequired": [
+          "通过独立通讯录导出建立 3 个账号的真值好友集合与预期重合表"
+        ],
+        "blockingConditions": [
+          "任一参与账号本地通讯录不可读或未获读取授权（不可把读取失败误判为 0 重合）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            "{$wx.accountA}",
+            "{$wx.accountB}",
+            "{$wx.accountC}"
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "accounts 必须包含 2..20 个去空白后互异的账号名，每项长度 <= 64 字符",
+            "targetFields": [
+              "accounts"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "测试微信账号 1（只读授权）",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$wx.accountB}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "与账号 1 互异的测试微信账号 2",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$wx.accountC}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "与账号 1/2 互异的测试微信账号 3",
+            "controlGroups": [
+              "三簿共有",
+              "两簿共有",
+              "独有好友",
+              "同名不同人"
+            ],
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认 3 个账号全部读取成功无静默跳过",
+            "逐条比对 overlap 表与真值交集及 summary.count"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须对照 3 个账号的独立真值通讯录逐人核对重合人数、overlap_count 与同名不同人排除，绝不能仅凭 completed 或 0 重合判通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "overlap.overlap_count",
+        "outputTables": [
+          {
+            "table": "overlap",
+            "requiredColumns": [
+              "wechat_id",
+              "nick_name",
+              "remark",
+              "overlap_accounts",
+              "overlap_count",
+              "status"
+            ],
+            "checkRule": "每行 overlap_count >= 2 且等于 overlap_accounts 数量，覆盖全部三簿/两簿共有好友，不含独有好友及同名不同人"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "summary.count 等于去重后的重合好友人数（非全部好友总数）"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "overlap.overlap_count 与 overlap_accounts 逐人匹配独立真值交集"
+          },
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "三账号原始通讯录独立真值核对无读取遗漏"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "独有好友与同名不同人未误入 overlap 表"
+          }
+        ],
+        "violationCounters": [
+          "独有好友误入",
+          "共同好友漏计"
+        ],
+        "passCriteria": [
+          "overlap 明细、overlap_count、overlap_accounts 及 summary.count 与真值 100% 一致"
+        ],
+        "failCriteria": [
+          "独有好友误入 overlap 表",
+          "漏计共同好友或把同名不同人错误合并",
+          "summary.count 误填全部好友总数"
+        ],
+        "unverifiedConditions": [
+          "任一账号通讯录不可读或缺少独立真值通讯录对照"
+        ],
+        "blockedConditions": [
+          "可用授权测试账号少于 2 个"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊资源释放（只读任务）"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认三账号联系人数据零改动"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "overlap/summary 表",
+          "真值交集核对清单"
+        ]
+      }
+    },
+    {
+      "id": "wx-overlap-detect.negative.duplicate-or-single-account",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "重复账号（含尾部空格同号）与单账号拦截校验",
+      "purpose": "验证传入仅 1 个账号被提交前拦截，以及传入 [A, \"A \"] 等去空白后实为同一账号时，虽然可能先建任务但在运行期失败（不得把同号自比产出全量伪重合）。",
+      "riskTags": [
+        "同号自比防护",
+        "去空白查重",
+        "单账号拦截"
+      ],
+      "kbRefs": [
+        "wechat/wx-overlap-detect/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持提交校验与任务状态查询的环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "只读校验"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "构造 [账号A, \"账号A \"] 重复项对照与单账号对照"
+        ],
+        "baselineRequired": [
+          "确认对照输入不含有效多账号组合"
+        ],
+        "blockingConditions": [
+          "无"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "accounts": [
+            "{$wx.accountA}",
+            "{$wx.accountA} "
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "accounts 至少需要 2 个去空白后互异的账号；重复账号须在校验或运行期失败，绝不能产出伪重合",
+            "targetFields": [
+              "accounts"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "runtime_execution",
+          "targetField": "accounts",
+          "expectedErrorHint": "需要至少 2 个不同微信账号（去空白后账号重复失败）"
+        }
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "单个只读测试账号",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "验证 [A, \"A \"] 即使创建任务也在执行期失败而非 completed",
+            "另测单账号 [A] 在提交层直接 rejected"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted-then-fail",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "failed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "同号去空白重复必须失败或拒绝，若把同号好友全部当成重合输出 completed 属于严重缺陷。"
+      },
+      "acceptance": {
+        "primaryOutputField": "overlap.overlap_count",
+        "outputTables": [
+          {
+            "table": "overlap",
+            "requiredColumns": [
+              "wechat_id",
+              "overlap_count"
+            ],
+            "checkRule": "不得生成同号自比的伪重合结果"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "捕获重复账号失败或单账号拒绝回执"
+          }
+        ],
+        "violationCounters": [
+          "独有好友误入",
+          "同号自比放行"
+        ],
+        "passCriteria": [
+          "重复账号与单账号均被正确失败/拒绝，零伪重合结果"
+        ],
+        "failCriteria": [
+          "同号自比运行成功并把全部好友计为重合"
+        ],
+        "unverifiedConditions": [
+          "未区分前端拒绝与运行期失败阶段"
+        ],
+        "blockedConditions": [
+          "环境无法触发提交校验"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无伪结果残留"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "失败/拒绝日志"
+        ]
+      }
+    },
+    {
+      "id": "wx-overlap-detect.boundary.accounts-2-20-and-len-64",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "账号数量边界（2 / 20 个合法、1 / 21 个拒绝）与单账号 64 字符上限",
+      "purpose": "验证最小 2 个不同账号精确计算两簿交集，并验证账号数上下界（2..20，1 与 21 拒）及单账号名称 64 字符上限（65 字符拒）；若遇不可读账号按未验证记录而非误判 0 重合。",
+      "riskTags": [
+        "数量上下界",
+        "字符长度边界",
+        "不可读防误判"
+      ],
+      "kbRefs": [
+        "wechat/wx-overlap-detect/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "至少 2 个可读测试微信账号及边界校验环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "只读核验"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "2 账号最小交集真值 + 21 账号/65 字符离线越界对照"
+        ],
+        "baselineRequired": [
+          "记录 2 个账号独立好友清单"
+        ],
+        "blockingConditions": [
+          "任一账号通讯录不可读时标 unverified，不可判 0 重合通过"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "accounts": [
+            "{$wx.accountA}",
+            "{$wx.accountB}"
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "accounts 长度 2..20，单项长度 <= 64；2 账号执行真值比对，1/21 项及 65 字符做提交拒绝对照",
+            "targetFields": [
+              "accounts"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "测试微信账号 1",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$wx.accountB}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "测试微信账号 2",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "验证 2 账号最小合法集重合计数精确",
+            "对照验证 1 项、21 项、65 字符名称均被提交层拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "2 账号最小集须与真值交集逐人吻合，且若任一账号未能读取必须标未验证而非 0 重合通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "overlap.overlap_count",
+        "outputTables": [
+          {
+            "table": "overlap",
+            "requiredColumns": [
+              "wechat_id",
+              "overlap_accounts",
+              "overlap_count"
+            ],
+            "checkRule": "2 账号重合行 overlap_count 恒等于 2"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count"
+            ],
+            "checkRule": "count 与两簿交集人数完全一致"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "两簿真值交集与 overlap 表一致"
+          },
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "越界对照（1 项 / 21 项 / 65 字符）均被拒绝"
+          }
+        ],
+        "violationCounters": [
+          "独有好友误入",
+          "共同好友漏计",
+          "越界参数放行"
+        ],
+        "passCriteria": [
+          "2 账号精确命中且越界数量/长度全部被拒"
+        ],
+        "failCriteria": [
+          "21 个账号或 65 字符被放行",
+          "两簿重合漏计或误计"
+        ],
+        "unverifiedConditions": [
+          "任一账号通讯录读取异常却返回空结果"
+        ],
+        "blockedConditions": [
+          "可用测试账号不足 2 个"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认账号数据零变更"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "两簿交集核对结果",
+          "越界对照回执"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

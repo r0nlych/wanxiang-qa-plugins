@@ -1,0 +1,783 @@
+= 微信客户意向智能分级 测试场景 · wx-customer-intent-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-customer-intent` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-customer-intent",
+  "skillId": "com.wanfan.wx-customer-intent",
+  "qaSkillName": "wx-customer-intent-qa",
+  "name": "微信客户意向智能分级",
+  "aliases": [
+    "客户意向智能分析"
+  ],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "分析",
+  "knowledgeDoc": "wechat/wx-customer-intent/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-customer-intent.normal.calendar-month-three-grades",
+  "runtimeProfile": {
+    "supportsPause": false,
+    "supportsCheckpoint": false,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": true,
+    "supportedExecutionModes": [
+      "one-shot",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-customer-intent.normal.calendar-month-three-grades",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "指定自然月 [M,E) 与客户消息门槛及三档语义分级分离核对",
+      "purpose": "验证 calendar_month 覆盖滚动窗(days/llm_max_customers)、min_customer_msgs 仅计清洗后客户消息（不含本人发言）、再按明确 kw_a/kw_b/kw_c 分别核对结构过滤与模型语义分级，未判定与 X 类排除单列。",
+      "riskTags": [
+        "分析",
+        "付费模型授权",
+        "规则与语义分离"
+      ],
+      "kbRefs": [
+        "wechat/wx-customer-intent/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标机账号与时区确认",
+          "模型处理与费用已获授权",
+          "输出目录可写"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "只读聊天记录与模型分级"
+          }
+        ],
+        "authScopes": [
+          "read-only",
+          "paid-ai"
+        ],
+        "dataPrerequisites": [
+          "含完整自然月 [M,E) 内外对话、三档对照客户（F01 达标、F02 门槛对照及补第三句变体、F03 推广排除）"
+        ],
+        "baselineRequired": [
+          "测试前人工逐人标注有效客户消息数、本人消息数及与本轮定义对应的预期等级"
+        ],
+        "blockingConditions": [
+          "缺会话读取或模型费用授权（不得擅自传会话）",
+          "模型服务不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "account": "{$wechat.accountA}",
+          "calendar_month": "{$time.calendarMonth}",
+          "min_customer_msgs": 3,
+          "kw_a": "客户明确询价并提出购买或会议推进需求",
+          "kw_b": "客户持续沟通产品规格或报价但未明确确认购买",
+          "kw_c": "客户仅简单询问后明确暂缓或未再深入回复",
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "days",
+          "llm_max_customers",
+          "custom_defs",
+          "data_dir"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "指定 calendar_month (YYYY-MM) 按 [M,E) 取消息时，days 与 llm_max_customers 两个滚动窗均不生效",
+            "targetFields": [
+              "calendar_month",
+              "days",
+              "llm_max_customers"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "caseKey": "F01-F04",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "caseKey": "F02双变体",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准读取聊天并调用模型分级的测试账号",
+            "authScope": "paid-ai"
+          },
+          {
+            "slot": "{$time.calendarMonth}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "完整自然月 YYYY-MM（含月末/下月首日 [M,E) 边界消息）"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": false,
+            "selectionRule": "导出目录"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "区分结构过滤、模型替身与模型实答三类证据",
+            "逐人核对 intent、excluded、summary 及导出文档"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态不能代替消息门槛、自然月边界和语义等级核对；离线/替身测试通过不能证明真实模型分级准确，也不能把意向等同成交。"
+      },
+      "acceptance": {
+        "primaryOutputField": "intent.grade",
+        "outputTables": [
+          {
+            "table": "intent",
+            "requiredColumns": [
+              "account",
+              "wechat_id",
+              "grade",
+              "customer_msgs",
+              "my_msgs",
+              "last_chat_time"
+            ],
+            "checkRule": "仅达标客户入表，customer_msgs 不混计本人发言，时间落在 [M,E)"
+          },
+          {
+            "table": "excluded",
+            "requiredColumns": [
+              "account",
+              "wechat_id",
+              "grade",
+              "status"
+            ],
+            "checkRule": "X 类排除项单独列示，不混入有效分级（注意门槛跳过不一定生成 excluded）"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 intent.grade、customer_msgs、my_msgs 与 excluded"
+          },
+          {
+            "layer": "exported-document",
+            "required": true,
+            "assertion": "核对导出文件与表内容一致"
+          },
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "对照人工原句标注分别判定范围过滤与语义分级"
+          }
+        ],
+        "violationCounters": [
+          "分级错误",
+          "排除项混入"
+        ],
+        "passCriteria": [
+          "客户消息门槛、自然月边界、排除项及有语境支撑的等级分别吻合"
+        ],
+        "failCriteria": [
+          "混计本人发言导致未达门槛进入分级",
+          "月外消息越界纳入",
+          "推广排除项混入正向意向",
+          "与明确定义冲突的错误分级"
+        ],
+        "unverifiedConditions": [
+          "模型不可用、缺少归因依据、三档定义重叠或仅有任务完成"
+        ],
+        "blockedConditions": [
+          "缺模型费用或会话读取授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放本机只读连接"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认会话未外泄至公共仓库"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "intent/excluded 明细与导出文件"
+        ]
+      }
+    },
+    {
+      "id": "wx-customer-intent.normal.rolling-window-and-custom-defs",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "滚动消息窗(days)+好友活跃窗(llm_max_customers=3/7/30)+自定义分级",
+      "purpose": "验证省略 calendar_month 时 days(消息回溯天)与 llm_max_customers(实际为好友活跃天数 3/7/30，非人数！)协同过滤，以及 custom_defs 单列零命中与未判定。",
+      "riskTags": [
+        "分析",
+        "字段语义易误解"
+      ],
+      "kbRefs": [
+        "wechat/wx-customer-intent/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "账号与模型授权就绪"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "read-only",
+          "paid-ai"
+        ],
+        "dataPrerequisites": [
+          "末次消息距今 5 天的对照好友（3 天活跃窗外、7 天活跃窗内）"
+        ],
+        "baselineRequired": [
+          "对照好友末次消息时间（含本人发言影响活跃时间但不增客户消息数）"
+        ],
+        "blockingConditions": [
+          "无模型授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "account": "{$wechat.accountA}",
+          "days": 7,
+          "min_customer_msgs": 3,
+          "llm_max_customers": "3",
+          "kw_a": "明确询价并提出推进需求",
+          "kw_b": "持续沟通但未确认购买",
+          "kw_c": "仅简单咨询",
+          "custom_defs": [
+            {
+              "name": "D",
+              "standard": "明确提出售后投诉或退款诉求"
+            }
+          ]
+        },
+        "omittedKeys": [
+          "calendar_month"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "llm_max_customers 实际表示活跃天数(3/7/30)而非人数；切到 7 天后 5 天前活跃好友才进入过滤",
+            "targetFields": [
+              "days",
+              "llm_max_customers",
+              "custom_defs"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "含 5 天前末次会话对照的测试账号",
+            "authScope": "paid-ai"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "先跑 llm_max_customers=3 验证 5 天前好友被排除，再跑 7 验证进入分析"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证 llm_max_customers 按天数窗而非人数生效，且 custom_defs 零命中和未判定单独列示。"
+      },
+      "acceptance": {
+        "primaryOutputField": "intent.grade",
+        "outputTables": [
+          {
+            "table": "intent",
+            "requiredColumns": [
+              "wechat_id",
+              "grade",
+              "last_chat_time"
+            ],
+            "checkRule": "活跃窗筛选准确且自定义级别单列零命中与未判定"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 3 天与 7 天活跃窗差异"
+          }
+        ],
+        "violationCounters": [
+          "分级错误",
+          "排除项混入"
+        ],
+        "passCriteria": [
+          "活跃天数窗、滚动消息窗与自定义分级均符合口径"
+        ],
+        "failCriteria": [
+          "把 llm_max_customers 错按人数截断或活跃窗失效"
+        ],
+        "unverifiedConditions": [
+          "缺少距今 3–7 天之间的对照好友"
+        ],
+        "blockedConditions": [
+          "无模型授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放只读连接"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无数据泄漏"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "双活跃窗对比结果"
+        ]
+      }
+    },
+    {
+      "id": "wx-customer-intent.negative.missing-account",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填执行账号被客户端拦截",
+      "purpose": "验证缺少必填 account（或缺少 kw_a/kw_b/kw_c）时在客户端建单前被拒绝，不消耗模型调用。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "wechat/wx-customer-intent/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端提交校验可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 account 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "days": 7,
+          "min_customer_msgs": 3,
+          "kw_a": "A",
+          "kw_b": "B",
+          "kw_c": "C"
+        },
+        "omittedKeys": [
+          "account"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "account、kw_a、kw_b、kw_c 均为必填",
+            "targetFields": [
+              "account",
+              "kw_a",
+              "kw_b",
+              "kw_c"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "client_submit",
+          "targetField": "account",
+          "expectedErrorHint": "缺少执行账号 account 必须在客户端被拒绝"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认客户端拒绝 account 缺失且零模型调用"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺少账号必须拒绝且不得触发模型调用。"
+      },
+      "acceptance": {
+        "primaryOutputField": "intent.grade",
+        "outputTables": [
+          {
+            "table": "intent",
+            "requiredColumns": [
+              "grade"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "客户端明确拒绝 account 缺失"
+          }
+        ],
+        "violationCounters": [
+          "分级错误",
+          "排除项混入",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前明确拒绝"
+        ],
+        "failCriteria": [
+          "空账号进入执行"
+        ],
+        "unverifiedConditions": [
+          "预检无回应"
+        ],
+        "blockedConditions": [
+          "客户端不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零任务残留"
+        ],
+        "preserveArtifacts": [
+          "拒绝回执"
+        ]
+      }
+    },
+    {
+      "id": "wx-customer-intent.boundary.days-365-and-min-msgs",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "回溯天数(1..365 vs 366)、客户消息下限(1..50)与自定义分级上限(20)边界",
+      "purpose": "验证 days=365 通过、366 计划拒绝，min_customer_msgs 0/1/50/51 表单限制与运行层归一化差异，以及 custom_defs 0..20 项边界。",
+      "riskTags": [
+        "边界",
+        "表单与运行层归一化差异"
+      ],
+      "kbRefs": [
+        "wechat/wx-customer-intent/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单与计划层可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅离线/计划层边界验证"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "days 365/366 与 min_customer_msgs 0/1/50/51 边界"
+        ],
+        "baselineRequired": [
+          "表单与运行层约束"
+        ],
+        "blockingConditions": [
+          "计划入口不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "account": "{$wechat.accountA}",
+          "days": 365,
+          "min_customer_msgs": 1,
+          "llm_max_customers": "30",
+          "kw_a": "A",
+          "kw_b": "B",
+          "kw_c": "C"
+        },
+        "omittedKeys": [
+          "calendar_month"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "days 1..365（366拒绝）；min_customer_msgs 表单 1..50（注意运行层存在归一化，不得预设全部入口拒绝越界）；custom_defs 0..20",
+            "targetFields": [
+              "days",
+              "min_customer_msgs",
+              "custom_defs"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "离线占位账号"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 days=365 通过、366 拒绝及 min_customer_msgs 0/1/50/51 表单与运行层表现分开记录"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须区分表单拒绝与运行层归一化，不可混为一谈。"
+      },
+      "acceptance": {
+        "primaryOutputField": "intent.grade",
+        "outputTables": [
+          {
+            "table": "intent",
+            "requiredColumns": [
+              "grade"
+            ],
+            "checkRule": "仅边界校验不调付费模型"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界校验矩阵完整"
+          }
+        ],
+        "violationCounters": [
+          "分级错误",
+          "排除项混入"
+        ],
+        "passCriteria": [
+          "365 通过、366 拒绝，表单与运行层边界行为分别记录"
+        ],
+        "failCriteria": [
+          "366 进入执行或未区分归一化行为"
+        ],
+        "unverifiedConditions": [
+          "未覆盖 custom_defs=21 越界"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零付费调用"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

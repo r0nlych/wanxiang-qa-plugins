@@ -1,7 +1,8 @@
 # 万象 Link 自动化测试
 
-安装源为 `https://github.com/r0nlych/wanxiang-qa-plugins.git`。使用你自己的 GitHub 账号，需有插件仓读取权限。使用共享素材时还需 [测试资产仓](https://github.com/r0nlych/wanxiang-qa-assets) 的读取权限。请先在本机配置 Git 凭据，不要将令牌写入地址、提示词或配置文件。
+给安装插件的 Agent：当用户要求安装时，按当前客户端选择下方一种方法。无需克隆 worker3-tests，也无需配置素材仓或连接 MCP。安装后只做离线预览，报告版本和预览结果。不要启动业务任务。
 
+需要 Git 和 Node.js 24+。插件市场公开可读。使用[共享素材](https://github.com/r0nlych/wanxiang-qa-assets)时才需要相应仓库权限。个人凭据留在本机。
 ## 安装
 
 选择你使用的客户端，重复安装本地开发版与在线版会产生重名技能。已经使用本地市场的维护者继续使用原来来源即可。Orca 内按实际运行的 Agent 选择以下方法。
@@ -24,9 +25,13 @@ codex plugin add wanxiang-link-qa@wanxiang-qa-plugins
 
 ## 首次检查
 
-运行需要 Node.js 24 和 Git。动态表格备数还需要 Python 与 openpyxl。先向 Agent 说「使用万象 Link 自动化测试插件，只预览抖音所有技能，禁止提交」。应看到 9 个技能。预览不连接客户端。需要素材时说「查看测试资产目录」，插件首次调用 `--assets` 会把资产单独克隆到用户目录。安装插件不会自动启动业务。
+运行需要 Node.js 24+ 和 Git。动态表格备数还需要 Python 与 openpyxl。先向 Agent 说「使用万象 Link 自动化测试插件，列出测试机抖音所有技能，只做离线预览，禁止提交」。应看到 9 个技能。预览不连接客户端。需要素材时说「查看测试资产目录」，插件首次调用 `--assets` 会把资产单独克隆到用户目录。安装插件不会自动启动业务。
 
 在 CodeBuddy 用 `/wanxiang-link-qa`，在 Claude Code 用 `/wanxiang-link-qa:wanxiang-link-qa`，在 Codex 用 `$wanxiang-link-qa:wanxiang-link-qa`。若客户端使用不同的显示名，以技能菜单中的「万象 Link 自动化测试」为准。
+
+如需命令行验证，在已安装插件的根目录运行以下命令，看到 skills 列表即表示入口可用。新版包含 --auto 和[测试卡片](docs/qa-kb/cards/)。
+
+    node skills/wanxiang-link-qa/scripts/run.mjs "列出测试机抖音所有技能" --preview
 
 ## 数据与执行
 

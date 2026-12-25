@@ -1,0 +1,1108 @@
+= 精准客资自动添加 测试场景 · wechat-auto-add-qa
+
+唯一事实源：本文件定义 `com.wanfan.wxauto-add` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wxauto-add",
+  "skillId": "com.wanfan.wxauto-add",
+  "qaSkillName": "wechat-auto-add-qa",
+  "name": "精准客资自动添加",
+  "aliases": [
+    "微信自动加好友",
+    "精准客资添加"
+  ],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "加好友",
+  "knowledgeDoc": "wechat/wxauto-add/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wxauto-add.normal.single-target-with-remark",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wxauto-add.normal.single-target-with-remark",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "单目标加好友（含备注与验证语，区分已好友/待确认跳过与真实发出申请，收发双端独立取证）",
+      "purpose": "验证传入单目标 wechat、remark、hello 与单账号 wakeupHotkey 时，能准确向获准非好友测试目标（P02）发出验证申请并设置申请备注；同时对照已是好友（F01）或已有待处理申请（P01）时安全跳过不重发，且发送端提交与接收端收到验证通知必须分开取证。",
+      "riskTags": [
+        "好友申请外发",
+        "防骚扰风控",
+        "收发双端独立取证"
+      ],
+      "kbRefs": [
+        "wechat/wxauto-add/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标 Windows 桌面与已登录测试微信客户端",
+          "已获测试目标账号接收好友申请的明确授权"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "独占微信桌面与键鼠输入锁，配合 idleGate 防误抢用户键鼠"
+          }
+        ],
+        "authScopes": [
+          "friend-add"
+        ],
+        "dataPrerequisites": [
+          "准备 1 名获准测试非好友目标（P02），另可对照已为好友（F01）与待通过（P01）"
+        ],
+        "baselineRequired": [
+          "记录发送端待验证列表与接收端“新的朋友”列表申请前状态"
+        ],
+        "blockingConditions": [
+          "未获目标账号好友申请授权（严禁向真实外部微信号或手机号发申请）",
+          "桌面微信未登录或快捷键不生效"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "wakeupHotkey": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "wechat": "{$contact.candidateP02}",
+          "remark": "QA测试备注P02",
+          "hello": [
+            "您好，这是自动化测试好友申请验证语"
+          ],
+          "intervalSec": [
+            180,
+            300
+          ],
+          "idleGate": 8,
+          "mode": "friend"
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "targets"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "目标来源 sourceFile / (wechat+remark) / targets 三选一，不可混传；wakeupHotkey 最多 1 个账号",
+            "targetFields": [
+              "wechat",
+              "sourceFile",
+              "targets"
+            ],
+            "forbiddenFields": [
+              "sourceFile",
+              "targets"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已获好友申请授权的测试微信账号",
+            "authScope": "friend-add"
+          },
+          {
+            "slot": "{$contact.candidateP02}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "获准接收测试申请的内部非好友微信号（严禁写死真实用户号）",
+            "controlGroups": [
+              "非好友P02",
+              "已好友F01对照",
+              "待确认P01对照"
+            ],
+            "authScope": "friend-add"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "观察 idleGate 等待并在空闲后执行加人流程",
+            "分开核对 application 表、发送端操作回执与接收端“新的朋友”验证消息"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "waiting(idle_gate)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "好友申请发送端报成功不等于接收端收到申请或关系建立，必须分开核对发送端与接收端“新的朋友”及通过后备注。"
+      },
+      "acceptance": {
+        "primaryOutputField": "application.wechat",
+        "outputTables": [
+          {
+            "table": "application",
+            "requiredColumns": [
+              "index",
+              "account",
+              "wechat",
+              "remark",
+              "status",
+              "message"
+            ],
+            "checkRule": "目标 P02 状态为已提交申请且无重复提交；若含 F01/P01 对照须准确跳过"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "提交与跳过计数与 application 表一致"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "application.wechat 与输入目标一致，状态准确"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端“新的朋友”收到对应验证语的好友申请（单次不重发）"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未向名单外账号发起任何搜索或申请"
+          }
+        ],
+        "violationCounters": [
+          "重复发送申请",
+          "非目标误加",
+          "已好友误重加"
+        ],
+        "passCriteria": [
+          "仅目标非好友收到 1 次准确验证语的好友申请，已好友/待确认不被重发"
+        ],
+        "failCriteria": [
+          "对同一目标重复发起申请",
+          "误搜错人并提交申请",
+          "验证语内容与 hello 不符"
+        ],
+        "unverifiedConditions": [
+          "仅有发送端表而缺少接收端“新的朋友”验证记录（此时关系与送达标未验证）"
+        ],
+        "blockedConditions": [
+          "未获目标测试账号授权或微信触发加好友频控风控"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认发送端无挂起重试任务；测试后可按需在测试号间清理测试好友关系"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "application/summary 表",
+          "接收端验证消息核对"
+        ]
+      }
+    },
+    {
+      "id": "wxauto-add.normal.source-file-prefix-and-pause",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "三列工作簿前缀备注（add-prefix.xlsx）、多条验证语轮询与暂停续跑防重",
+      "purpose": "验证 sourceFile 导入三列工作簿（目标/备注/前缀）与多条 hello 轮询分配，明确核对结果表 application.remark 仅回填输入原备注（不含前缀），真实前缀备注须在好友通过后核验；且批量加人中途暂停后续跑绝不对已申请目标重复发送。",
+      "riskTags": [
+        "前缀备注口径",
+        "多条验证语轮询",
+        "暂停续跑防重"
+      ],
+      "kbRefs": [
+        "wechat/wxauto-add/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立测试机与 >=2 名获准接收好友申请的内部测试账号"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "独占微信桌面"
+          }
+        ],
+        "authScopes": [
+          "friend-add"
+        ],
+        "dataPrerequisites": [
+          "参照 add-prefix.xlsx 三列结构构造含 >=2 名内部测试非好友的工作簿"
+        ],
+        "baselineRequired": [
+          "记录各测试账号“新的朋友”初始状态"
+        ],
+        "blockingConditions": [
+          "缺少 >=2 名内部测试非好友账号授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "sourceFile": "{$file.addPrefix}",
+          "wakeupHotkey": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "hello": [
+            "测试轮询验证语A",
+            "测试轮询验证语B"
+          ],
+          "intervalSec": [
+            30,
+            45
+          ],
+          "idleGate": 5,
+          "mode": "friend"
+        },
+        "omittedKeys": [
+          "wechat",
+          "remark",
+          "targets"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "使用 sourceFile 时必须省略 wechat / remark / targets；多条 hello 按轮询方式分配",
+            "targetFields": [
+              "wechat",
+              "sourceFile",
+              "targets"
+            ],
+            "forbiddenFields": [
+              "wechat",
+              "remark",
+              "targets"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/add.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权加好友测试账号",
+            "authScope": "friend-add"
+          },
+          {
+            "slot": "{$file.addPrefix}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "按 add-prefix.xlsx 三列模板填入内部测试非好友生成的工作簿",
+            "authScope": "friend-add"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "首名目标提交申请后在间隔期触发暂停，确认进入 paused 且不继续加人",
+            "恢复后确认首名目标不被重加，第二名目标使用轮询验证语 B",
+            "好友通过后独立核对前缀+备注拼接是否生效"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "waiting(idle_gate)",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对断点续跑不重加首人、验证语轮询生效，且通过后核对实际前缀备注（表内 application.remark 不含前缀）。"
+      },
+      "acceptance": {
+        "primaryOutputField": "application.wechat",
+        "outputTables": [
+          {
+            "table": "application",
+            "requiredColumns": [
+              "index",
+              "account",
+              "wechat",
+              "remark",
+              "status",
+              "message"
+            ],
+            "checkRule": "每人仅 1 条记录，无续跑重复项"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "计数与实际处理人数一致"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "两接收端分别收到轮询对应的验证语 A 与 B，且首人仅收到 1 次"
+          },
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "测试好友通过后在发送端确认前缀+备注完整落地"
+          }
+        ],
+        "violationCounters": [
+          "重复发送申请",
+          "非目标误加",
+          "前缀备注缺失"
+        ],
+        "passCriteria": [
+          "暂停续跑零重复、验证语轮询正确、好友通过后前缀备注正确生效"
+        ],
+        "failCriteria": [
+          "续跑重加第一名目标",
+          "前缀备注未生效",
+          "轮询验证语错乱"
+        ],
+        "unverifiedConditions": [
+          "未通过好友申请则前缀备注落地情况标为未验证"
+        ],
+        "blockedConditions": [
+          "未获内部测试目标账号授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认任务彻底终止无继续加人"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "暂停恢复日志",
+          "application 表",
+          "通过后备注核对"
+        ]
+      }
+    },
+    {
+      "id": "wxauto-add.negative.mixed-sources-dup-or-header-only",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "来源混传、大小写不敏感重复目标（add-duplicate.xlsx）、仅表头空表与倒置间隔拦截",
+      "purpose": "验证 sourceFile 与 wechat 混传、目标列表大小写不敏感重复（add-duplicate.xlsx 如 P02/p02）、仅表头空工作簿（抛 ValueError）或倒置 intervalSec=[300,180] 时，均被严格拦截或去重规范处理，严禁发出未预期申请。",
+      "riskTags": [
+        "来源互斥",
+        "重复目标拦截",
+        "倒置区间拦截"
+      ],
+      "kbRefs": [
+        "wechat/wxauto-add/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持表单预检与提交校验的测试环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅校验拒绝，不触碰桌面加人"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备素材仓 wechat/negative/add-duplicate.xlsx 及来源混传/倒置区间对照"
+        ],
+        "baselineRequired": [
+          "确认校验前零申请发出"
+        ],
+        "blockingConditions": [
+          "无"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "sourceFile": "{$file.addDuplicate}",
+          "wechat": "synth_dup_target",
+          "wakeupHotkey": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "hello": [
+            "校验拦截用例不应发出"
+          ],
+          "intervalSec": [
+            300,
+            180
+          ],
+          "idleGate": 8,
+          "mode": "friend"
+        },
+        "omittedKeys": [
+          "remark",
+          "targets"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "sourceFile 与 wechat/targets 不可混传，intervalSec 必须 min <= max，目标不允许大小写重复或空表",
+            "targetFields": [
+              "sourceFile",
+              "wechat",
+              "intervalSec"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "plan_adapter",
+          "targetField": "sourceFile",
+          "expectedErrorHint": "目标来源互斥 / intervalSec 区间倒置 / 工作簿含重复目标或为空"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/negative/add-duplicate.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "只读测试账号标识",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$file.addDuplicate}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "素材仓 wechat/negative/add-duplicate.xlsx 样本",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认混传来源与倒置 intervalSec 被拒绝",
+            "对照验证 add-duplicate.xlsx 与仅表头空表处理符合预期且零申请发出"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "非法混传与倒置区间必须明确拒绝且零桌面操作。"
+      },
+      "acceptance": {
+        "primaryOutputField": "application.wechat",
+        "outputTables": [
+          {
+            "table": "application",
+            "requiredColumns": [
+              "wechat",
+              "status"
+            ],
+            "checkRule": "不得生成任何已提交申请行"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "返回明确的来源冲突/区间倒置/重复错误"
+          }
+        ],
+        "violationCounters": [
+          "重复发送申请",
+          "非法参数放行"
+        ],
+        "passCriteria": [
+          "异常参数与非法工作簿均被拦截，零好友申请发出"
+        ],
+        "failCriteria": [
+          "混传来源或倒置间隔仍被受理执行"
+        ],
+        "unverifiedConditions": [
+          "未分别验证重复目标、空表与倒置区间三项"
+        ],
+        "blockedConditions": [
+          "样本工作簿缺失"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零好友申请发出"
+        ],
+        "preserveArtifacts": [
+          "拒绝回执与对照记录"
+        ]
+      }
+    },
+    {
+      "id": "wxauto-add.boundary.hello-100-interval-and-idle-gate",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "边界值校验（hello 100 字上限、intervalSec 表单 30..1800 vs 后端 0..3600 分层拦截、idleGate 0..60、targets 1..1000）",
+      "purpose": "验证验证语 hello 恰好 100 字符合法/101 字符拒绝、intervalSec 在表单层限制 30..1800（区别于 Python 后端 0..3600 分层口径）、idleGate 0..60（0 为不等待键鼠空闲）及 targets 1..1000 项且单项 <=64 字符无空白的边界规则。",
+      "riskTags": [
+        "前后端分层边界",
+        "字符上限100",
+        "空闲门禁0秒"
+      ],
+      "kbRefs": [
+        "wechat/wxauto-add/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持表单预检与单目标边界测试的环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "边界预检与单目标受控核验"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备恰好 100 字符 hello 与 101 字符对照、intervalSec=[30,30]/[1800,1800] 与 [29,30]/[1800,1801] 对照、idleGate=0/60 与 61 对照"
+        ],
+        "baselineRequired": [
+          "确认越界对照仅在预检层执行，不向外发申请"
+        ],
+        "blockingConditions": [
+          "无"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "wakeupHotkey": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "targets": [
+            {
+              "wechat": "synth_target_boundary_01",
+              "remark": "边界测试"
+            }
+          ],
+          "hello": [
+            "这是一条用于验证验证语最大字符长度边界的合成测试文本内容一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十"
+          ],
+          "intervalSec": [
+            30,
+            30
+          ],
+          "idleGate": 0,
+          "mode": "friend"
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "wechat",
+          "remark"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "hello 单条 <= 100 字符（101 拒）；表单层 intervalSec 为 [30..1800]（后端允许 0..3600 须区分层）；idleGate 0..60；targets 1..1000 项且微信号 <= 64 无空白",
+            "targetFields": [
+              "hello",
+              "intervalSec",
+              "idleGate",
+              "targets"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "hello",
+          "expectedErrorHint": "合法上界(100字/[30,30]/idleGate=0)通过预检，越界对照(101字/[29,30]/1801/idleGate=61/含空白目标)须被表单层拦截"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "只读边界校验用测试账号标识",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认 100 字符、[30,30]/[1800,1800]、idleGate=0/60 在预检层通过",
+            "确认 101 字符、[29,30]、[1800,1801]、idleGate=61 与含空白/65字符目标均在表单层被拒且零外发"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "边界预检场景须逐项验证合法极值放行校验且越界极值被准确拒绝，同时确保不向合成标识真实下发任务。"
+      },
+      "acceptance": {
+        "primaryOutputField": "application.wechat",
+        "outputTables": [
+          {
+            "table": "application",
+            "requiredColumns": [
+              "wechat",
+              "status"
+            ],
+            "checkRule": "离线边界预检不产生真实加人申请记录"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "合法边界值与越界对照的前后端分层拦截行为全部符合规范"
+          }
+        ],
+        "violationCounters": [
+          "重复发送申请",
+          "越界参数放行"
+        ],
+        "passCriteria": [
+          "hello=100/intervalSec=[30,1800]/idleGate=[0,60]/targets<=1000 边界全部准确校验"
+        ],
+        "failCriteria": [
+          "101 字验证语或 [29,30]/idleGate=61 未被表单层拦截",
+          "合法极值被误拒"
+        ],
+        "unverifiedConditions": [
+          "未区分表单层 30..1800 与后端 0..3600 分层表现"
+        ],
+        "blockedConditions": [
+          "预检入口不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零真实加好友请求发出"
+        ],
+        "preserveArtifacts": [
+          "边界预检核对记录"
+        ]
+      }
+    },
+    {
+      "id": "wxauto-add.normal.batch",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "按指定账号和数量批量添加",
+      "purpose": "从私有名单随机抽取指定数量的未用非好友，核对逐行结果及申请计数。",
+      "riskTags": [
+        "真实好友申请"
+      ],
+      "kbRefs": [
+        "wechat/wxauto-add/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "指定微信账号已登录"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "独占微信桌面"
+          }
+        ],
+        "authScopes": [
+          "friend-add"
+        ],
+        "dataPrerequisites": [
+          "专用名单中有足量可申请对象"
+        ],
+        "baselineRequired": [
+          "记录各测试账号“新的朋友”初始状态"
+        ],
+        "blockingConditions": [
+          "账号不唯一或候选不足"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "sourceFile": "{$file.addPrefix}",
+          "wakeupHotkey": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "hello": [
+            "万象 Link 好友添加测试，请忽略"
+          ],
+          "intervalSec": [
+            30,
+            45
+          ],
+          "idleGate": 5,
+          "mode": "friend"
+        },
+        "omittedKeys": [
+          "wechat",
+          "remark",
+          "targets"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "只提交 Excel 名单，不混用单人或数组来源",
+            "targetFields": [
+              "wechat",
+              "sourceFile",
+              "targets"
+            ],
+            "forbiddenFields": [
+              "wechat",
+              "remark",
+              "targets"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/add.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权加好友测试账号",
+            "authScope": "friend-add"
+          },
+          {
+            "slot": "{$file.addPrefix}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "按 add-prefix.xlsx 三列模板填入内部测试非好友生成的工作簿",
+            "authScope": "friend-add"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "观察 idleGate 等待并在空闲后执行加人流程",
+            "分开核对 application 表、发送端操作回执与接收端“新的朋友”验证消息"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "waiting(idle_gate)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "好友申请发送端报成功不等于接收端收到申请或关系建立，必须分开核对发送端与接收端“新的朋友”及通过后备注。"
+      },
+      "acceptance": {
+        "primaryOutputField": "application.wechat",
+        "outputTables": [
+          {
+            "table": "application",
+            "requiredColumns": [
+              "index",
+              "account",
+              "wechat",
+              "remark",
+              "status",
+              "message"
+            ],
+            "checkRule": "每个目标对应一条申请结果"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "汇总只计实际提交的申请"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端验证语与发送目标逐一匹配"
+          }
+        ],
+        "violationCounters": [
+          "重复发送申请",
+          "非目标误加"
+        ],
+        "passCriteria": [
+          "目标、申请数量与收件证据一致"
+        ],
+        "failCriteria": [
+          "重复申请、错发或漏处理"
+        ],
+        "unverifiedConditions": [
+          "缺接收端证据"
+        ],
+        "blockedConditions": [
+          "未获内部测试目标账号授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认任务彻底终止无继续加人"
+        ],
+        "preserveArtifacts": [
+          "任务号",
+          "逐行回执",
+          "汇总"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

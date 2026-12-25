@@ -1,0 +1,572 @@
+= 小红书行业词作者集 测试场景 · xhs-keyword-author-qa
+
+唯一事实源：本文件定义 `com.worker3.xhs-keyword-author` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "xhs-keyword-author",
+  "skillId": "com.worker3.xhs-keyword-author",
+  "qaSkillName": "xhs-keyword-author-qa",
+  "name": "小红书行业词作者集",
+  "aliases": [],
+  "platform": "xhs",
+  "driver": "browser",
+  "businessCategory": "采集",
+  "knowledgeDoc": "xhs/xhs-keyword-author/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "xhs-keyword-author.normal.search-author-dedup",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "xhs-keyword-author.normal.search-author-dedup",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "关键词检索作者按主页去重（区分笔记数与作者数）",
+      "purpose": "验证 kw 搜索、is_repeat 去重及昵称屏蔽，核对 author.author_url 唯一性与来源笔记关联（P1/P2 同属 A，不把笔记数当作者数）。",
+      "riskTags": [
+        "采集",
+        "去重"
+      ],
+      "kbRefs": [
+        "xhs/xhs-keyword-author/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "小红书登录态正常"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "行业关键词与昵称屏蔽词"
+        ],
+        "baselineRequired": [
+          "作者主页与来源笔记映射对照"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "kw": [
+            "手冲咖啡",
+            "露营装备"
+          ],
+          "end_num": 5,
+          "kws_no": [
+            "旗舰店"
+          ],
+          "press_type": "1",
+          "video_type": "0",
+          "filter_days": "0",
+          "filter_view": "0",
+          "sort_order": "0",
+          "is_repeat": true
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "end_num 对应独立作者目标数，而非来源笔记数量",
+            "targetFields": [
+              "kw",
+              "end_num",
+              "is_repeat"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "caseKey": "A(P1,P2)/B(P3)",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 video 与 author 两表数量差异及 author_url 完整性"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态必须独立校验 author_url 非空、无重复作者且笔记数与作者数口径分离。"
+      },
+      "acceptance": {
+        "primaryOutputField": "author.author_url",
+        "outputTables": [
+          {
+            "table": "video",
+            "requiredColumns": [
+              "video_id",
+              "video_url",
+              "kw_text"
+            ],
+            "checkRule": "记录来源笔记"
+          },
+          {
+            "table": "author",
+            "requiredColumns": [
+              "author_url",
+              "user_id",
+              "nick_name",
+              "video_url",
+              "kw_text"
+            ],
+            "checkRule": "author_url 非空且唯一，不包含屏蔽昵称"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对独立作者数、author_url 非空与来源笔记映射"
+          }
+        ],
+        "violationCounters": [
+          "作者链接缺失",
+          "重复作者"
+        ],
+        "passCriteria": [
+          "全部作者含有效 author_url、无重复作者、区分图文/视频笔记与作者数"
+        ],
+        "failCriteria": [
+          "author_url 缺失、出现重复作者或将笔记数错算为作者数"
+        ],
+        "unverifiedConditions": [
+          "检索结果无同作者多笔记样本"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "video 与 author 明细"
+        ]
+      }
+    },
+    {
+      "id": "xhs-keyword-author.negative.missing-kw",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填关键词被预检拦截",
+      "purpose": "验证 kw 缺失或为空时提交前拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "xhs/xhs-keyword-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "空 kw 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "end_num": 5
+        },
+        "omittedKeys": [
+          "kw"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "kw 为必填项",
+            "targetFields": [
+              "kw"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "kw",
+          "expectedErrorHint": "kw 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝 kw 缺失"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空关键词必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "author.author_url",
+        "outputTables": [
+          {
+            "table": "author",
+            "requiredColumns": [
+              "author_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 kw"
+          }
+        ],
+        "violationCounters": [
+          "作者链接缺失",
+          "重复作者",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空词建单"
+        ],
+        "unverifiedConditions": [
+          "预检无回应"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-keyword-author.boundary.end-num-and-media-type",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标作者数上下限(1..5000)与图文/视频筛选切换边界",
+      "purpose": "验证 end_num 1/5000 端点及 0/5001 拒绝，比较 video_type=1（图文）与 2（视频）及 is_repeat=false 对照。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "xhs/xhs-keyword-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "端点参数"
+        ],
+        "baselineRequired": [
+          "表单约束"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "kw": [
+            "手冲咖啡"
+          ],
+          "end_num": 1,
+          "video_type": "2",
+          "filter_days": "1",
+          "sort_order": "1",
+          "is_repeat": false
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "end_num 1..5000，video_type=0|1|2",
+            "targetFields": [
+              "end_num",
+              "video_type"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 end_num=1 收口及 0/5001 预检拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须核对作者数边界与来源笔记类型匹配。"
+      },
+      "acceptance": {
+        "primaryOutputField": "author.author_url",
+        "outputTables": [
+          {
+            "table": "author",
+            "requiredColumns": [
+              "author_url",
+              "video_url"
+            ],
+            "checkRule": "作者数符合边界且来源笔记符合视频类型筛选"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对边界条目数与类型筛选"
+          }
+        ],
+        "violationCounters": [
+          "作者链接缺失",
+          "重复作者"
+        ],
+        "passCriteria": [
+          "边界收口准确、越界预检拒绝"
+        ],
+        "failCriteria": [
+          "超限或类型不符"
+        ],
+        "unverifiedConditions": [
+          "候选为 0"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "边界结果"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

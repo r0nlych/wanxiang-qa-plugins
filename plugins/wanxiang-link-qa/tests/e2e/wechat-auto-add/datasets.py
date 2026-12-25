@@ -19,7 +19,11 @@ def numbers(base, per_prefix=10):
     if not re.fullmatch(r"1[3-9]\d{9}", base, re.ASCII):
         raise ValueError("请在进程变量 QA_PHONE_BASE 中提供本人手机号")
     ordered = [base[:7] + f"{n:04d}" for n in range(int(base[-4:])+1, 10000)]
-    seen = set(ordered) | {base}
+    return ordered, sample_phones(ordered, per_prefix, {base})
+
+
+def sample_phones(ordered, per_prefix, excluded):
+    seen = set(ordered) | excluded
     rng = random.SystemRandom()
     sampled = []
     for prefix in PREFIXES:
@@ -31,7 +35,7 @@ def numbers(base, per_prefix=10):
             seen.add(phone)
             sampled.append(phone)
     rng.shuffle(sampled)
-    return ordered, sampled
+    return sampled
 
 
 def generate(ordered, sampled, origin):
@@ -174,10 +178,53 @@ def existing():
     return None
 
 
+def phone_sheet():
+    # 中间四位保留前导零，同一号段内不重复。
+    prefixes = ("151","138","176","135","134","178")
+    suffix = "4861"
+    rng = random.SystemRandom()
+    sampled = [f"{prefix}{middle:04d}{suffix}" for prefix in prefixes
+               for middle in rng.sample(range(10000), 150)]
+    rng.shuffle(sampled)
+    folder = ROOT.parent / "link-qa" / "wxauto-add" / "offline"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "phones.xlsx"
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "手机号测试样本"
+    ws.append(["微信号/或手机号", "备注", "备注前缀"])
+    for n in sampled:
+        ws.append([n, "随机样本", "QA-"])
+        ws.cell(ws.max_row,1).number_format = "@"
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    for col in "ABC":
+        ws.column_dimensions[col].width = 22
+    from openpyxl.styles import Font, PatternFill
+    for cell in ws[1]:
+        cell.font = Font(bold=True,color="FFFFFF")
+        cell.fill = PatternFill("solid",fgColor="164863")
+    temp = folder / (secrets.token_hex(6)+".xlsx")
+    wb.save(temp)
+    check = load_workbook(temp,read_only=True)
+    ids = [r[0] for r in check.active.iter_rows(min_row=2,values_only=True)]
+    check.close()
+    assert ids == sampled and len(set(ids)) == len(ids)
+    assert all(sum(n.startswith(prefix) for n in sampled)==150 for prefix in prefixes)
+    assert all(len(n)==11 and n.isdecimal() and n.endswith(suffix) for n in ids)
+    temp.replace(path)
+    (folder/"cases.json").write_text(json.dumps(dict(offlineOnly=True,sequence=0,prefixes=prefixes,suffix=suffix,random=len(sampled),file=path.name,sha256=sha256(path.read_bytes()).hexdigest())),encoding="utf8")
+    print(len(ids))
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--ensure",action="store_true",help="优先选择本机完整批次")
+    parser.add_argument("--phones",action="store_true",help="汇总生成离线手机号表")
     args=parser.parse_args()
+    if args.phones:
+        phone_sheet()
+        raise SystemExit(0)
     current=existing() if args.ensure else None
     if current is None:
         seed=os.environ.get("QA_PHONE_BASE","").strip()

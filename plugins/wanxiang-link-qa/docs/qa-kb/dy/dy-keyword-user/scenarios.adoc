@@ -1,0 +1,587 @@
+= 抖音行业词用户集 测试场景 · dy-keyword-user-qa
+
+唯一事实源：本文件定义 `com.wanfan.dy-keyword-user` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "dy-keyword-user",
+  "skillId": "com.wanfan.dy-keyword-user",
+  "qaSkillName": "dy-keyword-user-qa",
+  "name": "抖音行业词用户集",
+  "aliases": [],
+  "platform": "dy",
+  "driver": "browser",
+  "businessCategory": "采集",
+  "knowledgeDoc": "dy/dy-keyword-user/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "dy-keyword-user.normal.follower-and-verify-filter",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "dy-keyword-user.normal.follower-and-verify-filter",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "按粉丝量级、认证类型与昵称屏蔽采集用户",
+      "purpose": "验证 followerRange、userType 与 kwsNo 筛选生效，按 users.uid 去重并严格区分空资料与零粉丝。",
+      "riskTags": [
+        "采集",
+        "区间筛选",
+        "认证类型"
+      ],
+      "kbRefs": [
+        "dy/dy-keyword-user/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "抖音登录态正常"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "具备不同粉丝量级与认证类型的行业词、昵称屏蔽词"
+        ],
+        "baselineRequired": [
+          "抽样目标用户主页粉丝数与认证标识"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡",
+            "露营装备"
+          ],
+          "targetCount": 5,
+          "kwsNo": [
+            "官方"
+          ],
+          "followerRange": "1",
+          "userType": "0",
+          "average": true,
+          "dedupCustomer": true,
+          "maxPages": 5
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "followerRange 取值 0..5，userType 取值 0..3，指定区间时不得将空资料视作 0 粉丝",
+            "targetFields": [
+              "followerRange",
+              "userType",
+              "dedupCustomer"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "name",
+            "usage": "filters"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "authors",
+            "caseKey": "U1-U5",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对任务受理",
+            "终态后按 users.uid 核对去重、粉丝区间与认证字段"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态不能证明粉丝区间与认证类型未越界，须逐条校验 users.uid、follower_count 与认证字段。"
+      },
+      "acceptance": {
+        "primaryOutputField": "users.uid",
+        "outputTables": [
+          {
+            "table": "users",
+            "requiredColumns": [
+              "uid",
+              "nick_name",
+              "follower_count",
+              "custom_verify",
+              "enterprise_verify_reason",
+              "author_url",
+              "keyword"
+            ],
+            "checkRule": "uid 唯一无重复、follower_count 落入 followerRange、不含屏蔽昵称、不得混用作品作者基准"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 users.uid 唯一性、粉丝区间和认证字段"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "抽样回查用户主页验证粉丝数与认证状态"
+          }
+        ],
+        "violationCounters": [
+          "粉丝越界",
+          "用户类型不符"
+        ],
+        "passCriteria": [
+          "全部用户 uid 唯一且落在指定粉丝/认证范围，屏蔽词未入选"
+        ],
+        "failCriteria": [
+          "出现超出粉丝区间的用户、认证类型不符或将空资料误填为 0 粉丝通过低区间筛选"
+        ],
+        "unverifiedConditions": [
+          "资料缺失导致无法核对粉丝数或认证类型"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "users 全量分页"
+        ]
+      }
+    },
+    {
+      "id": "dy-keyword-user.negative.missing-keywords-or-bad-enum",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺关键词或非法粉丝区间枚举被拦截",
+      "purpose": "验证 keywords 缺失或 followerRange/userType 传入非法枚举值时被预检拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "dy/dy-keyword-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检接口可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺词与非法枚举负例"
+        ],
+        "baselineRequired": [
+          "表单枚举清单"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "followerRange": "QA_INVALID",
+          "userType": "0",
+          "targetCount": 5
+        },
+        "omittedKeys": [
+          "keywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "keywords 必填且 followerRange 须在 0..5",
+            "targetFields": [
+              "keywords",
+              "followerRange"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "keywords",
+          "expectedErrorHint": "缺少必填 keywords 且 followerRange 枚举非法"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对拒绝指向 keywords 与 followerRange"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "非法枚举或空词必须拒绝。"
+      },
+      "acceptance": {
+        "primaryOutputField": "users.uid",
+        "outputTables": [
+          {
+            "table": "users",
+            "requiredColumns": [
+              "uid"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝非法参数"
+          }
+        ],
+        "violationCounters": [
+          "粉丝越界",
+          "用户类型不符",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "在提交前拦截非法参数"
+        ],
+        "failCriteria": [
+          "非法参数建单执行"
+        ],
+        "unverifiedConditions": [
+          "预检返回未知"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "任务中心无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "dy-keyword-user.boundary.follower-buckets-and-same-nick",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "粉丝量级端点、认证类型切换与同名不同 uid 边界",
+      "purpose": "验证 U3-U5 区间边界、userType 1/2/3 切换、targetCount(1..5000) 及同名不同 uid 不误合并。",
+      "riskTags": [
+        "边界",
+        "去重"
+      ],
+      "kbRefs": [
+        "dy/dy-keyword-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "包含认证用户与普通用户的关键词检索词"
+        ],
+        "baselineRequired": [
+          "表单当前区间边界定义"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡"
+          ],
+          "targetCount": 1,
+          "followerRange": "5",
+          "userType": "2",
+          "average": false,
+          "dedupCustomer": true,
+          "maxPages": 0
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "targetCount=1..5000, followerRange=0..5, userType=0..3",
+            "targetFields": [
+              "targetCount",
+              "followerRange",
+              "userType",
+              "maxPages"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "authors",
+            "caseKey": "U1-U5",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对高粉丝档位与企业认证精准命中",
+            "验证同名不同 uid 不被错误合并"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须核对端点区间和认证类型真实匹配，不可将认证缺失算作匹配。"
+      },
+      "acceptance": {
+        "primaryOutputField": "users.uid",
+        "outputTables": [
+          {
+            "table": "users",
+            "requiredColumns": [
+              "uid",
+              "follower_count",
+              "enterprise_verify_reason"
+            ],
+            "checkRule": "严格符合区间边界与认证要求"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对边界用户字段与数量"
+          }
+        ],
+        "violationCounters": [
+          "粉丝越界",
+          "用户类型不符"
+        ],
+        "passCriteria": [
+          "端点档位与认证筛选精准无越界"
+        ],
+        "failCriteria": [
+          "区间边界错判或认证缺失混入"
+        ],
+        "unverifiedConditions": [
+          "区间内无匹配用户时高档位筛选未验证"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "users 输出"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

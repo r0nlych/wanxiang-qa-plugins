@@ -1,5 +1,6 @@
 // 业务清单只锁定已复核的市场版本。每项独立绑定设备、参数、表名、摘要文件和判据。
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { resolve } from 'node:path';
 import { validVersion } from '../_support/link-qa/runtime.ts';
 import { spawnSync } from 'node:child_process';
@@ -13,7 +14,9 @@ export type Field = {
   min?: number;
   max?: number;
   maxLength?: number;
+  minItems?: number;
   maxItems?: number;
+  columnTypes?: Record<string, string>;
   options?: unknown[];
   when?: { key: string; value: unknown }[];
 };
@@ -40,6 +43,41 @@ const read = (file: string) => JSON.parse(readFileSync(resolve(import.meta.dirna
 export const catalog: Record<string, Entry> = read('catalog.json');
 export const scenarios: Record<string, Scenario> = read('scenarios.json');
 const fail = (reason: string): Check => ({ status: 'FAIL', reason });
+// 只比较已锁定的输入契约。尤其注意父级控制的必填字段和可能产生外发的开关。
+export function wechatFieldChanges(slug: string, nodes: any[]) {
+  const entry = catalog[slug];
+  if (!entry?.manifest?.includes('/wechat/')) return [];
+  const locked = new Map(entry.inputs.map(f => [f.key, f]));
+  const changed = new Set<string>();
+  // 与客户端 isVisibleWhenSatisfied 一致，布尔 true 与字符串 "true" 表示同一条件。
+  const gates = (rules: Field['when']) => (rules ?? []).map(({ key, value }) =>
+    [key, [...new Set([value].flat().map(String))].sort()]);
+  function visit(rows: any[], inherited: NonNullable<Field['when']>) {
+    for (const field of rows) {
+      if (!field || typeof field !== 'object') continue;
+      const when = field.visibleWhen ? [...inherited, field.visibleWhen] : inherited;
+      const key = field.bindKey || field.key;
+      if (key) {
+        const old = locked.get(key);
+        if (!old || ['type', 'min', 'max', 'minItems', 'maxItems', 'maxLength', 'columnTypes']
+          .some(k => !isDeepStrictEqual(field[k], old[k as keyof Field])) ||
+          !!field.required !== !!old.required || !isDeepStrictEqual(gates(when), gates(old.when)) ||
+          (field.type === 'switch' && field.defaultValue !== old.defaultValue))
+          changed.add(/^[a-zA-Z_][\w-]{0,79}$/.test(key) ? key : '未识别列');
+        locked.delete(key);
+      }
+      for (const child of Array.isArray(field.children) ? field.children : [])
+        visit([child], key && field.type === 'tabs' ? [...when, { key, value: child?.value }] : when);
+    }
+  }
+  visit(nodes, []);
+  return [...new Set([...changed, ...locked.keys()])];
+}
+function isDay(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const date = new Date(v + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === v;
+}
 export function issues(m: Entry, params: Record<string, any>) {
   const problems: string[] = [];
   for (const f of m.inputs) {
@@ -53,7 +91,12 @@ export function issues(m: Entry, params: Record<string, any>) {
       if (f.required || v === null) problems.push(f.key);
       continue;
     }
-    if (f.type === 'user-activity-time') {
+    if (f.type === 'wechat-name-shortcut') {
+      if (!Array.isArray(v) || v.some((row) =>
+        typeof row?.wechat !== 'string' || !row.wechat.trim() ||
+        typeof row.shortcut !== 'string' || !row.shortcut.trim()))
+        problems.push(f.key);
+    } else if (f.type === 'user-activity-time') {
       if (
         !f.options?.includes(String(v.active)) ||
         (String(v.active) !== '0' &&
@@ -69,8 +112,17 @@ export function issues(m: Entry, params: Record<string, any>) {
       problems.push(f.key);
     if (f.maxLength && typeof v === 'string' && v.length > f.maxLength) problems.push(f.key);
     if (f.maxItems && Array.isArray(v) && v.length > f.maxItems) problems.push(f.key);
+    if (f.minItems && (!Array.isArray(v) || v.length < f.minItems)) problems.push(f.key);
+    if (f.columnTypes?.date_range === 'date-range' &&
+        (!Array.isArray(v) || v.some(row => {
+          const dates = row?.date_range;
+          return !Array.isArray(dates) || dates.length !== 2 || !dates.every(isDay) || dates[0] > dates[1];
+        }))) problems.push(f.key);
+    if (m.id === 'com.wanfan.wx-overlap-detect' && f.key === 'accounts' &&
+        (!Array.isArray(v) || v.some(a => typeof a !== 'string' || !a.trim()) ||
+          new Set(v.map(a => a.trim())).size !== v.length)) problems.push(f.key);
   }
-  return problems;
+  return [...new Set(problems)];
 }
 export function selfCheck(slug: string): Check {
   const m = catalog[slug],
@@ -92,6 +144,9 @@ export function offline(root: string, slug: string) {
   const flat = (rows: any[]): any[] =>
     rows.flatMap((r) => [...(r.key || r.bindKey ? [r] : []), ...flat(r.children ?? [])]);
   const fields = flat(current.input_schema ?? []);
+  const changes = wechatFieldChanges(slug, current.input_schema ?? []);
+  if (changes.length)
+    return { status: 'BLOCKED' as const, reason: '请复核微信表单变更 ' + changes.join('、') };
   if (
     current.id !== m.id ||
     !validVersion(current.version) ||

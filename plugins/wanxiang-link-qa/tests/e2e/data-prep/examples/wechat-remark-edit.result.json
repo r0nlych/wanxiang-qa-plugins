@@ -1,0 +1,356 @@
+{
+  "contractType": "data-prep-result",
+  "schemaVersion": "1.0",
+  "scenarioId": "offline-wx-batch-remark-edit-normal",
+  "skillId": "com.wanfan.wx-batch-remark-edit",
+  "slug": "wx-batch-remark-edit",
+  "skillName": "批量客资备注修改",
+  "platform": "wechat",
+  "driver": "desktop",
+  "kind": "normal",
+  "offlineOnly": true,
+  "status": "READY",
+  "mode": "offline",
+  "verification": {
+    "scope": "offline-verification",
+    "realEnvironment": false,
+    "businessExecutionVerified": false,
+    "note": "离线验证：基于共享合成素材与提供的合成快照完成备数校验，不代表真实客户端/业务通过"
+  },
+  "runId": "example-1",
+  "generatedAt": "2026-12-20T12:00:00.000Z",
+  "data": {
+    "accounts": [
+      {
+        "accountId": "QA_OFFLINE_A",
+        "wechatId": "QA_OFFLINE_A",
+        "wxid": "qa_offline_wx_a",
+        "nickname": "离线账号甲",
+        "loggedIn": true,
+        "desktop": "host",
+        "sessionId": 1
+      }
+    ],
+    "account": {
+      "accountId": "QA_OFFLINE_A",
+      "wechatId": "QA_OFFLINE_A",
+      "wxid": "qa_offline_wx_a",
+      "nickname": "离线账号甲",
+      "loggedIn": true,
+      "desktop": "host",
+      "sessionId": 1
+    },
+    "contactStates": {
+      "hasRemark": 3,
+      "hasLabels": 4,
+      "emptyRemark": 5,
+      "emptyLabels": 4
+    },
+    "selectedContacts": [
+      {
+        "inventoryRef": "QA_REF_F01",
+        "wechatId": "QA_OFFLINE_F01",
+        "nickname": "离线甲",
+        "remark": "蓝组一",
+        "labels": [
+          "叶",
+          "芽"
+        ]
+      }
+    ],
+    "copy.remark_overwrite": [
+      "QA_测试备注覆盖"
+    ],
+    "remark": {
+      "action": "contacts",
+      "mode": "overwrite",
+      "newRemark": "QA_测试备注覆盖",
+      "workbook": "data/private/data-prep-example\\runs\\example-1\\wx-batch-remark-edit\\wechat-remark.xlsx",
+      "restoreWorkbook": "data/private/data-prep-example\\runs\\example-1\\wx-batch-remark-edit\\wechat-remark-restore.xlsx",
+      "restorePlan": [
+        {
+          "inventoryRef": "QA_REF_F01",
+          "wechatId": "QA_OFFLINE_F01",
+          "originalRemark": "蓝组一",
+          "restoreMode": "overwrite"
+        }
+      ]
+    }
+  },
+  "bindings": {
+    "{$wechat.account}": {
+      "slot": "{$wechat.account}",
+      "kind": "wechat-account",
+      "required": true,
+      "value": {
+        "accountId": "QA_OFFLINE_A",
+        "wechatId": "QA_OFFLINE_A",
+        "wxid": "qa_offline_wx_a",
+        "nickname": "离线账号甲",
+        "loggedIn": true,
+        "desktop": "host",
+        "sessionId": 1
+      },
+      "status": "resolved",
+      "source": {
+        "type": "provided-input",
+        "accountId": "QA_OFFLINE_A",
+        "detail": "当前登录微信账号（自动获取）"
+      }
+    },
+    "{$wechat.contact}": {
+      "slot": "{$wechat.contact}",
+      "kind": "wechat-contact",
+      "required": true,
+      "value": "QA_OFFLINE_F01",
+      "status": "resolved",
+      "source": {
+        "type": "provided-input",
+        "accountId": "QA_OFFLINE_A",
+        "detail": "按规则筛选的测试好友"
+      },
+      "selection": {
+        "rule": "type=好友;hasRemark=true;requiresApproval",
+        "matched": 1,
+        "candidates": 8,
+        "selectedBy": "approved-refs+state-groups",
+        "groups": {
+          "hasRemark": 3
+        }
+      },
+      "baseline": [
+        {
+          "inventoryRef": "QA_REF_F01",
+          "wechatId": "QA_OFFLINE_F01",
+          "wxid": "qa_offline_wx_f01",
+          "nickname": "离线甲",
+          "remark": "蓝组一",
+          "labels": [
+            "叶",
+            "芽"
+          ]
+        }
+      ]
+    }
+  },
+  "files": [
+    {
+      "id": "asset:wechat/accounts.adoc#wx-remark",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\wechat\\examples.adoc",
+      "relativePath": "wechat/accounts.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 15291,
+      "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d",
+      "usage": "offline-prototype",
+      "source": {
+        "type": "shared-asset",
+        "path": "wechat/accounts.adoc",
+        "tag": "wx-remark",
+        "offlineOnly": true,
+        "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d"
+      },
+      "offlineOnly": true,
+      "verified": true
+    },
+    {
+      "id": "asset:wechat/export/index.adoc#wx-export",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\materials\\wechat-export\\index.adoc",
+      "relativePath": "wechat/export/index.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 2962,
+      "sha256": "ed3423bce59637ceb66b253a345524333ce21123707992d093b50553e842d801",
+      "usage": "export-fixture",
+      "source": {
+        "type": "shared-asset",
+        "path": "wechat/export/index.adoc",
+        "tag": "wx-export",
+        "offlineOnly": true,
+        "sha256": "ed3423bce59637ceb66b253a345524333ce21123707992d093b50553e842d801"
+      },
+      "offlineOnly": true,
+      "verified": true
+    },
+    {
+      "id": "asset:templates/wechat-remark.xlsx",
+      "kind": "template",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\materials\\templates\\wechat-remark.xlsx",
+      "relativePath": "templates/wechat-remark.xlsx",
+      "scope": "shared-asset",
+      "format": "xlsx",
+      "size": 4891,
+      "sha256": "72090f0b290b0d196d2621084837aa87cbf466bed9a93fc540103f2f0b5eb286",
+      "columns": [
+        "好友微信号/备注/昵称",
+        "备注"
+      ],
+      "usage": "template",
+      "source": {
+        "type": "shared-asset",
+        "path": "templates/wechat-remark.xlsx",
+        "offlineOnly": false,
+        "sha256": "72090f0b290b0d196d2621084837aa87cbf466bed9a93fc540103f2f0b5eb286"
+      },
+      "offlineOnly": false,
+      "verified": true
+    },
+    {
+      "id": "generated:wechat-remark.xlsx",
+      "kind": "workbook",
+      "path": "data/private/data-prep-example\\runs\\example-1\\wx-batch-remark-edit\\wechat-remark.xlsx",
+      "relativePath": "wechat-remark.xlsx",
+      "scope": "runtime-private",
+      "format": "xlsx",
+      "size": 4952,
+      "sha256": "311b2289350366ae2f12517b6912c49d2df976d7a9334f246c0bc9eb41bb26c3",
+      "rows": 1,
+      "columns": [
+        "好友微信号/备注/昵称",
+        "备注"
+      ],
+      "template": "wechat-remark",
+      "usage": "generated-workbook",
+      "source": {
+        "type": "generated",
+        "id": "wechat-remark",
+        "path": "data/private/data-prep-example\\runs\\example-1\\wx-batch-remark-edit\\wechat-remark.xlsx",
+        "sha256": "311b2289350366ae2f12517b6912c49d2df976d7a9334f246c0bc9eb41bb26c3",
+        "detail": "按业务模板生成并回读校验"
+      },
+      "verified": true
+    },
+    {
+      "id": "generated:wechat-remark-restore.xlsx",
+      "kind": "workbook",
+      "path": "data/private/data-prep-example\\runs\\example-1\\wx-batch-remark-edit\\wechat-remark-restore.xlsx",
+      "relativePath": "wechat-remark-restore.xlsx",
+      "scope": "runtime-private",
+      "format": "xlsx",
+      "size": 4948,
+      "sha256": "88774c02cccfd4f1a2076b9aa26589b5cb2bfe6ef4aac5c3464e8ad601fa03ab",
+      "rows": 1,
+      "columns": [
+        "好友微信号/备注/昵称",
+        "备注"
+      ],
+      "template": "wechat-remark",
+      "usage": "generated-workbook",
+      "source": {
+        "type": "generated",
+        "id": "wechat-remark",
+        "path": "data/private/data-prep-example\\runs\\example-1\\wx-batch-remark-edit\\wechat-remark-restore.xlsx",
+        "sha256": "88774c02cccfd4f1a2076b9aa26589b5cb2bfe6ef4aac5c3464e8ad601fa03ab",
+        "detail": "按业务模板生成并回读校验"
+      },
+      "verified": true
+    }
+  ],
+  "sources": [
+    {
+      "type": "shared-asset",
+      "path": "wechat/accounts.adoc",
+      "tag": "wx-remark",
+      "offlineOnly": true,
+      "sha256": "8ef11ba2ea89189855e75540a76d85cfdfd74a714e94dca894285d1e3c94219d"
+    },
+    {
+      "type": "shared-asset",
+      "path": "wechat/export/index.adoc",
+      "tag": "wx-export",
+      "offlineOnly": true,
+      "sha256": "ed3423bce59637ceb66b253a345524333ce21123707992d093b50553e842d801"
+    },
+    {
+      "type": "shared-asset",
+      "path": "templates/wechat-remark.xlsx",
+      "offlineOnly": false,
+      "sha256": "72090f0b290b0d196d2621084837aa87cbf466bed9a93fc540103f2f0b5eb286"
+    },
+    {
+      "type": "runtime-snapshot",
+      "id": "accounts",
+      "path": "data/private/data-prep-example\\snapshots\\wx-batch-remark-edit\\example-1\\wechat-accounts-accounts.json",
+      "sha256": "bb3f3065e30529ff6541ec8462c26d0f091f7ca2566dacad0ce415c563ca13a9",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "detail": "wechat-accounts"
+    },
+    {
+      "type": "provided-input",
+      "id": "wechat_accounts",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "detail": "当前登录微信账号列表，共 1 个"
+    },
+    {
+      "type": "runtime-snapshot",
+      "id": "contacts-QA_OFFLINE_A",
+      "path": "data/private/data-prep-example\\snapshots\\wx-batch-remark-edit\\example-1\\wechat-contacts-contacts-QA_OFFLINE_A.json",
+      "sha256": "0d006e3e0bab65ca98c763493a25d0d0a9afd75c1ad71710ac6bda75d1c7efe8",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "accountId": "QA_OFFLINE_A",
+      "detail": "wechat-contacts"
+    },
+    {
+      "type": "provided-input",
+      "id": "wechat_contacts",
+      "accountId": "QA_OFFLINE_A",
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "taskUid": "fixture-inventory-QA_OFFLINE_A",
+      "detail": "完整好友快照，共 8 条"
+    },
+    {
+      "type": "shared-asset",
+      "path": "wanxiang-qa-assets/common/copywriting.json",
+      "tag": "remark_overwrite",
+      "sha256": "559f1f5e4373c722abbd3c914b9626f856de58248ec69ae720c7650c2e751c60",
+      "detail": "共享合成文案"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "accounts",
+      "kind": "wechat-accounts",
+      "path": "data/private/data-prep-example\\snapshots\\wx-batch-remark-edit\\example-1\\wechat-accounts-accounts.json",
+      "sha256": "bb3f3065e30529ff6541ec8462c26d0f091f7ca2566dacad0ce415c563ca13a9",
+      "bytes": 374,
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "scope": "runtime-private",
+      "itemCount": 1,
+      "owner": {
+        "host": "fixture-host",
+        "environment": "test",
+        "observedAt": "2026-12-20T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "contacts-QA_OFFLINE_A",
+      "kind": "wechat-contacts",
+      "path": "data/private/data-prep-example\\snapshots\\wx-batch-remark-edit\\example-1\\wechat-contacts-contacts-QA_OFFLINE_A.json",
+      "sha256": "0d006e3e0bab65ca98c763493a25d0d0a9afd75c1ad71710ac6bda75d1c7efe8",
+      "bytes": 2551,
+      "observedAt": "2026-12-20T12:00:00.000Z",
+      "scope": "runtime-private",
+      "itemCount": 8,
+      "owner": {
+        "host": "fixture-host",
+        "environment": "test",
+        "accountId": "QA_OFFLINE_A",
+        "wxid": "qa_offline_wx_a",
+        "taskUid": "fixture-inventory-QA_OFFLINE_A",
+        "inventoryScope": "fixture-full"
+      }
+    }
+  ],
+  "missing": [],
+  "warnings": [],
+  "coverage": {
+    "acquisition": [
+      "微信当前登录账号、完整好友快照与原始备注/标签基线",
+      "按备注状态筛选并生成 好友微信号/备注/昵称 + 备注 导入表与恢复表",
+      "仅导出分支使用共享异常名单素材 wechat/export（按 cases.json 对照）"
+    ],
+    "noPrep": false
+  }
+}

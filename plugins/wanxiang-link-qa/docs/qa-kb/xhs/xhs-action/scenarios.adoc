@@ -1,0 +1,843 @@
+= 小红书Agent互动助手 测试场景 · xhs-action-qa
+
+唯一事实源：本文件定义 `com.worker3.xhs-action` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "xhs-action",
+  "skillId": "com.worker3.xhs-action",
+  "qaSkillName": "xhs-action-qa",
+  "name": "小红书Agent互动助手",
+  "aliases": [
+    "小红书互动助手"
+  ],
+  "platform": "xhs",
+  "driver": "browser",
+  "businessCategory": "互动",
+  "knowledgeDoc": "xhs/xhs-action/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "xhs-action.normal.manual-like-only",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "xhs-action.normal.manual-like-only",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "手填获准目标单开点赞（显式关闭默认开启的评论开关）",
+      "purpose": "验证 sourceMode=manual 仅开启 enableLike 且显式关闭默认开启的 enableComment（以及 enableFollow/enableMsg）时，只执行点赞且无额外互动或目标越界。",
+      "riskTags": [
+        "互动",
+        "默认开关守卫",
+        "需确认"
+      ],
+      "kbRefs": [
+        "xhs/xhs-action/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "小红书登录态有效"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录小红书测试账号的浏览器档案"
+          }
+        ],
+        "authScopes": [
+          "like"
+        ],
+        "dataPrerequisites": [
+          "明确获准点赞的受控作者主页或笔记目标，以及范围外对照目标"
+        ],
+        "baselineRequired": [
+          "互动前记录目标点赞态、关注关系及评论区基准"
+        ],
+        "blockingConditions": [
+          "未获明确互动授权",
+          "登录失效或触发风控验证"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "targetUrls": [
+            "{$target.xhsAuthorA}"
+          ],
+          "enableLike": true,
+          "enableComment": false,
+          "enableFollow": false,
+          "enableMsg": false,
+          "minDelaySec": 20,
+          "maxDelaySec": 40,
+          "restEveryN": 5,
+          "restDurationSec": 45
+        },
+        "omittedKeys": [
+          "sourceTask",
+          "sourceFile"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "switch-default-guard",
+            "description": "清单默认 enableComment=true，单开点赞必须显式传 enableComment=false 防止意外公开发评",
+            "targetFields": [
+              "enableLike",
+              "enableComment",
+              "enableFollow",
+              "enableMsg"
+            ]
+          },
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 仅提交 targetUrls，禁止携带 sourceTask/sourceFile",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "targetUrls"
+            ],
+            "forbiddenFields": [
+              "sourceTask",
+              "sourceFile"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "获准点赞的小红书受控目标主页",
+            "controlGroups": [
+              "获准目标 R1",
+              "范围外对照 R2"
+            ],
+            "authScope": "like"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认人工确认弹窗与开关快照（enableComment=false）",
+            "终态后分别核对点赞态及未选动作"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态或单个回执成功不能推导其余动作未误执行，须按目标与四个开关逐项核对平台侧证据。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_actions.target_url",
+        "outputTables": [
+          {
+            "table": "xhs_actions",
+            "requiredColumns": [
+              "target_url",
+              "is_liked",
+              "is_commented",
+              "is_followed",
+              "is_msg",
+              "status",
+              "remark"
+            ],
+            "checkRule": "仅目标 R1 产生 is_liked=true，is_commented/is_followed/is_msg 均为 false"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "xhs_actions.target_url 与开关回执一致"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "小红书侧确认目标笔记已赞且无评论/关注/私信"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "范围外目标零操作"
+          }
+        ],
+        "violationCounters": [
+          "目标越界",
+          "额外互动"
+        ],
+        "passCriteria": [
+          "仅获准目标完成点赞，未勾选三项零执行，休息/限流与完成分开记录"
+        ],
+        "failCriteria": [
+          "对非目标执行互动或关闭的评论/关注/私信仍被触发"
+        ],
+        "unverifiedConditions": [
+          "仅有 xhs_actions 回执未复核平台侧变化"
+        ],
+        "blockedConditions": [
+          "未获授权或未通过人工确认"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "确认无未决重试"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "xhs_actions 全量明细"
+        ]
+      }
+    },
+    {
+      "id": "xhs-action.normal.task-source-multi-action-pause",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "来源任务多动作互动与暂停续跑",
+      "purpose": "验证 sourceMode=task 仅操作来源任务获准条目，支持暂停续跑且私信以接收端独立核验。",
+      "riskTags": [
+        "互动",
+        "暂停续跑",
+        "接收端分离取证"
+      ],
+      "kbRefs": [
+        "xhs/xhs-action/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 checkpoint",
+          "已完成上游小红书采集任务"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "like",
+          "comment",
+          "follow",
+          "dm"
+        ],
+        "dataPrerequisites": [
+          "已完成的来源任务获准条目与合规评论/私信模板"
+        ],
+        "baselineRequired": [
+          "互动前关系及接收端私信记录"
+        ],
+        "blockingConditions": [
+          "缺少明确多动作授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "task",
+          "sourceTask": "{$source.xhsTask}",
+          "enableLike": true,
+          "enableComment": true,
+          "commentTemplates": "QA授权小红书评论模板",
+          "enableFollow": true,
+          "enableMsg": true,
+          "msgTemplates": "QA授权小红书私信模板",
+          "minDelaySec": 20,
+          "maxDelaySec": 40
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "targetUrls"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=task 激活 sourceTask，隐藏 sourceFile 与 targetUrls",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "task"
+            ],
+            "targetFields": [
+              "sourceTask"
+            ],
+            "forbiddenFields": [
+              "sourceFile",
+              "targetUrls"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$source.xhsTask}",
+            "kind": "source-task",
+            "required": true,
+            "selectionRule": "仅勾选获准条目的小红书来源任务",
+            "authScope": "dm"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "首个目标结束后 pause",
+            "resume 后核对已处理条目不重复互动",
+            "私信单独核对接收端"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "私信必须以接收端为准，限流/休息与完成必须分开记录，禁止凭单一成功状态推断全部动作。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_actions.target_url",
+        "outputTables": [
+          {
+            "table": "xhs_actions",
+            "requiredColumns": [
+              "target_url",
+              "is_liked",
+              "is_commented",
+              "is_followed",
+              "is_msg",
+              "comment_text",
+              "msg_text",
+              "status"
+            ],
+            "checkRule": "逐条核对四个动作结果与文案归属"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "无同文跨目标串用"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端独立核实私信到达与条数"
+          }
+        ],
+        "violationCounters": [
+          "目标越界",
+          "额外互动",
+          "续跑重复发送"
+        ],
+        "passCriteria": [
+          "各动作独立证据成立且暂停续跑零重复"
+        ],
+        "failCriteria": [
+          "串目标互动、续跑重发或限流失败被掩盖为成功"
+        ],
+        "unverifiedConditions": [
+          "仅有发送回执无接收端证明"
+        ],
+        "blockedConditions": [
+          "未获私信/评论授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "未知回执不重发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "checkpoint",
+          "xhs_actions 明细"
+        ]
+      }
+    },
+    {
+      "id": "xhs-action.negative.missing-target-urls",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "手填模式缺少目标链接被提交前拒绝",
+      "purpose": "验证 sourceMode=manual 缺少必填 targetUrls 时被预检拒绝，不弹出互动执行。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "xhs/xhs-action/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "空目标负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "enableLike": true,
+          "enableComment": false
+        },
+        "omittedKeys": [
+          "targetUrls",
+          "sourceTask",
+          "sourceFile"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 必填 targetUrls",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "targetUrls"
+            ],
+            "forbiddenFields": [
+              "sourceTask",
+              "sourceFile"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "targetUrls",
+          "expectedErrorHint": "manual 模式下 targetUrls 为必填项"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "abnormal",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对预检拒绝 targetUrls"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺少目标必须拒绝，禁止空跑。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_actions.target_url",
+        "outputTables": [
+          {
+            "table": "xhs_actions",
+            "requiredColumns": [
+              "target_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "明确拒绝 targetUrls 缺失"
+          }
+        ],
+        "violationCounters": [
+          "目标越界",
+          "额外互动",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前明确拒绝"
+        ],
+        "failCriteria": [
+          "空目标进入执行"
+        ],
+        "unverifiedConditions": [
+          "预检无回应"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "任务中心无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-action.boundary.delay-and-rest-limits",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "操作延时与周期休息参数上下限边界",
+      "purpose": "验证 minDelaySec(5..180)、maxDelaySec(5..180)、restEveryN(0..50)、restDurationSec(0..300) 端点值与零休息边界。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "xhs/xhs-action/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "延时与休息端点值"
+        ],
+        "baselineRequired": [
+          "表单数值约束"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "targetUrls": [
+            "{$target.xhsAuthorA}"
+          ],
+          "enableLike": true,
+          "enableComment": false,
+          "enableFollow": false,
+          "enableMsg": false,
+          "minDelaySec": 5,
+          "maxDelaySec": 180,
+          "restEveryN": 0,
+          "restDurationSec": 0
+        },
+        "omittedKeys": [
+          "sourceTask",
+          "sourceFile"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "ordering-constraint",
+            "description": "5<=minDelaySec<=maxDelaySec<=180；restEveryN=0..50；restDurationSec=0..300",
+            "targetFields": [
+              "minDelaySec",
+              "maxDelaySec",
+              "restEveryN",
+              "restDurationSec"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          },
+          {
+            "slot": "{$target.xhsAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "离线合成作者链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对端点通过、越界 [4,181]/[-1,51]/[-1,301] 被拒"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证全部四个延时与休息参数的合法端点和越界拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_actions.target_url",
+        "outputTables": [
+          {
+            "table": "xhs_actions",
+            "requiredColumns": [
+              "target_url"
+            ],
+            "checkRule": "仅校验边界不触发外发"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界检验矩阵通过"
+          }
+        ],
+        "violationCounters": [
+          "目标越界",
+          "额外互动"
+        ],
+        "passCriteria": [
+          "端点全部合法、越界全部拒绝"
+        ],
+        "failCriteria": [
+          "越界值被放行"
+        ],
+        "unverifiedConditions": [
+          "未覆盖离线回归中的限流休息状态分支"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零外发"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

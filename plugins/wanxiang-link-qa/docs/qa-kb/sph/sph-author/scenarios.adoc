@@ -1,0 +1,766 @@
+= 视频号作者作品意向匹配 测试场景 · sph-author-qa
+
+唯一事实源：本文件定义 `com.wanfan.sph-author` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "sph-author",
+  "skillId": "com.wanfan.sph-author",
+  "qaSkillName": "sph-author-qa",
+  "name": "视频号作者作品意向匹配",
+  "aliases": [],
+  "platform": "sph",
+  "driver": "video",
+  "businessCategory": "采集",
+  "knowledgeDoc": "sph/sph-author/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "sph-author.normal.author-intent-and-active",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "sph-author.normal.author-intent-and-active",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "指定作者主页按触发词与活跃时间采集意向评论",
+      "purpose": "验证 author_url=A、kws_filter、kws_no_type=1 与 active 活跃时间筛选，核对 custom.author_url 归属且排除同名作者 B 与过期评论。",
+      "riskTags": [
+        "采集",
+        "活跃时间边界"
+      ],
+      "kbRefs": [
+        "sph/sph-author/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号设备就绪"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "视频号受控作者主页 A 及同名对照 B"
+        ],
+        "baselineRequired": [
+          "作者主页作品及评论时间基线"
+        ],
+        "blockingConditions": [
+          "视频号设备未就绪或作者无命中评论"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "author_url": [
+            "{$target.sphAuthorA}"
+          ],
+          "kws_filter": [
+            "多少钱",
+            "求链接"
+          ],
+          "end_num": 10,
+          "kws_no_type": "1",
+          "kws_no": [
+            "广告"
+          ],
+          "is_repeat": true,
+          "active": "1",
+          "active_num": 7
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=1 激活 kws_no，禁止提交 kws_no_comment/kws_no_name",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "kws_no"
+            ],
+            "forbiddenFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "authors",
+            "caseKey": "A/B",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "获准采集的视频号作者主页链接",
+            "controlGroups": [
+              "目标作者 A",
+              "同名对照作者 B",
+              "超出活跃时间评论"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对独立视频号设备运行",
+            "终态后比对 custom.author_url、video_url 与 comment_time"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态必须校验来源作者、作品及评论时间均落在指定范围内，缺失活跃时间不能判该条件通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.author_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "author_url",
+              "video_url",
+              "nick_name",
+              "comment",
+              "trigger_text",
+              "comment_time"
+            ],
+            "checkRule": "全部行归属作者 A、命中触发词且评论时间符合活跃时间窗"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对来评用户、来源作品与作者主页三者对应关系"
+          }
+        ],
+        "violationCounters": [
+          "来源作者不符",
+          "过期评论"
+        ],
+        "passCriteria": [
+          "来源作者一致、活跃时间合规、未混入作者 B 或屏蔽评论"
+        ],
+        "failCriteria": [
+          "混入其他作者记录或超出活跃时间窗的过期评论"
+        ],
+        "unverifiedConditions": [
+          "结果缺失评论时间字段导致活跃时间筛选无法核实"
+        ],
+        "blockedConditions": [
+          "视频号设备离线或作者不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认会话已释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "custom 分页结果"
+        ]
+      }
+    },
+    {
+      "id": "sph-author.normal.split-block-pause-resume",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "分列屏蔽(C3/C4对照)与暂停续跑",
+      "purpose": "验证 kws_no_type=2 分别屏蔽评论内容(C3)与昵称(C4)及视频号任务暂停/断点续跑。",
+      "riskTags": [
+        "采集",
+        "分列屏蔽",
+        "暂停续跑"
+      ],
+      "kbRefs": [
+        "sph/sph-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号设备支持 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "含评论屏蔽与昵称屏蔽对照的作者"
+        ],
+        "baselineRequired": [
+          "暂停前已采行快照"
+        ],
+        "blockingConditions": [
+          "视频号设备不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "author_url": [
+            "{$target.sphAuthorA}"
+          ],
+          "kws_filter": [
+            "多少钱"
+          ],
+          "end_num": 10,
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ],
+          "kws_no_name": [
+            "旗舰店"
+          ],
+          "is_repeat": true
+        },
+        "omittedKeys": [
+          "kws_no"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=2 激活 kws_no_comment/kws_no_name 并隐藏 kws_no",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "2"
+            ],
+            "targetFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ],
+            "forbiddenFields": [
+              "kws_no"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "works",
+            "caseKey": "C3/C4",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "含分列屏蔽对照评论的视频号作者主页"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "采集过程中 pause 并检查 checkpoint",
+            "resume 后核对分列屏蔽和去重"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须核对续跑不丢不重且 C3/C4 分别由对应屏蔽列排除。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.author_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "author_url",
+              "nick_name",
+              "comment"
+            ],
+            "checkRule": "分列屏蔽独立生效且无重复客户"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对暂停前后衔接与分列屏蔽"
+          }
+        ],
+        "violationCounters": [
+          "来源作者不符",
+          "过期评论",
+          "分列屏蔽误排"
+        ],
+        "passCriteria": [
+          "续跑完整且分列屏蔽准确"
+        ],
+        "failCriteria": [
+          "分列屏蔽失效或续跑数据重复"
+        ],
+        "unverifiedConditions": [
+          "缺少 C3/C4 样本"
+        ],
+        "blockedConditions": [
+          "视频号设备离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "会话释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "checkpoint 与结果"
+        ]
+      }
+    },
+    {
+      "id": "sph-author.negative.missing-author-url",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填作者主页链接被拦截",
+      "purpose": "验证 author_url 缺失或为空列表时在提交前拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "sph/sph-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 author_url 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "end_num": 10,
+          "kws_no_type": "1"
+        },
+        "omittedKeys": [
+          "author_url",
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "author_url 为必填项",
+            "targetFields": [
+              "author_url"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "author_url",
+          "expectedErrorHint": "author_url 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对拒绝 author_url"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺作者链接必须拒绝。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.author_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "author_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 author_url"
+          }
+        ],
+        "violationCounters": [
+          "来源作者不符",
+          "过期评论",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空作者列表建单"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "sph-author.boundary.end-num-and-url-length",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标人数(1..5000)与作者链接长度(<=500)边界",
+      "purpose": "验证 end_num 1/5000 端点（0/5001 拒绝）、author_url 长度上限 500 及 kws_filter 词长上限 50 边界。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "sph/sph-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "数值与长度端点"
+        ],
+        "baselineRequired": [
+          "表单约束"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "author_url": [
+            "{$target.sphAuthorA}"
+          ],
+          "end_num": 1,
+          "kws_no_type": "1",
+          "active": "0",
+          "is_repeat": false
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "end_num 1..5000, author_url <= 500 chars",
+            "targetFields": [
+              "end_num",
+              "author_url"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "离线合成作者链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对 end_num=[0,1,5000,5001] 及长度边界校验"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证边界点合法与越界拒绝。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.author_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "author_url"
+            ],
+            "checkRule": "边界预检通过"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界矩阵通过"
+          }
+        ],
+        "violationCounters": [
+          "来源作者不符",
+          "过期评论"
+        ],
+        "passCriteria": [
+          "端点合法、越界拒绝"
+        ],
+        "failCriteria": [
+          "越界通过"
+        ],
+        "unverifiedConditions": [
+          "未实跑满额 5000"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零外发"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

@@ -1,0 +1,664 @@
+= 抖音精准作品意向匹配 测试场景 · dy-video-qa
+
+唯一事实源：本文件定义 `com.wanfan.dy-video` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "dy-video",
+  "skillId": "com.wanfan.dy-video",
+  "qaSkillName": "dy-video-qa",
+  "name": "抖音精准作品意向匹配",
+  "aliases": [],
+  "platform": "dy",
+  "driver": "browser",
+  "businessCategory": "采集",
+  "knowledgeDoc": "dy/dy-video/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "dy-video.normal.manual-works-intent-match",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "dy-video.normal.manual-works-intent-match",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "手填多作品链接精准采集意向评论与无评作品对照",
+      "purpose": "验证 sourceMode=manual 指定 P2（含意向/屏蔽评）与 P3（零评论）时，准确关联作品、触发词与去重，排除 P4 串入并区分零评与不可读。",
+      "riskTags": [
+        "采集",
+        "去重",
+        "空结果口径"
+      ],
+      "kbRefs": [
+        "dy/dy-video/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "抖音登录态正常"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控作品 P2（含命中与屏蔽评论）和零评论对照作品 P3"
+        ],
+        "baselineRequired": [
+          "记录 P2 评论区样本及 P3 确为零评论的页面证据"
+        ],
+        "blockingConditions": [
+          "P2 链接不可达或无命中触发词评论"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "videoUrls": [
+            "{$target.videoP2}",
+            "{$target.videoP3}"
+          ],
+          "triggerKeywords": [
+            "多少钱",
+            "求链接"
+          ],
+          "targetCount": 10,
+          "kwsNoType": "1",
+          "blockKeywords": [
+            "广告"
+          ],
+          "dedupCustomer": true,
+          "maxCommentLoops": 0
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "blockCommentKeywords",
+          "blockNameKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 激活 videoUrls，隐藏 sourceFile；kwsNoType=1 激活 blockKeywords",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "videoUrls"
+            ],
+            "forbiddenFields": [
+              "sourceFile"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "caseKey": "P2/P3/P4",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$target.videoP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "含命中与屏蔽评论的作品链接"
+          },
+          {
+            "slot": "{$target.videoP3}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "确为零评论的对照作品链接",
+            "controlGroups": [
+              "零评论 P3",
+              "未选同文对照 P4"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对受理与入参",
+            "终态后比对 videos 与 comments 关联及 P3 空结果记录"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态不能代替触发词与作品范围校验；无匹配评论时仅能记空结果，不得判定意向筛选已通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "comments.video_url",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "video_url",
+              "title"
+            ],
+            "checkRule": "准确收录指定 P2、P3，不混入 P4。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          },
+          {
+            "table": "comments",
+            "requiredColumns": [
+              "video_url",
+              "publish_time",
+              "content",
+              "matched_keyword"
+            ],
+            "checkRule": "仅来自 P2、命中触发词、排除屏蔽词并按 dedupCustomer 去重。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对作品链接、触发词与去重，P3 无评与不可读分开记录"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "确认未串入其他作品 P4 的同文评论"
+          }
+        ],
+        "violationCounters": [
+          "目标作品不符",
+          "触发词未命中"
+        ],
+        "passCriteria": [
+          "P2 命中与屏蔽准确、P3 清晰记录零评、无 P4 串入且异常计数为 0"
+        ],
+        "failCriteria": [
+          "收录非指定作品或未命中触发词的评论",
+          "把不可读作品误报为零评论"
+        ],
+        "unverifiedConditions": [
+          "P2 本轮无任何命中触发词的评论"
+        ],
+        "blockedConditions": [
+          "登录失效或目标均不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "videos 与 comments 明细"
+        ]
+      }
+    },
+    {
+      "id": "dy-video.negative.wrong-header-or-empty-source",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "导入错表头/空表或手填缺失作品链接拦截",
+      "purpose": "验证 sourceMode=import 使用错表头/空表（works-wrong-header.xlsx / works-empty-sheet.xlsx）或 manual 缺 videoUrls 时的拒绝处理。",
+      "riskTags": [
+        "参数校验",
+        "导入异常"
+      ],
+      "kbRefs": [
+        "dy/dy-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检与导入解析可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检/离线解析"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "错表头、空表及缺失链接负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "targetCount": 5,
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "videoUrls",
+          "sourceFile",
+          "blockCommentKeywords",
+          "blockNameKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 必须提供非空 videoUrls",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "videoUrls"
+            ],
+            "forbiddenFields": [
+              "sourceFile"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "videoUrls",
+          "expectedErrorHint": "manual 模式下 videoUrls 为必填项"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/works-wrong-header.xlsx",
+            "usage": "edge-cases"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/works-empty-sheet.xlsx",
+            "usage": "edge-cases"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/csv-content-named.xlsx",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对拒绝原因与字段归属"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "无效导入表或空链接必须拒绝或明确报解析错误，不得静默 completed。"
+      },
+      "acceptance": {
+        "primaryOutputField": "comments.video_url",
+        "outputTables": [
+          {
+            "table": "comments",
+            "requiredColumns": [
+              "video_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "明确拒绝 videoUrls 缺失及错表头导入"
+          }
+        ],
+        "violationCounters": [
+          "目标作品不符",
+          "触发词未命中",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "缺链接与非法表格均明确拦截"
+        ],
+        "failCriteria": [
+          "空列表或错表头被静默通过"
+        ],
+        "unverifiedConditions": [
+          "未测试扩展名与内容不匹配文件"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无任务残留"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "dy-video.boundary.import-formats-and-limits",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "长短链/纯ID/重复链接导入与目标数边界",
+      "purpose": "验证 sourceMode=import 下同一作品长短链去重、纯 ID、前导零、特殊字符及 targetCount(1..5000)/maxCommentLoops=0 边界。",
+      "riskTags": [
+        "边界",
+        "链接格式变体"
+      ],
+      "kbRefs": [
+        "dy/dy-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "导入解析与预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "works-duplicate / works-pure-id / works-leading-zero / works-special-chars 导入素材"
+        ],
+        "baselineRequired": [
+          "同作品不同链接等价清单"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "import",
+          "sourceFile": "{$asset.worksDup}",
+          "targetCount": 1,
+          "kwsNoType": "2",
+          "blockCommentKeywords": [
+            "广告"
+          ],
+          "blockNameKeywords": [
+            "旗舰店"
+          ],
+          "maxCommentLoops": 0
+        },
+        "omittedKeys": [
+          "videoUrls",
+          "blockKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=import 激活 sourceFile；kwsNoType=2 激活分列屏蔽",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "import"
+            ],
+            "targetFields": [
+              "sourceFile"
+            ],
+            "forbiddenFields": [
+              "videoUrls"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/works-duplicate.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/tables/works-pure-id.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/works-leading-zero.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检或受控档案"
+          },
+          {
+            "slot": "{$asset.worksDup}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "含重复与多格式作品链接的导入表"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对多格式链接去重与 targetCount 1/5000 边界"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证长短链指向同一作品不重复采集且前导零与特殊字符完整解析。"
+      },
+      "acceptance": {
+        "primaryOutputField": "comments.video_url",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "video_url"
+            ],
+            "checkRule": "同作品不同链接表示去重为单条作品。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对导入解析清单与边界校验结果"
+          }
+        ],
+        "violationCounters": [
+          "目标作品不符",
+          "触发词未命中"
+        ],
+        "passCriteria": [
+          "链接变体正确归一化去重，targetCount 端点校验准确"
+        ],
+        "failCriteria": [
+          "长短链重复采集或前导零损坏"
+        ],
+        "unverifiedConditions": [
+          "未在线复核短链重定向后的真实 video_id"
+        ],
+        "blockedConditions": [
+          "素材文件不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认离线素材未真实执行"
+        ],
+        "preserveArtifacts": [
+          "导入格式解析清单"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

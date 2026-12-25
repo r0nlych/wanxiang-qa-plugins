@@ -1,0 +1,769 @@
+= 抖音行业词作者集 测试场景 · dy-keyword-author-qa
+
+唯一事实源：本文件定义 `com.wanfan.dy-keyword-author` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "dy-keyword-author",
+  "skillId": "com.wanfan.dy-keyword-author",
+  "qaSkillName": "dy-keyword-author-qa",
+  "name": "抖音行业词作者集",
+  "aliases": [],
+  "platform": "dy",
+  "driver": "browser",
+  "businessCategory": "采集",
+  "knowledgeDoc": "dy/dy-keyword-author/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "dy-keyword-author.normal.multi-keyword-dedup",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "dy-keyword-author.normal.multi-keyword-dedup",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "多行业词作者去重采集与作品关联核对",
+      "purpose": "验证多词检索同一作者跨词命中时按 author_url/sec_uid 去重，核对 authors 与 videos 关联及目标数。",
+      "riskTags": [
+        "采集",
+        "跨词去重"
+      ],
+      "kbRefs": [
+        "dy/dy-keyword-author/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "抖音登录态正常"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "两个存在重叠作者的行业关键词与昵称屏蔽词"
+        ],
+        "baselineRequired": [
+          "跨词候选作者主页对照"
+        ],
+        "blockingConditions": [
+          "登录失效或关键词无作品"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡",
+            "露营装备"
+          ],
+          "targetCount": 5,
+          "kwsNo": [
+            "旗舰店"
+          ],
+          "sortOrder": "0",
+          "filterDays": "0",
+          "average": false,
+          "dedupCustomer": true,
+          "maxPages": 5
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "dedupCustomer=true 时按唯一作者计数逼近 targetCount，不得将多篇同作者作品重复计为多名作者",
+            "targetFields": [
+              "keywords",
+              "targetCount",
+              "dedupCustomer",
+              "average"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "outdoor",
+            "usage": "keywords"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "name",
+            "usage": "filters"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对受理任务号",
+            "终态后比对 videos 与 authors 的 author_url/video_id 映射"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态不能证明按作者去重及每名作者均有对应来源作品，须逐条校验 authors.author_url 与 videos。"
+      },
+      "acceptance": {
+        "primaryOutputField": "authors.author_url",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "video_url",
+              "author_url",
+              "keyword"
+            ],
+            "checkRule": "记录全部命中来源作品。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          },
+          {
+            "table": "authors",
+            "requiredColumns": [
+              "author_url",
+              "uid",
+              "nick_name",
+              "video_url",
+              "keyword"
+            ],
+            "checkRule": "dedupCustomer=true 下作者主页无重复，且每条作者均有对应来源作品。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "按 author_url/sec_uid 查重且无孤立作者，同名不同主页不误合并"
+          }
+        ],
+        "violationCounters": [
+          "无对应作品",
+          "重复作者"
+        ],
+        "passCriteria": [
+          "作者去重准确、每名作者可回溯来源作品、屏蔽昵称未入选"
+        ],
+        "failCriteria": [
+          "出现重复作者或缺少对应来源作品的孤立作者",
+          "同名不同身份被误合并"
+        ],
+        "unverifiedConditions": [
+          "缺少同名不同身份或跨词作者命中样本"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器档案租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认租约已释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "videos 与 authors 完整分页"
+        ]
+      }
+    },
+    {
+      "id": "dy-keyword-author.normal.average-carryover-schedule",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "均分配额结转与定时调度采集",
+      "purpose": "验证 average=true 在某词候选不足时的实际配额结转表现及定时调度触发。",
+      "riskTags": [
+        "采集",
+        "均分结转",
+        "定时触发"
+      ],
+      "kbRefs": [
+        "dy/dy-keyword-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "定时调度服务可用",
+          "抖音登录态有效"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "一个高热词与一个长尾小众词组合"
+        ],
+        "baselineRequired": [
+          "两词各自预期候选量级"
+        ],
+        "blockingConditions": [
+          "调度不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡",
+            "{$kw.niche}"
+          ],
+          "targetCount": 6,
+          "average": true,
+          "dedupCustomer": true,
+          "sortOrder": "1",
+          "filterDays": "2"
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "average=true 时按词拆分配额并记录单侧不足时的实际结转，不可仅凭总数宣称均分",
+            "targetFields": [
+              "keywords",
+              "targetCount",
+              "average"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "keyword-niche",
+            "usage": "keywords"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$kw.niche}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "从 keyword-niche 选取候选较少的词作为结转对照"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "scheduled-trigger",
+        "entryMode": "schedule",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "schedule",
+          "scheduleRule": "受控单次定时触发后取消计划"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 scheduleId 与触发后的 taskUid",
+            "分别统计各 keyword 命中作者数与结转情况"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "scheduled",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "scheduled-active",
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "不能仅凭总数达标判定均分通过，必须按 keyword 分别核对配额与结转。"
+      },
+      "acceptance": {
+        "primaryOutputField": "authors.author_url",
+        "outputTables": [
+          {
+            "table": "authors",
+            "requiredColumns": [
+              "author_url",
+              "keyword"
+            ],
+            "checkRule": "按 keyword 分组统计实际配额与结转"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对各词实际占比与去重情况"
+          }
+        ],
+        "violationCounters": [
+          "无对应作品",
+          "重复作者"
+        ],
+        "passCriteria": [
+          "定时触发正常、按词记录实际配额与结转且无重复作者"
+        ],
+        "failCriteria": [
+          "单侧充足却完全失衡或定时取消后仍触发"
+        ],
+        "unverifiedConditions": [
+          "两词均不足无法区分结转逻辑"
+        ],
+        "blockedConditions": [
+          "调度服务异常"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "cancel-schedule",
+        "resourceRelease": [
+          "取消定时计划",
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无后续周期触发"
+        ],
+        "preserveArtifacts": [
+          "scheduleId",
+          "taskUid",
+          "分关键词汇总"
+        ]
+      }
+    },
+    {
+      "id": "dy-keyword-author.negative.missing-keywords",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填关键词被预检拒绝",
+      "purpose": "验证 keywords 缺失或为空数组时在提交前被拦截。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "dy/dy-keyword-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检接口可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "空关键词负例"
+        ],
+        "baselineRequired": [
+          "输入 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "targetCount": 5
+        },
+        "omittedKeys": [
+          "keywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "keywords 必填且非空",
+            "targetFields": [
+              "keywords"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "keywords",
+          "expectedErrorHint": "keywords 为必填项"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝指向 keywords"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空关键词必须拒绝。"
+      },
+      "acceptance": {
+        "primaryOutputField": "authors.author_url",
+        "outputTables": [
+          {
+            "table": "authors",
+            "requiredColumns": [
+              "author_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "明确拒绝 keywords 缺失"
+          }
+        ],
+        "violationCounters": [
+          "无对应作品",
+          "重复作者",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝 keywords 缺失"
+        ],
+        "failCriteria": [
+          "空 keywords 被受理"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检服务离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "任务中心无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "dy-keyword-author.boundary.target-count-and-max-pages",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标作者数上下限与 maxPages 零值边界",
+      "purpose": "验证 targetCount(1..5000) 及 maxPages=0（不限页）边界与候选不足时的自然收口。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "dy/dy-keyword-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "端点边界参数组合"
+        ],
+        "baselineRequired": [
+          "表单上下限定义"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡"
+          ],
+          "targetCount": 1,
+          "maxPages": 0,
+          "dedupCustomer": true
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "targetCount 1..5000，maxPages >= 0",
+            "targetFields": [
+              "targetCount",
+              "maxPages"
+            ],
+            "constraint": "1<=targetCount<=5000"
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "keyword-niche",
+            "usage": "keywords"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 targetCount=1 收敛与 0/5001 预检拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须核对最终去重作者数不越过 targetCount 且 maxPages=0 不报错。"
+      },
+      "acceptance": {
+        "primaryOutputField": "authors.author_url",
+        "outputTables": [
+          {
+            "table": "authors",
+            "requiredColumns": [
+              "author_url",
+              "video_url"
+            ],
+            "checkRule": "作者数 <= 1 且有对应作品"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对边界条目数与作品关联"
+          }
+        ],
+        "violationCounters": [
+          "无对应作品",
+          "重复作者"
+        ],
+        "passCriteria": [
+          "targetCount=1 准确收口且无重复作者"
+        ],
+        "failCriteria": [
+          "作者数超限或无来源作品"
+        ],
+        "unverifiedConditions": [
+          "候选为 0 无法验证正常上限"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "authors 输出"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

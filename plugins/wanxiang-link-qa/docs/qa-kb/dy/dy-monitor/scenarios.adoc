@@ -1,0 +1,854 @@
+= 抖音新评速递 测试场景 · dy-monitor-qa
+
+唯一事实源：本文件定义 `com.wanfan.dy-monitor` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "dy-monitor",
+  "skillId": "com.wanfan.dy-monitor",
+  "qaSkillName": "dy-monitor-qa",
+  "name": "抖音新评速递",
+  "aliases": [],
+  "platform": "dy",
+  "driver": "browser",
+  "businessCategory": "监控",
+  "knowledgeDoc": "dy/dy-monitor/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "dy-monitor.normal.bounded-multi-round-delta",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "bounded-multi-round",
+      "continuous-monitor",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "dy-monitor.normal.bounded-multi-round-delta",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "有限多轮监控（首轮基准→冷却挂起→次轮新增评论→零增量不重报）",
+      "purpose": "验证 maxRounds=3 的有限多轮监控：首轮建基准不把旧评 C1 计新增，轮间进入 queued(waitReason=cooldown) 挂起释放租约，次轮捕获新增同文不同 cid 的 C6/C7，第三轮无新增不重复通知。",
+      "riskTags": [
+        "监控",
+        "冷却挂起",
+        "跨轮去重"
+      ],
+      "kbRefs": [
+        "dy/dy-monitor/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端与执行器支持 cooldown 冷却挂起与 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "轮间冷却期间应释放浏览器租约，下一轮重新接管"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控可观察新增评论的作品 P2（任务前有旧评 C1，第 1 与第 2 轮之间可产生受控新评 C6/C7）"
+        ],
+        "baselineRequired": [
+          "任务启动前记录作品当前评论总数及最新旧评 cid(C1)"
+        ],
+        "blockingConditions": [
+          "作品不可访问或被删除",
+          "若未在现场确认产生新评论则无法判定新增链路通过"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "videoUrl": "{$target.videoP2}",
+          "triggerKeywords": [
+            "多少钱",
+            "求链接"
+          ],
+          "kwsNoType": "1",
+          "kwsNo": [
+            "广告"
+          ],
+          "videoNotFoundAction": "backoff",
+          "commentScrollSeconds": 60,
+          "maxCommentPages": 20,
+          "intervalSec": 60,
+          "maxRounds": 3
+        },
+        "omittedKeys": [
+          "kwsNoComment",
+          "kwsNoName",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kwsNoType=1 仅提交 kwsNo；有限轮次测试必须显式设定 maxRounds > 0，避免默认 0 进入无限循环",
+            "whenField": "kwsNoType",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "kwsNo",
+              "maxRounds",
+              "intervalSec"
+            ],
+            "forbiddenFields": [
+              "kwsNoComment",
+              "kwsNoName"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "caseKey": "P2/C1/C6/C7",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$target.videoP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "可观测多轮新增评论的受控作品链接",
+            "controlGroups": [
+              "历史旧评 C1",
+              "次轮同文不同 cid 新评 C6/C7",
+              "第三轮零增量"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "bounded-multi-round",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 3,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "首轮结束检查 monitor_videos 与基准快照（历史旧评 C1 不算新增）",
+            "确认轮间进入 queued(waitReason=cooldown) 且释放浏览器租约",
+            "次轮检查新增评论 C6/C7 的不同 cid 与 round=2",
+            "第三轮无新评确认零重复通知后自然收口 completed"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "跑满 3 轮进入 completed 绝不等于监控通过：必须独立核对首轮基准不越界、次轮 C6/C7 增量命中、第三轮无重复且无新评时只能标未验证。"
+      },
+      "acceptance": {
+        "primaryOutputField": "monitor_comments.cid",
+        "outputTables": [
+          {
+            "table": "monitor_videos",
+            "requiredColumns": [
+              "round",
+              "video_url",
+              "comment",
+              "video_id"
+            ],
+            "checkRule": "按轮次记录目标作品评论总数与状态"
+          },
+          {
+            "table": "monitor_comments",
+            "requiredColumns": [
+              "cid",
+              "round",
+              "comment",
+              "comment_time",
+              "video_id"
+            ],
+            "checkRule": "每个 cid 跨轮仅出现一次；任务前旧评 C1 不作为新增；次轮同文不同 cid 的 C6/C7 均被识别"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "对照启动前评论列表证明 C1 属历史、C6/C7 属启动后新增"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "按 round 和 cid 核对三轮增量与零重复"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "平台评论区核实第 2 轮确实出现新增且第 3 轮无变化"
+          }
+        ],
+        "violationCounters": [
+          "历史评论越界",
+          "重复通知"
+        ],
+        "passCriteria": [
+          "三轮状态含冷却挂起并正常收口",
+          "旧评未越界、次轮两个不同 cid 新评全收、第三轮零重复"
+        ],
+        "failCriteria": [
+          "旧评 C1 记为新增",
+          "同一 cid 跨轮重复记录或通知",
+          "同文不同 cid 漏收其一"
+        ],
+        "unverifiedConditions": [
+          "第二轮现场未出现真实新评论（此时不得判新增链路通过）",
+          "若配置 email 但无独立收件箱证明"
+        ],
+        "blockedConditions": [
+          "作品不可访问或登录态失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认任务已达 maxRounds=3 自然退出且无残留冷却定时器"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "三轮 generation 记录",
+          "monitor_videos 与 monitor_comments 明细"
+        ]
+      }
+    },
+    {
+      "id": "dy-monitor.normal.continuous-loop-explicit-stop",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "持续监控循环（maxRounds=0 冷却挂起与受控停止）",
+      "purpose": "验证 maxRounds=0 时任务作为持续监控循环在 running 与 queued(waitReason=cooldown) 间持续轮转，不会自然 completed，必须通过显式 stop 控制终止并释放资源。",
+      "riskTags": [
+        "持续监控",
+        "冷却挂起",
+        "主动停止"
+      ],
+      "kbRefs": [
+        "dy/dy-monitor/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "执行器支持 cooldown 冷却挂起与 task_control 停止指令"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "轮间冷却挂起释放租约，停止后彻底释放"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控可访问作品 P2"
+        ],
+        "baselineRequired": [
+          "启动前评论基准"
+        ],
+        "blockingConditions": [
+          "作品不可达"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "videoUrl": "{$target.videoP2}",
+          "kwsNoType": "1",
+          "intervalSec": 60,
+          "maxRounds": 0,
+          "commentScrollSeconds": 30,
+          "maxCommentPages": 10,
+          "videoNotFoundAction": "backoff"
+        },
+        "omittedKeys": [
+          "kwsNoComment",
+          "kwsNoName",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "maxRounds=0 表示无限轮持续监控，不得按有限任务等待自然 completed",
+            "targetFields": [
+              "maxRounds",
+              "intervalSec"
+            ],
+            "constraint": "maxRounds === 0"
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$target.videoP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "受控作品链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "continuous-monitor",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 0,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "observe-rounds-then-stop",
+          "checkpoints": [
+            "观察完成第 1 轮并进入 queued(waitReason=cooldown)",
+            "观察冷却结束自动拉起第 2 轮并递增 generation",
+            "完成观测后主动下发 task_control stop 指令，验证终态为 stopped/cancelled"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "stopped",
+          "cancelled"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "持续监控 maxRounds=0 本质上不会自然完成；擅自结束为 completed 反属异常，必须以观察到多轮冷却轮转且受控停止彻底回收为准。"
+      },
+      "acceptance": {
+        "primaryOutputField": "monitor_comments.cid",
+        "outputTables": [
+          {
+            "table": "monitor_videos",
+            "requiredColumns": [
+              "round",
+              "video_url"
+            ],
+            "checkRule": "至少观察到 round 1 与 round 2 正常执行"
+          },
+          {
+            "table": "monitor_comments",
+            "requiredColumns": [
+              "cid",
+              "round"
+            ],
+            "checkRule": "跨轮无重复 cid"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对多代次冷却切换日志与主动 stop 回执"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "跨轮输出无重复且停止后不再新增轮次"
+          }
+        ],
+        "violationCounters": [
+          "历史评论越界",
+          "重复通知",
+          "停止后继续轮询"
+        ],
+        "passCriteria": [
+          "持续模式跨轮进入 cooldown 并自动续跑",
+          "主动停止后进入 stopped/cancelled 且不再触发新轮次"
+        ],
+        "failCriteria": [
+          "maxRounds=0 仅跑一轮即误判 completed",
+          "下发 stop 后仍继续下一轮或浏览器租约未释放"
+        ],
+        "unverifiedConditions": [
+          "未观察到至少一次 cooldown→下一轮切换即提前停止"
+        ],
+        "blockedConditions": [
+          "登录失效或目标作品不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "explicit-stop-task",
+        "resourceRelease": [
+          "显式停止持续监控任务",
+          "释放浏览器租约与冷却调度项"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "停止后等待超过 1 个 intervalSec 确认无新一轮触发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "各轮 generation 状态轨迹",
+          "stop 回执"
+        ]
+      }
+    },
+    {
+      "id": "dy-monitor.negative.unreadable-target-stop-policy",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "失效作品目标按 videoNotFoundAction=stop 终止而非伪报零新增",
+      "purpose": "验证视频不可访问/已删除时遵循 videoNotFoundAction=stop 明确报错终止，禁止将抓取失败解释为“无新增评论”。",
+      "riskTags": [
+        "异常处理",
+        "失效目标"
+      ],
+      "kbRefs": [
+        "dy/dy-monitor/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "已确认失效/不可读的作品链接对照（或缺失 videoUrl 预检负例）"
+        ],
+        "baselineRequired": [
+          "确认目标作品确实不可读或不存在"
+        ],
+        "blockingConditions": [
+          "目标意外恢复可读"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "videoUrl": "{$target.invalidWork}",
+          "videoNotFoundAction": "stop",
+          "intervalSec": 60,
+          "maxRounds": 1,
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "kwsNoComment",
+          "kwsNoName",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "videoNotFoundAction=stop 时目标不可读必须停止报错，不得静默计 0 新增",
+            "targetFields": [
+              "videoUrl",
+              "videoNotFoundAction"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "runtime_execution",
+          "targetField": "videoUrl",
+          "expectedErrorHint": "目标作品不可访问时按 stop 策略失败退出，不得伪报无新增"
+        }
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "abnormal",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$target.invalidWork}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "明确已删除/不可见的失效作品链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "bounded-multi-round",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 1
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对任务报错退出原因与 videoNotFoundAction 策略一致"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted-then-fail",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "failed",
+          "stopped"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "目标不可读若静默 completed 并报 0 条新增属于严重漏报，必须明确失败退出。"
+      },
+      "acceptance": {
+        "primaryOutputField": "monitor_comments.cid",
+        "outputTables": [
+          {
+            "table": "monitor_comments",
+            "requiredColumns": [
+              "cid"
+            ],
+            "checkRule": "无伪造评论输出，日志明确记录目标不可读与 stop 策略"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "终态为 failed/stopped 且日志披露目标不可访问"
+          }
+        ],
+        "violationCounters": [
+          "历史评论越界",
+          "重复通知",
+          "抓取失败误报零新增"
+        ],
+        "passCriteria": [
+          "失效目标按 stop 策略明确失败，不伪报零新增"
+        ],
+        "failCriteria": [
+          "失效目标返回 completed 并误称本轮无新增"
+        ],
+        "unverifiedConditions": [
+          "日志未区分登录失效与目标删除"
+        ],
+        "blockedConditions": [
+          "账号登录态已失效导致无法区分目标状态"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认未残留重试冷却"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "失败日志"
+        ]
+      }
+    },
+    {
+      "id": "dy-monitor.boundary.interval-scroll-pages-limits",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "轮次间隔、滚动时长与最大翻页上下限边界",
+      "purpose": "验证 intervalSec(60..3600)、commentScrollSeconds(0..600)、maxCommentPages(10..1000) 及 maxRounds=1 边界值校验。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "dy/dy-monitor/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "预检或受控单轮"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "监控滑块与数值上下限对照集"
+        ],
+        "baselineRequired": [
+          "表单当前滑块边界定义"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "videoUrl": "{$target.videoP2}",
+          "intervalSec": 60,
+          "maxRounds": 1,
+          "commentScrollSeconds": 0,
+          "maxCommentPages": 10,
+          "videoNotFoundAction": "skip",
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "kwsNoComment",
+          "kwsNoName",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "intervalSec 60..3600, commentScrollSeconds 0..600, maxCommentPages 10..1000, maxRounds >= 0",
+            "targetFields": [
+              "intervalSec",
+              "commentScrollSeconds",
+              "maxCommentPages",
+              "maxRounds"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          },
+          {
+            "slot": "{$target.videoP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "受控或离线合成作品链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证各滑块下限/上限通过，越界值 [59,3601]、[-1,601]、[9,1001] 均被拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须核对全部四个数值参数的合法端点通过且越界值被拒。"
+      },
+      "acceptance": {
+        "primaryOutputField": "monitor_comments.cid",
+        "outputTables": [
+          {
+            "table": "monitor_comments",
+            "requiredColumns": [
+              "cid"
+            ],
+            "checkRule": "边界校验覆盖全部数值约束"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对全部上下限预检矩阵"
+          }
+        ],
+        "violationCounters": [
+          "历史评论越界",
+          "重复通知"
+        ],
+        "passCriteria": [
+          "端点全部合法通过、越界全部被拒"
+        ],
+        "failCriteria": [
+          "越界间隔或翻页数被放行"
+        ],
+        "unverifiedConditions": [
+          "未覆盖客户端实际在线表单默认差异"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无真实监控下发"
+        ],
+        "preserveArtifacts": [
+          "边界预检结果"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

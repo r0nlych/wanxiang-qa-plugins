@@ -1,0 +1,526 @@
+= 视频号行业词作者集 测试场景 · sph-post-qa
+
+唯一事实源：本文件定义 `com.wanfan.sph-post` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "sph-post",
+  "skillId": "com.wanfan.sph-post",
+  "qaSkillName": "sph-post-qa",
+  "name": "视频号行业词作者集",
+  "aliases": [],
+  "platform": "sph",
+  "driver": "video",
+  "businessCategory": "采集",
+  "knowledgeDoc": "sph/sph-post/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "sph-post.normal.multi-kw-author-dedup",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "sph-post.normal.multi-kw-author-dedup",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "多行业词检索作品作者按 user_key 去重（只采集作者不发作品）",
+      "purpose": "验证 kw 跨词命中同一作者（K1 的 P1/P2 均属 A，B 属 P3）时，只统计作品作者而非评论者或重复卡片，按 custom.user_key 去重并校验 custom.author_url。",
+      "riskTags": [
+        "采集",
+        "去重",
+        "防名称误解"
+      ],
+      "kbRefs": [
+        "sph/sph-post/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号设备就绪"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "存在跨词重叠作者的行业关键词 K1、K2"
+        ],
+        "baselineRequired": [
+          "作者主页与独立作者计数基准"
+        ],
+        "blockingConditions": [
+          "视频号设备不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "kw": [
+            "手冲咖啡",
+            "露营装备"
+          ],
+          "end_num": 10,
+          "is_repeat": true
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "is_repeat=true 按 custom.user_key 去重，不得仅凭昵称判重",
+            "targetFields": [
+              "kw",
+              "end_num",
+              "is_repeat"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "authors",
+            "caseKey": "A(P1,P2)/B(P3)",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对本技能为只读作者采集（非发布）",
+            "比对 is_repeat=true 原始命中与独立作者集合"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态必须校验 custom.author_url 确为作品作者、按 user_key 无重复且未把评论者混入。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.author_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "author_url",
+              "nick_name",
+              "kw_text"
+            ],
+            "checkRule": "仅作品作者、author_url 非空且 user_key 唯一"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对作者主页归属与 user_key 去重结果"
+          }
+        ],
+        "violationCounters": [
+          "作者身份不符",
+          "作者重复"
+        ],
+        "passCriteria": [
+          "全部为作品作者、主页链接完整、user_key 唯一无重复"
+        ],
+        "failCriteria": [
+          "混入评论者或重复作者卡片"
+        ],
+        "unverifiedConditions": [
+          "缺少稳定 user_key 时无法独立验证去重（不得凭昵称猜重）"
+        ],
+        "blockedConditions": [
+          "视频号设备离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "会话释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "custom 作者清单"
+        ]
+      }
+    },
+    {
+      "id": "sph-post.negative.missing-kw",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填行业词被预检拦截",
+      "purpose": "验证 kw 缺失或为空时提交前拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "sph/sph-post/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 kw 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "end_num": 10,
+          "is_repeat": true
+        },
+        "omittedKeys": [
+          "kw"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "kw 必填",
+            "targetFields": [
+              "kw"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "kw",
+          "expectedErrorHint": "kw 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝 kw"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空关键词必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.author_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "author_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 kw"
+          }
+        ],
+        "violationCounters": [
+          "作者身份不符",
+          "作者重复",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空词建单"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "sph-post.boundary.end-num-and-repeat-toggle",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标作者数(1..5000)与去重开关切换边界",
+      "purpose": "验证 end_num 1/5000 端点（0/5001 拒绝）以及 is_repeat=false 对照原始命中与去重集合差异。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "sph/sph-post/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "边界参数"
+        ],
+        "baselineRequired": [
+          "去重前后集合对照"
+        ],
+        "blockingConditions": [
+          "视频号设备不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "kw": [
+            "手冲咖啡"
+          ],
+          "end_num": 1,
+          "is_repeat": false
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "end_num 1..5000，分别记录 is_repeat=true/false 的保留与重复集合",
+            "targetFields": [
+              "end_num",
+              "is_repeat"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "验证 end_num=1 收口及 0/5001 预检拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须核对数量边界与 is_repeat 切换差异。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.author_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "author_url"
+            ],
+            "checkRule": "作者数 <= 1 且主页有效"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对边界条目数与去重对照"
+          }
+        ],
+        "violationCounters": [
+          "作者身份不符",
+          "作者重复"
+        ],
+        "passCriteria": [
+          "端点收口准确、越界预检被拒"
+        ],
+        "failCriteria": [
+          "数量超限或作者身份错误"
+        ],
+        "unverifiedConditions": [
+          "候选不足"
+        ],
+        "blockedConditions": [
+          "视频号设备离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "会话释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "边界结果"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

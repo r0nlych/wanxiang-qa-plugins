@@ -1,0 +1,1026 @@
+= 小红书行业作品意向匹配 测试场景 · xhs-keyword-qa
+
+唯一事实源：本文件定义 `com.worker3.xhs-keyword` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "xhs-keyword",
+  "skillId": "com.worker3.xhs-keyword",
+  "qaSkillName": "xhs-keyword-qa",
+  "name": "小红书行业作品意向匹配",
+  "aliases": [
+    "小红书关键词意向匹配"
+  ],
+  "platform": "xhs",
+  "driver": "browser",
+  "businessCategory": "采集",
+  "knowledgeDoc": "xhs/xhs-keyword/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "xhs-keyword.normal.split-block-dedup",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "xhs-keyword.normal.split-block-dedup",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "行业词检索与分列屏蔽（交叉组 C8/C9 不误排、区分评论数与客户数）",
+      "purpose": "验证 keywords 与 triggerWords 协同、kws_no_type=2 分别屏蔽评论与昵称（交叉组 C8/C9 保留）、按 video_id 关联笔记并区分 custom.comment_count 与客户去重人数。",
+      "riskTags": [
+        "采集",
+        "分列屏蔽",
+        "跨版本结果表"
+      ],
+      "kbRefs": [
+        "xhs/xhs-keyword/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "小红书登录态正常",
+          "注意当前包可能仅含 video/custom 两表，不得虚构 summary"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "行业词、触发词及用于核验分列屏蔽的交叉对照评论（C8 评论含旗舰店/昵称正常，C9 昵称含广告/评论正常）"
+        ],
+        "baselineRequired": [
+          "核对当前安装版本结果表结构（两表 vs 三表）"
+        ],
+        "blockingConditions": [
+          "登录失效或关键词无命中"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡",
+            "露营装备"
+          ],
+          "triggerWords": [
+            "多少钱",
+            "求链接"
+          ],
+          "targetCount": 5,
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ],
+          "kws_no_name": [
+            "旗舰店"
+          ],
+          "videoType": "0",
+          "publishFilter": "0",
+          "filterView": "0",
+          "sortOrder": "0",
+          "is_average": false,
+          "platform": "2",
+          "isRepeat": true
+        },
+        "omittedKeys": [
+          "kws_no"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=2 激活 kws_no_comment 与 kws_no_name，严禁退化为并集过滤或提交隐藏 kws_no",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "2"
+            ],
+            "targetFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ],
+            "forbiddenFields": [
+              "kws_no"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "content",
+            "usage": "filters"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "name",
+            "usage": "filters"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "caseKey": "C1/C2/C8/C9",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 video 与 custom 两表输出",
+            "验证同一客户 C1/C2 合并为 1 名客户并保留 comment_count"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "任务完成不代表分列屏蔽未误排 C8/C9，也不代表未把评论数混充客户人数。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_count",
+        "outputTables": [
+          {
+            "table": "video",
+            "requiredColumns": [
+              "video_id",
+              "kw_text",
+              "video_url",
+              "title"
+            ],
+            "checkRule": "来源笔记关键词匹配且与 custom.video_id 可关联"
+          },
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_count",
+              "video_id",
+              "uid",
+              "nick_name",
+              "comment",
+              "trigger_text"
+            ],
+            "checkRule": "按客户去重后统计人数，C1/C2 合并保留 comment_count，C8/C9 未被并集误排"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 custom.comment_count、video_id 关联与分列屏蔽"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "抽查原笔记评论验证触发词与去重准确"
+          }
+        ],
+        "violationCounters": [
+          "分列屏蔽误排",
+          "作品关联错误",
+          "评论数混充客户数"
+        ],
+        "passCriteria": [
+          "客户去重与 comment_count 准确、C8/C9 保留、所有客户可关联到 video_id"
+        ],
+        "failCriteria": [
+          "分列屏蔽按并集误排 C8/C9",
+          "出现无对应 video_id 的孤立客户",
+          "用评论数替代客户数"
+        ],
+        "unverifiedConditions": [
+          "缺少交叉对照评论 C8/C9 时分列屏蔽独立性未验证"
+        ],
+        "blockedConditions": [
+          "登录失效或账号被限流"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "video 与 custom 完整分页"
+        ]
+      }
+    },
+    {
+      "id": "xhs-keyword.normal.pause-resume-baseline-subtraction",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "暂停续跑减去继承量核对本轮新增",
+      "purpose": "验证暂停与检查点恢复后先减去可确认的继承量再计算本轮新增，避免把历史已采量误报为恢复轮新增。",
+      "riskTags": [
+        "采集",
+        "暂停续跑",
+        "增量核算"
+      ],
+      "kbRefs": [
+        "xhs/xhs-keyword/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "高命中行业词与 is_average=true 配置"
+        ],
+        "baselineRequired": [
+          "暂停时刻已入库的 video 与 custom 精确记录集合"
+        ],
+        "blockingConditions": [
+          "暂停前未保存基准快照（缺基准不能报告本轮新增）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡",
+            "露营装备"
+          ],
+          "triggerWords": [
+            "多少钱"
+          ],
+          "targetCount": 6,
+          "kws_no_type": "1",
+          "kws_no": [
+            "广告"
+          ],
+          "is_average": true,
+          "isRepeat": true
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=1 激活 kws_no",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "kws_no"
+            ],
+            "forbiddenFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "outdoor",
+            "usage": "keywords"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "采集至部分进度后 pause 并导出继承基线",
+            "resume 后减去继承量计算真实增量"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "续跑终态累计行不等于恢复轮新增，必须扣除暂停前已确认继承量。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_count",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "uid",
+              "video_id",
+              "comment_count"
+            ],
+            "checkRule": "续跑后扣除继承集合验证真实增量且无重复 uid"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "暂停前快照与终态结果做差集确认本轮新增"
+          }
+        ],
+        "violationCounters": [
+          "分列屏蔽误排",
+          "作品关联错误",
+          "继承量误算新增"
+        ],
+        "passCriteria": [
+          "暂停恢复衔接完整、增量计算准确且无重复"
+        ],
+        "failCriteria": [
+          "恢复后丢失前段数据或重复入库"
+        ],
+        "unverifiedConditions": [
+          "暂停前缺少继承快照导致无法计算恢复增量"
+        ],
+        "blockedConditions": [
+          "平台限流中断"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "暂停前基线",
+          "终态结果"
+        ]
+      }
+    },
+    {
+      "id": "xhs-keyword.normal.scheduled-collection",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "小红书行业词定时触发采集",
+      "purpose": "验证 supportSchedule=true 技能通过 schedule_create 创建并准时触发执行，完成后取消计划。",
+      "riskTags": [
+        "定时触发"
+      ],
+      "kbRefs": [
+        "xhs/xhs-keyword/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "定时调度可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控行业词"
+        ],
+        "baselineRequired": [
+          "定时配置快照"
+        ],
+        "blockingConditions": [
+          "调度不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡"
+          ],
+          "triggerWords": [
+            "多少钱"
+          ],
+          "targetCount": 3,
+          "kws_no_type": "1",
+          "isRepeat": true
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=1 隐藏分列屏蔽字段",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "kws_no"
+            ],
+            "forbiddenFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "scheduled-trigger",
+        "entryMode": "schedule",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "schedule",
+          "scheduleRule": "单次未来时间点触发后立即取消"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认 scheduleId 返回",
+            "确认触发生成 taskUid 并完成",
+            "取消定时计划"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "scheduled",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "scheduled-active",
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "建单成功不代表定时按时触发并完成合法采集，必须验证触发产生的任务与结果明细。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_count",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_count",
+              "video_id"
+            ],
+            "checkRule": "触发任务产出符合预期"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对 scheduleId 与触发后的 taskUid"
+          }
+        ],
+        "violationCounters": [
+          "分列屏蔽误排",
+          "作品关联错误"
+        ],
+        "passCriteria": [
+          "定时触发建单、采集结果合规且取消后不再触发"
+        ],
+        "failCriteria": [
+          "定时未触发或取消后仍执行"
+        ],
+        "unverifiedConditions": [
+          "触发后无命中结果"
+        ],
+        "blockedConditions": [
+          "调度服务异常"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "cancel-schedule",
+        "resourceRelease": [
+          "取消定时计划",
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认定时已取消"
+        ],
+        "preserveArtifacts": [
+          "scheduleId",
+          "taskUid"
+        ]
+      }
+    },
+    {
+      "id": "xhs-keyword.negative.missing-keywords",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填行业词或泄漏隐藏屏蔽字段拦截",
+      "purpose": "验证 keywords 缺失及 kws_no_type=2 下混入 kws_no 在提交前被拒绝。",
+      "riskTags": [
+        "参数校验",
+        "隐藏字段隔离"
+      ],
+      "kbRefs": [
+        "xhs/xhs-keyword/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺词负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "targetCount": 5,
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ]
+        },
+        "omittedKeys": [
+          "keywords",
+          "kws_no"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "keywords 必填；kws_no_type=2 不得携带 kws_no",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "2"
+            ],
+            "targetFields": [
+              "keywords",
+              "kws_no_comment"
+            ],
+            "forbiddenFields": [
+              "kws_no"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "keywords",
+          "expectedErrorHint": "keywords 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝 keywords 缺失"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必填词缺失必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_count",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_count"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 keywords"
+          }
+        ],
+        "violationCounters": [
+          "分列屏蔽误排",
+          "作品关联错误",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空词建单执行"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无任务残留"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-keyword.boundary.target-count-and-platform-filters",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标数上下限(1..5000)与全套检索筛选组合边界",
+      "purpose": "验证 targetCount=1/5000 及 0/5001 拒绝，覆盖 videoType、publishFilter、filterView、sortOrder、platform 与 ip_list 枚举边界。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "xhs/xhs-keyword/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "边界参数集"
+        ],
+        "baselineRequired": [
+          "表单上下限"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "keywords": [
+            "手冲咖啡"
+          ],
+          "targetCount": 1,
+          "kws_no_type": "1",
+          "videoType": "1",
+          "publishFilter": "1",
+          "filterView": "1",
+          "sortOrder": "4",
+          "platform": "1",
+          "user_activity_time": {
+            "active": "3",
+            "active_num": "1"
+          },
+          "isRepeat": false
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "targetCount 1..5000，筛选枚举值严格在清单范围内",
+            "targetFields": [
+              "targetCount",
+              "videoType",
+              "publishFilter",
+              "filterView",
+              "sortOrder",
+              "platform"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "验证 targetCount=1 收敛与 0/5001 预检拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证边界收敛及各枚举筛选项实际生效。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_count",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_count",
+              "video_id"
+            ],
+            "checkRule": "数量满足边界且不虚构 summary 表"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对边界条目数与筛选字段"
+          }
+        ],
+        "violationCounters": [
+          "分列屏蔽误排",
+          "作品关联错误"
+        ],
+        "passCriteria": [
+          "targetCount=1 准确收敛，越界值预检被拒"
+        ],
+        "failCriteria": [
+          "数量越界或非法枚举未拦截"
+        ],
+        "unverifiedConditions": [
+          "无结果返回时筛选组合未验证"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "边界输出"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

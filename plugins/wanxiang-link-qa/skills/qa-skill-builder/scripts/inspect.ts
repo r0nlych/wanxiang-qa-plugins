@@ -242,11 +242,6 @@ export function inspect(name: string, scope = 'market') {
       },
     ),
   );
-  const old =
-    'tests/worker3-app-skills/' +
-    dirname(hit.path)
-      .replace(/^skills[\\/]/, '')
-      .replaceAll('\\', '/');
   const plugins = json(resolve(tests, 'plugins/wanxiang-link-qa/.codex-plugin/plugin.json'));
   if (generated)
     versionHints.push({
@@ -285,11 +280,8 @@ export function inspect(name: string, scope = 'market') {
       scenarios,
       versionHints,
       skills: business,
-      smoke:
-        existsSync(resolve(tests, old, 'definition.json')) &&
-        json(resolve(tests, old, 'definition.json')).id === meta.id
-          ? old
-          : null,
+      // 旧 tests/worker3-app-skills 冒烟目录已于 2026-12 归档清理。
+      smoke: null,
     },
   };
 }

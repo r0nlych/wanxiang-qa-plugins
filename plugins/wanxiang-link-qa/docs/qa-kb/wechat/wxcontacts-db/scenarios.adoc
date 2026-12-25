@@ -1,0 +1,912 @@
+= 私域客资盘点 测试场景 · wxcontacts-db-qa
+
+唯一事实源：本文件定义 `com.wanfan.wechat-contacts-export` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wxcontacts-db",
+  "skillId": "com.wanfan.wechat-contacts-export",
+  "qaSkillName": "wxcontacts-db-qa",
+  "name": "私域客资盘点",
+  "aliases": [
+    "微信联系人导出",
+    "私域好友盘点"
+  ],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "分析",
+  "knowledgeDoc": "wechat/wxcontacts-db/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wxcontacts-db.normal.include-mode-remark-and-label",
+  "runtimeProfile": {
+    "supportsPause": false,
+    "supportsCheckpoint": false,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": true,
+    "supportedExecutionModes": [
+      "one-shot",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wxcontacts-db.normal.include-mode-remark-and-label",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "包含筛选模式（备注与标签并集命中去重、独立真值核对、导出文件一致性）",
+      "purpose": "验证 filter_mode=\"include\" 同时设置 remark_filters 与 label_filters 时，按并集命中（如 {01,02,03} 且同时命中两条件的 01 仅计一次）、隐藏的 exclude_* 字段不提交，且必须对照账号真实通讯录独立真值核对（不得只看前端缓存），验证 contact.wechat_id 与导出文档一致。",
+      "riskTags": [
+        "并集去重",
+        "隐藏字段剔除",
+        "真值核对",
+        "导出文档一致"
+      ],
+      "kbRefs": [
+        "wechat/wxcontacts-db/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标机可读取测试微信账号实时通讯录（不仅依赖历史缓存）"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "只读访问测试账号通讯录与导出目录写权限"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "测试账号具备：同时命中备注和标签的好友、仅命中备注好友、仅命中标签好友、均不命中好友、测试群聊"
+        ],
+        "baselineRequired": [
+          "独立获取测试账号最新实时通讯录真值表（备注、标签、企微/群聊类型）"
+        ],
+        "blockingConditions": [
+          "仅有旧缓存无法确认当前实时好友列表",
+          "未获测试账号只读授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "account": "{$wx.accountA}",
+          "include_wework": false,
+          "include_chatrooms": false,
+          "filter_mode": "include",
+          "remark_filters": [
+            "{$contact.remarkFilter}"
+          ],
+          "label_filters": [
+            "{$contact.labelFilter}"
+          ],
+          "output_dir": "{$dir.output}",
+          "file_name": "qa_contacts_include"
+        },
+        "omittedKeys": [
+          "exclude_remark_filters",
+          "exclude_label_filters",
+          "chat_time_direction",
+          "chat_time",
+          "include_empty_chat",
+          "label_filter",
+          "remark_filter"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "filter_mode=\"include\" 时 exclude_remark_filters 与 exclude_label_filters 必须隐藏且不提交；两 include 条件取并集并按人去重",
+            "whenField": "filter_mode",
+            "whenValues": [
+              "include"
+            ],
+            "targetFields": [
+              "remark_filters",
+              "label_filters"
+            ],
+            "forbiddenFields": [
+              "exclude_remark_filters",
+              "exclude_label_filters"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "含备注/标签交并集对照样本的测试微信账号",
+            "controlGroups": [
+              "双命中去重",
+              "仅备注命中",
+              "仅标签命中",
+              "未命中对照",
+              "群聊对照"
+            ],
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$contact.remarkFilter}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "命中目标测试好友的备注筛选词",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$contact.labelFilter}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "命中目标测试好友的标签名",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "本轮空输出目录",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认载荷不含 exclude_* 旧值",
+            "逐人比对 contact 表、导出文档及独立真值集合"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须与实时通讯录独立真值核对并集命中、不重不漏及导出文件一致性，不得仅凭 completed 或历史缓存判通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "contact.wechat_id",
+        "outputTables": [
+          {
+            "table": "contact",
+            "requiredColumns": [
+              "account",
+              "wechat_id",
+              "nick_name",
+              "remark",
+              "labels",
+              "type",
+              "last_chat_time",
+              "status"
+            ],
+            "checkRule": "精确等于备注与标签命中集合的去重并集，不含企微与群聊"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "account",
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "summary.count 与 contact 行数及导出文件数据行数完全一致"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "对照实时通讯录真值确认零遗漏、零重复"
+          },
+          {
+            "layer": "exported-document",
+            "required": true,
+            "assertion": "导出 Excel 行数和列值与 contact 表一致"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未命中好友、群聊、企微联系人均未混入"
+          }
+        ],
+        "violationCounters": [
+          "筛选遗漏",
+          "排除项误入"
+        ],
+        "passCriteria": [
+          "并集去重精确、导出文件与 contact 表完全一致、非目标零混入"
+        ],
+        "failCriteria": [
+          "双命中好友重复导出",
+          "遗漏命中好友",
+          "未命中/群聊/企微误入结果"
+        ],
+        "unverifiedConditions": [
+          "未用实时通讯录独立真值核对，仅凭表行数判断"
+        ],
+        "blockedConditions": [
+          "缺少账号只读权限或本地库不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认导出操作对微信联系人零修改"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "contact/summary 表",
+          "导出 Excel 文件",
+          "真值核对清单"
+        ]
+      }
+    },
+    {
+      "id": "wxcontacts-db.normal.exclude-mode-and-chat-time-before",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "排除模式（剔除隐藏 include 旧值）与最后聊天时间 before + include_empty_chat 联动",
+      "purpose": "验证从 include 切到 filter_mode=\"exclude\" 后隐藏的 remark_filters/label_filters 已被剥离不生效，同时验证 chat_time_direction=\"before\" 下 include_empty_chat 开关（true 保留无聊天记录好友 / false 排除）及切换为 after 时隐藏 include_empty_chat 不提交。",
+      "riskTags": [
+        "页签切换旧值剔除",
+        "空会话开关联动"
+      ],
+      "kbRefs": [
+        "wechat/wxcontacts-db/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "测试账号具备：排除命中好友、保留好友、有早于 T 聊天记录好友、晚于 T 聊天记录好友、无聊天记录好友"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "只读访问测试账号通讯录"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "构造含空聊天记录好友与早/晚于 T 好友的对照样本"
+        ],
+        "baselineRequired": [
+          "独立获取各好友最后聊天时间与备注/标签真值"
+        ],
+        "blockingConditions": [
+          "缺少空聊天记录或跨 T 时间的样本"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "account": "{$wx.accountA}",
+          "include_wework": false,
+          "include_chatrooms": false,
+          "filter_mode": "exclude",
+          "exclude_remark_filters": [
+            "{$contact.excludeRemark}"
+          ],
+          "exclude_label_filters": [
+            "{$contact.excludeLabel}"
+          ],
+          "chat_time_direction": "before",
+          "chat_time": "{$time.cutoffPoint}",
+          "include_empty_chat": true,
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "remark_filters",
+          "label_filters",
+          "label_filter",
+          "remark_filter"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "filter_mode=\"exclude\" 时必须剥离隐藏的 remark_filters 与 label_filters，防止旧页签值偷偷生效",
+            "whenField": "filter_mode",
+            "whenValues": [
+              "exclude"
+            ],
+            "targetFields": [
+              "exclude_remark_filters",
+              "exclude_label_filters"
+            ],
+            "forbiddenFields": [
+              "remark_filters",
+              "label_filters"
+            ]
+          },
+          {
+            "ruleType": "active-when",
+            "description": "include_empty_chat 仅在 chat_time_direction=\"before\" 时可见生效；切换为 after 时必须隐藏不提交",
+            "whenField": "chat_time_direction",
+            "whenValues": [
+              "before"
+            ],
+            "targetFields": [
+              "include_empty_chat",
+              "chat_time"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "含排除样本、早于/晚于 T 与空聊天记录好友的测试账号",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$contact.excludeRemark}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "待排除的测试备注词",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$contact.excludeLabel}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "待排除的测试标签名",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$time.cutoffPoint}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "位于测试好友聊天时间分布中间的基准时刻 T",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "独立输出目录",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认请求载荷不含 remark_filters/label_filters",
+            "核对早于 T 与空会话保留、排除项与晚于 T 均被剔除"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对排除项彻底剔除、隐藏 include 旧值未生效且空会话随 include_empty_chat 开关切换。"
+      },
+      "acceptance": {
+        "primaryOutputField": "contact.wechat_id",
+        "outputTables": [
+          {
+            "table": "contact",
+            "requiredColumns": [
+              "wechat_id",
+              "remark",
+              "labels",
+              "last_chat_time"
+            ],
+            "checkRule": "命中 exclude 项与 last_chat_time >= T 的好友全部排除，空聊天记录随 include_empty_chat=true 保留"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "排除集合与时间筛选结果与真值完全吻合"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "命中排除备注/标签者与晚于 T 者零误入"
+          }
+        ],
+        "violationCounters": [
+          "筛选遗漏",
+          "排除项误入"
+        ],
+        "passCriteria": [
+          "exclude 模式、before 方向及 include_empty_chat 全部准确生效"
+        ],
+        "failCriteria": [
+          "被排除好友仍出现在结果中",
+          "隐藏 include 旧值残留导致意外过滤",
+          "晚于 T 好友误入"
+        ],
+        "unverifiedConditions": [
+          "未对比 include_empty_chat 开关或缺少空聊天样本"
+        ],
+        "blockedConditions": [
+          "本地库不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认联系人零变动"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "contact 表",
+          "导出文档"
+        ]
+      }
+    },
+    {
+      "id": "wxcontacts-db.negative.missing-account-or-invalid-chat-time",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺失必填账号拒绝与非法 chat_time 格式防静默忽略陷阱",
+      "purpose": "验证缺少必填 account 时提交被拒；并覆盖产品陷阱：若传入无法解析的 chat_time 字符串而被 Python 后端静默忽略时间筛选，绝不能把“任务 completed 返回全量”判为时间筛选通过。",
+      "riskTags": [
+        "必填校验",
+        "非法时间静默忽略陷阱"
+      ],
+      "kbRefs": [
+        "wechat/wxcontacts-db/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持提交参数校验的环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅校验参数拒绝"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "构造缺失 account 用例及非法 chat_time 对照"
+        ],
+        "baselineRequired": [
+          "确认非法时间不得静默放行并判通过"
+        ],
+        "blockingConditions": [
+          "无"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "account": "",
+          "filter_mode": "include",
+          "chat_time_direction": "after",
+          "chat_time": "not-a-valid-datetime"
+        },
+        "omittedKeys": [
+          "remark_filters",
+          "label_filters",
+          "exclude_remark_filters",
+          "exclude_label_filters",
+          "include_empty_chat"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "account 必填不能为空；非法 chat_time 应拦截或显式告警，绝不允许静默忽略后按全量通过",
+            "targetFields": [
+              "account",
+              "chat_time"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "client_submit",
+          "targetField": "account",
+          "expectedErrorHint": "必须选择有效的微信账号"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认空 account 在提交层被拒绝",
+            "核对非法 chat_time 不会被误判为时间过滤通过"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺必填账号必须拒绝；非法 chat_time 若被后端静默忽略而完成属于缺陷，不能判通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "contact.wechat_id",
+        "outputTables": [
+          {
+            "table": "contact",
+            "requiredColumns": [
+              "wechat_id"
+            ],
+            "checkRule": "拒绝时不应产出任何导出行"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "返回缺少 account 的明确校验失败回执"
+          }
+        ],
+        "violationCounters": [
+          "排除项误入",
+          "非法参数放行"
+        ],
+        "passCriteria": [
+          "缺 account 被准确拦截，非法 chat_time 不被误判为过滤生效"
+        ],
+        "failCriteria": [
+          "空 account 放行执行",
+          "非法 chat_time 静默返回全量并标通过"
+        ],
+        "unverifiedConditions": [
+          "未单独核对非法 chat_time 响应"
+        ],
+        "blockedConditions": [
+          "提交校验入口不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无导出文件残留"
+        ],
+        "preserveArtifacts": [
+          "拒绝回执"
+        ]
+      }
+    },
+    {
+      "id": "wxcontacts-db.boundary.filters-50-exact-t-and-wework",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "精确时刻 T 严格开区间（after/before 均排 T）、企微开关（排企微服务号）与 50 词/100 字上限",
+      "purpose": "验证最后聊天时间恰好等于基准时刻 T 的联系人（F02）在 after 与 before 两个方向均被严格排除、include_wework=true 时纳入企微好友但仍排除企微服务号，以及筛选词最多 50 项、每项 <=100 字符的边界约束。",
+      "riskTags": [
+        "严格开区间T",
+        "企微与服务号区分",
+        "数组长度上限"
+      ],
+      "kbRefs": [
+        "wechat/wxcontacts-db/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "测试账号含精确时刻 T 的聊天好友、企微好友、企微服务号及群聊样本"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "只读分析"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "确定精确等于某联系人 last_chat_time 的基准时刻 T，另备 51 项/101 字符越界对照"
+        ],
+        "baselineRequired": [
+          "记录时刻 T 对应好友及企微好友/服务号的真实 type 与 last_chat_time"
+        ],
+        "blockingConditions": [
+          "缺少企微或精确时刻 T 对照样本"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "account": "{$wx.accountA}",
+          "include_wework": true,
+          "include_chatrooms": true,
+          "filter_mode": "include",
+          "chat_time_direction": "after",
+          "chat_time": "{$time.exactPeerT}",
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "include_empty_chat",
+          "exclude_remark_filters",
+          "exclude_label_filters",
+          "remark_filters",
+          "label_filters"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "chat_time_direction=\"after\" 时 include_empty_chat 隐藏不提交；且 last_chat_time == T 按严格不等号排除",
+            "whenField": "chat_time_direction",
+            "whenValues": [
+              "after"
+            ],
+            "targetFields": [
+              "chat_time"
+            ],
+            "forbiddenFields": [
+              "include_empty_chat"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "含企微联系人、群聊及已知精确聊天时间好友的测试账号",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$time.exactPeerT}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "精确等于某测试好友 last_chat_time 的时间字符串 T",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "独立输出目录",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认等于 T 的好友在 after 与 before 均未入选",
+            "确认企微好友入选、企微服务号排除",
+            "对照验证 51 项过滤词与 101 字符项被拒"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对精确时刻 T 被排除、企微服务号未混入以及 51 项/101 字符越界被拒。"
+      },
+      "acceptance": {
+        "primaryOutputField": "contact.wechat_id",
+        "outputTables": [
+          {
+            "table": "contact",
+            "requiredColumns": [
+              "wechat_id",
+              "type",
+              "last_chat_time"
+            ],
+            "checkRule": "全部结果 last_chat_time > T（不含 == T），企微联系人纳入而企微服务号排除"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "严格开区间 > T 与企微/群聊类型筛选符合预期"
+          },
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "51 项/101 字符越界筛选词被提交层拒绝"
+          }
+        ],
+        "violationCounters": [
+          "筛选遗漏",
+          "排除项误入",
+          "临界时刻包含错误"
+        ],
+        "passCriteria": [
+          "精确时刻 T 排除、企微服务号排除、50 项/100 字边界生效"
+        ],
+        "failCriteria": [
+          "等于 T 的好友被误收",
+          "企微服务号被误纳入",
+          "51 项筛选词被放行"
+        ],
+        "unverifiedConditions": [
+          "缺少精确到秒的 T 样本或企微服务号对照"
+        ],
+        "blockedConditions": [
+          "测试账号无读取权限"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认只读无副作用"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "contact 表",
+          "导出文档",
+          "边界对照记录"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

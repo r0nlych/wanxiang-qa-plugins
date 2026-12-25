@@ -1,0 +1,835 @@
+= 抖音作者新评速递 测试场景 · dy-monitor-user-qa
+
+唯一事实源：本文件定义 `com.wanfan.dy-monitor-user` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "dy-monitor-user",
+  "skillId": "com.wanfan.dy-monitor-user",
+  "qaSkillName": "dy-monitor-user-qa",
+  "name": "抖音作者新评速递",
+  "aliases": [],
+  "platform": "dy",
+  "driver": "browser",
+  "businessCategory": "监控",
+  "knowledgeDoc": "dy/dy-monitor-user/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "dy-monitor-user.normal.bounded-traced-delta",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "bounded-multi-round",
+      "continuous-monitor",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "dy-monitor-user.normal.bounded-traced-delta",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "有限多轮作者监控（首轮追溯作品→冷却→次轮新作与旧作新评）",
+      "purpose": "验证 authorUrl 监控在 tracedNum 与有限 maxRounds=3 下区分首轮历史追溯作品与次轮新作 P5、旧作新增评论 C6，排除其他作者 P6 且第三轮不重复通知。",
+      "riskTags": [
+        "监控",
+        "冷却挂起",
+        "作品与评论双增量"
+      ],
+      "kbRefs": [
+        "dy/dy-monitor-user/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端与执行器支持 cooldown 冷却挂起与 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "轮间冷却释放浏览器租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控作者 A（含历史作品 P2 与后续可观测新动态/新评）及范围外作者 P6"
+        ],
+        "baselineRequired": [
+          "启动前记录作者 A 最近作品列表及评论基准"
+        ],
+        "blockingConditions": [
+          "作者主页不可达或未获得真实新增作品/评论对照"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "authorUrl": "{$target.authorA}",
+          "tracedNum": 3,
+          "triggerKeywords": [
+            "多少钱",
+            "求链接"
+          ],
+          "kwsNoType": "1",
+          "kwsNo": [
+            "广告"
+          ],
+          "dedupCustomer": true,
+          "intervalSec": 60,
+          "maxRounds": 3,
+          "maxTrackedVideos": 20,
+          "commentScrollSeconds": 60,
+          "maxCommentPages": 20,
+          "videoNotFoundAction": "backoff"
+        },
+        "omittedKeys": [
+          "kwsNoComment",
+          "kwsNoName",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kwsNoType=1 仅提交 kwsNo；默认场景显式设 maxRounds=3 避免无限循环",
+            "whenField": "kwsNoType",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "kwsNo",
+              "tracedNum",
+              "maxRounds"
+            ],
+            "forbiddenFields": [
+              "kwsNoComment",
+              "kwsNoName"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "caseKey": "A/P2/P5/P6/C6",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$target.authorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "受控作者主页链接",
+            "controlGroups": [
+              "历史追溯作品 P2",
+              "次轮新作 P5",
+              "旧作新评 C6",
+              "其他作者 P6"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "bounded-multi-round",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 3,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "首轮核对追溯范围 <= tracedNum",
+            "轮间进入 cooldown 释放租约",
+            "次轮联合核对作品、is_new、评论与 round",
+            "第三轮核对零重复"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "三轮完成不等于首轮追溯边界与次轮新旧作品划分准确，必须联合核对 monitor_videos.is_new 与 monitor_comments.round。"
+      },
+      "acceptance": {
+        "primaryOutputField": "monitor_comments.round",
+        "outputTables": [
+          {
+            "table": "monitor_videos",
+            "requiredColumns": [
+              "round",
+              "video_url",
+              "is_new",
+              "author_url"
+            ],
+            "checkRule": "首轮追溯数符合 tracedNum，次轮新作 P5 标 is_new，不含其他作者 P6。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          },
+          {
+            "table": "monitor_comments",
+            "requiredColumns": [
+              "round",
+              "comment_time",
+              "video_url",
+              "comment"
+            ],
+            "checkRule": "按 round 与 cid 联合验证增量，第三轮无变化不重复计新增。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "对照启动前后作者主页作品和评论变化"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对两表 round、is_new 与 cid 去重"
+          }
+        ],
+        "violationCounters": [
+          "首轮范围错误",
+          "重复评论"
+        ],
+        "passCriteria": [
+          "首轮追溯准确、次轮准确区分新作与旧作新评、第三轮零重复、无跨作者串入"
+        ],
+        "failCriteria": [
+          "首轮超出 tracedNum 或漏记",
+          "旧评论在后续轮重复记新增",
+          "其他作者作品串入"
+        ],
+        "unverifiedConditions": [
+          "观察窗内作者未发新作且无新评论",
+          "若开启 email 却无收件侧独立证据"
+        ],
+        "blockedConditions": [
+          "作者主页不可达或登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认达到 maxRounds 后无残留轮询"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "monitor_videos 与 monitor_comments 分轮快照"
+        ]
+      }
+    },
+    {
+      "id": "dy-monitor-user.normal.continuous-author-watch-stop",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "持续作者监控循环（maxRounds=0 冷却挂起与主动停止）",
+      "purpose": "验证 maxRounds=0 持续轮询作者动态并跨轮冷却挂起，不会自然 completed，须通过主动停止彻底收口。",
+      "riskTags": [
+        "持续监控",
+        "冷却挂起",
+        "主动停止"
+      ],
+      "kbRefs": [
+        "dy/dy-monitor-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 cooldown 与 task_control stop"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控作者主页链接"
+        ],
+        "baselineRequired": [
+          "作者初始作品列表"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "authorUrl": "{$target.authorA}",
+          "tracedNum": 1,
+          "intervalSec": 60,
+          "maxRounds": 0,
+          "maxTrackedVideos": 5,
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "kwsNoComment",
+          "kwsNoName",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "maxRounds=0 持续运行，须主动停止",
+            "targetFields": [
+              "maxRounds",
+              "intervalSec"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$target.authorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "受控作者主页链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "continuous-monitor",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 0,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "observe-rounds-then-stop",
+          "checkpoints": [
+            "确认首轮结束进入 cooldown",
+            "确认第二轮自动拉起",
+            "主动执行 stop 验证进入 stopped/cancelled"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "stopped",
+          "cancelled"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "持续监控不会自然完成，必须以观察到冷却轮转且受控停止后彻底静默为验收条件。"
+      },
+      "acceptance": {
+        "primaryOutputField": "monitor_comments.round",
+        "outputTables": [
+          {
+            "table": "monitor_videos",
+            "requiredColumns": [
+              "round",
+              "video_url"
+            ],
+            "checkRule": "至少完整记录两轮监控"
+          },
+          {
+            "table": "monitor_comments",
+            "requiredColumns": [
+              "round",
+              "comment_time"
+            ],
+            "checkRule": "跨轮无重复评论。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对多轮冷却轨迹与 stop 回执"
+          }
+        ],
+        "violationCounters": [
+          "首轮范围错误",
+          "重复评论",
+          "停止后继续轮询"
+        ],
+        "passCriteria": [
+          "多轮冷却自动衔接、主动停止后终态为 stopped/cancelled 且不再触发"
+        ],
+        "failCriteria": [
+          "无限模式意外自然 completed 或停止后仍继续跑下一轮"
+        ],
+        "unverifiedConditions": [
+          "未观察到第二轮拉起即停止"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "explicit-stop-task",
+        "resourceRelease": [
+          "主动停止任务",
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "停止后观察 1 个间隔确认不再起轮"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "stop 回执与轮次日志"
+        ]
+      }
+    },
+    {
+      "id": "dy-monitor-user.negative.missing-author-url",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填作者主页链接被预检拦截",
+      "purpose": "验证 authorUrl 缺失或为空时在提交前被拦截，不得创建监控任务。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "dy/dy-monitor-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 authorUrl 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "tracedNum": 3,
+          "maxRounds": 2,
+          "intervalSec": 60,
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "authorUrl",
+          "kwsNoComment",
+          "kwsNoName"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "authorUrl 为必填项",
+            "targetFields": [
+              "authorUrl"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "authorUrl",
+          "expectedErrorHint": "authorUrl 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "abnormal",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝指向 authorUrl"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空作者链接必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "monitor_comments.round",
+        "outputTables": [
+          {
+            "table": "monitor_comments",
+            "requiredColumns": [
+              "round"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "明确拒绝 authorUrl 缺失"
+          }
+        ],
+        "violationCounters": [
+          "首轮范围错误",
+          "重复评论",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝 authorUrl 缺失"
+        ],
+        "failCriteria": [
+          "空 authorUrl 被放行建单"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "任务中心无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "dy-monitor-user.boundary.traced-zero-and-limits",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "tracedNum=0（不追溯旧作）及多数值上下限边界",
+      "purpose": "验证 tracedNum(0..20)、maxTrackedVideos(1..50)、intervalSec(60..86400)、commentScrollSeconds(0..600)、maxCommentPages(10..1000) 端点边界。",
+      "riskTags": [
+        "边界",
+        "零值语义"
+      ],
+      "kbRefs": [
+        "dy/dy-monitor-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "零追溯与上下限边界参数"
+        ],
+        "baselineRequired": [
+          "作者历史作品列表"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "authorUrl": "{$target.authorA}",
+          "tracedNum": 0,
+          "maxTrackedVideos": 1,
+          "intervalSec": 60,
+          "maxRounds": 2,
+          "commentScrollSeconds": 0,
+          "maxCommentPages": 10,
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "kwsNoComment",
+          "kwsNoName",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "tracedNum=0 语义为首轮不追溯旧作、仅跟踪启动后新作；同时校验全部数值端点",
+            "targetFields": [
+              "tracedNum",
+              "maxTrackedVideos",
+              "intervalSec",
+              "commentScrollSeconds",
+              "maxCommentPages"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$target.authorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "受控作者主页链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "bounded-multi-round",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 2,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 tracedNum=0 时首轮不抓历史旧作评论",
+            "验证越界值 [-1,21]/[0,51]/[59,86401] 预检被拒"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须确认 tracedNum=0 确实零追溯旧作且越界参数被拒绝。"
+      },
+      "acceptance": {
+        "primaryOutputField": "monitor_comments.round",
+        "outputTables": [
+          {
+            "table": "monitor_videos",
+            "requiredColumns": [
+              "round",
+              "is_new"
+            ],
+            "checkRule": "tracedNum=0 时首轮不将历史作品纳入追溯池"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对零追溯语义与所有数值上下限"
+          }
+        ],
+        "violationCounters": [
+          "首轮范围错误",
+          "重复评论"
+        ],
+        "passCriteria": [
+          "tracedNum=0 仅关注新发布作品，端点均符合约束"
+        ],
+        "failCriteria": [
+          "tracedNum=0 仍拉取历史旧作评论或越界值被接受"
+        ],
+        "unverifiedConditions": [
+          "监控期内无新作发布时新作捕获未验证"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "边界验证记录"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

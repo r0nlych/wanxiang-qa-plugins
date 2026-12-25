@@ -11,14 +11,14 @@
 - 2.0.0 读取 metrics.customers。2.0.1 读取 finished 和 total，分别对照客户数和目标人数。完成状态和达到目标分开判断。目标未达时另报实际差额与停止原因。
 - 在本机核对触发词、昵称和评论屏蔽、地域与时效。仅保留布尔判定及差异字段名。不能从作品数、单一命中或没有失败日志推断全部条件生效。
 
-## verify 接收的脱敏 evidence.json
+## verify 接收的 evidence.json
 
-复用独立批次目录下的脱敏核验记录。报告路径、主机、任务号和代次必须从待核对目标独立确定。不要用报告自身的值代替预期身份。已有记录字段不足就标未验证，不补造成功标记。
+复用独立批次目录下的核验记录。报告路径、主机、任务号和代次必须从待核对目标独立确定。不要用报告自身的值代替预期身份。已有记录字段不足就标未验证，不补造成功标记。
 
 | 字段 | 来源 |
 |---|---|
 | host、taskUid、skillId、version、status | 指定机、任务、市场技能和最终状态 |
-| submitted、progress | 本轮提交的完整表单值及当前版本的终态进度。档案 ID 可在核对后脱敏 |
+| submitted、progress | 本轮提交的完整表单值及当前版本的终态进度 |
 | kinds | 按版本两项或三项，每项含 kind、完整 count、可见列名数组 columns |
 | recordCount | 申明结果记录总数，仅三表版包含汇总行 |
 | proof.summary | generation、source 为 market、started、ended、status、logs 条数 |

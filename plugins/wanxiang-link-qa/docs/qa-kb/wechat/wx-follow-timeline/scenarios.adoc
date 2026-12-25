@@ -1,0 +1,811 @@
+= 朋友圈智能跟发 测试场景 · wx-follow-timeline-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-follow-timeline` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-follow-timeline",
+  "skillId": "com.wanfan.wx-follow-timeline",
+  "qaSkillName": "wx-follow-timeline-qa",
+  "name": "朋友圈智能跟发",
+  "aliases": [],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "发布",
+  "knowledgeDoc": "wechat/wx-follow-timeline/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-follow-timeline.normal.windowed-follow-one",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-follow-timeline.normal.windowed-follow-one",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "时间窗 (since, until] 跟发与 follow_one 去重取最早一条",
+      "purpose": "验证固定发布账号甲(field1)跟发来源好友 F01(field3)，在 (S, U] 窗口内（起点 P2 排除、超上限 P5 排除、他者同文同秒 P7 排除），开启 follow_one=true 先去重再取最早合格条 P3，并从来源与发布者相册两端关联核对。",
+      "riskTags": [
+        "发布",
+        "时间窗开闭边界",
+        "去重"
+      ],
+      "kbRefs": [
+        "wechat/wx-follow-timeline/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标桌面微信就绪（当前免快捷键表单）",
+          "核对发布账号与来源好友不可互换"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "publish"
+        ],
+        "dataPrerequisites": [
+          "获准转载的来源好友动态（含起点 P2、窗内 P3/P4、超窗 P5 及他者同文 P7 对照）"
+        ],
+        "baselineRequired": [
+          "来源好友完整动态快照与发布者既有相册快照（含已发去重基线）"
+        ],
+        "blockingConditions": [
+          "未获来源作品转载/媒体/提醒授权",
+          "来源相册不完整导致无法核实无漏跟"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "follows": [
+            {
+              "field1": "{$wechat.publisherA}",
+              "field3": "{$contact.sourceF01}",
+              "input-tag": [],
+              "remind-tag": []
+            }
+          ],
+          "since": "{$time.sinceS}",
+          "until": "{$time.untilU}",
+          "refresh_wait": 1,
+          "follow_one": true
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "ordering-constraint",
+            "description": "候选动态须严格晚于 since 且不晚于 until（左开右闭 (S,U]）；follow_one=true 先去重再取最早一条",
+            "targetFields": [
+              "since",
+              "until",
+              "follow_one"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "caseKey": "P2-P7",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.publisherA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准发布的跟发账号 field1",
+            "authScope": "publish"
+          },
+          {
+            "slot": "{$contact.sourceF01}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "获准转载的来源好友 field3",
+            "controlGroups": [
+              "起点 P2 排除",
+              "窗内最早 P3",
+              "窗内次条 P4",
+              "超窗 P5",
+              "他者同文 P7"
+            ]
+          },
+          {
+            "slot": "{$time.sinceS}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "起点时间 YYYY-MM-DD HH:mm:ss（恰在起点动态排除）"
+          },
+          {
+            "slot": "{$time.untilU}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "截止时间 YYYY-MM-DD HH:mm:ss（含截止点且 > since）"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 follows 免快捷键字段及时间窗参数",
+            "两端对照 repost.sns_id 与发布者相册新记录文案、图序及份数"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "受理和完成不等于转载准确，必须从来源候选集与发布者新相册两端一一关联（不要求两端动态 ID 相同），核对未越窗、未错作者、未重复跟发。"
+      },
+      "acceptance": {
+        "primaryOutputField": "repost.sns_id",
+        "outputTables": [
+          {
+            "table": "repost",
+            "requiredColumns": [
+              "account",
+              "target",
+              "sns_id",
+              "publish_time",
+              "status"
+            ],
+            "checkRule": "follow_one=true 仅发出最早未重复的 P3，不含 P2/P5/P7"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "来源相册候选集与发布者前后相册一一对应"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 repost.account/target/sns_id/status"
+          }
+        ],
+        "violationCounters": [
+          "来源错配",
+          "重复跟发"
+        ],
+        "passCriteria": [
+          "候选范围、时间窗、去重、文案与媒体顺序全部吻合且零重复跟发"
+        ],
+        "failCriteria": [
+          "错发他者动态 P7、越过时间窗、多发或重复跟发已成功 sns_id"
+        ],
+        "unverifiedConditions": [
+          "缺来源编号且同文无法消歧、来源快照不全或查看/提醒侧未另证"
+        ],
+        "blockedConditions": [
+          "未获转载或发布授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面输入锁"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "结果不明严禁重发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "来源快照与发布者相册快照"
+        ]
+      }
+    },
+    {
+      "id": "wx-follow-timeline.normal.open-until-pause-resume",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "省略截止时间多条跟发与暂停续跑防重",
+      "purpose": "验证省略 until 且 follow_one=false 时纳入 P3–P6 全部合格动态，执行中暂停/续跑不重复跟发。",
+      "riskTags": [
+        "发布",
+        "暂停续跑"
+      ],
+      "kbRefs": [
+        "wechat/wx-follow-timeline/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "publish"
+        ],
+        "dataPrerequisites": [
+          "多条获准跟发来源动态"
+        ],
+        "baselineRequired": [
+          "来源与发布者相册基线"
+        ],
+        "blockingConditions": [
+          "无发布授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "follows": [
+            {
+              "field1": "{$wechat.publisherA}",
+              "field3": "{$contact.sourceF01}",
+              "input-tag": [],
+              "remind-tag": []
+            }
+          ],
+          "since": "{$time.sinceS}",
+          "refresh_wait": 1,
+          "follow_one": false
+        },
+        "omittedKeys": [
+          "until"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "until 可省略，省略后所有晚于 since 的合格动态入窗",
+            "targetFields": [
+              "since",
+              "until",
+              "follow_one"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.publisherA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准跟发账号",
+            "authScope": "publish"
+          },
+          {
+            "slot": "{$contact.sourceF01}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "获准来源好友"
+          },
+          {
+            "slot": "{$time.sinceS}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "起点时间"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "跟发第 1 条后 pause",
+            "resume 后仅续发剩余合格动态，不重发已成功 sns_id"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须核对续跑后不重发且已跳过不可解析媒体单列原因。"
+      },
+      "acceptance": {
+        "primaryOutputField": "repost.sns_id",
+        "outputTables": [
+          {
+            "table": "repost",
+            "requiredColumns": [
+              "sns_id",
+              "status"
+            ],
+            "checkRule": "每条合格来源仅跟发一次"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "发布者相册确认无重复发布"
+          }
+        ],
+        "violationCounters": [
+          "来源错配",
+          "重复跟发"
+        ],
+        "passCriteria": [
+          "续跑完整且零重复跟发"
+        ],
+        "failCriteria": [
+          "同一 sns_id 重复发布"
+        ],
+        "unverifiedConditions": [
+          "缺发布前后相册快照"
+        ],
+        "blockedConditions": [
+          "无发布授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面锁"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "确认无重复任务"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "checkpoint 与相册记录"
+        ]
+      }
+    },
+    {
+      "id": "wx-follow-timeline.negative.inverted-until-before-since",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "倒置时间 (until < since) 保留原值对照（暴露表单文案与适配器拒绝分歧）",
+      "purpose": "保留用户原始倒置输入 until < since，隔离验证表单文案（声称早于起始按未设置处理）与安装包 adapter.py validate_inputs 拒绝（“结束时间早于起始时间”）的真实行为，禁止测试方先清空 until 假装通过。",
+      "riskTags": [
+        "参数校验",
+        "需求口径分歧"
+      ],
+      "kbRefs": [
+        "wechat/wx-follow-timeline/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单与计划层隔离验证可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅计划层验证，不发布动态"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "倒置时间组与省略 until 对照组"
+        ],
+        "baselineRequired": [
+          "表单提示文本与 validate_inputs 行为记录"
+        ],
+        "blockingConditions": [
+          "计划入口不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "follows": [
+            {
+              "field1": "{$wechat.publisherA}",
+              "field3": "{$contact.sourceF01}",
+              "input-tag": [],
+              "remind-tag": []
+            }
+          ],
+          "since": "2026-11-02 00:00:00",
+          "until": "2026-11-01 00:00:00",
+          "follow_one": true
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "ordering-constraint",
+            "description": "严禁测试侧替用户清空 until；分别记录计划层是否拒绝以及若放行是否与未设截止候选一致",
+            "targetFields": [
+              "since",
+              "until"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "plan_adapter",
+          "targetField": "until",
+          "expectedErrorHint": "adapter validate_inputs 拒绝“结束时间早于起始时间”（与表单提示存在已知分歧，需分开记录）"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.publisherA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "离线占位发布账号"
+          },
+          {
+            "slot": "{$contact.sourceF01}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "离线占位来源好友"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "保留原倒置输入对比计划层校验结果与未设截止组差异"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "不得按空区间判断，也不得替用户清除 until 后伪称通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "repost.sns_id",
+        "outputTables": [
+          {
+            "table": "repost",
+            "requiredColumns": [
+              "sns_id"
+            ],
+            "checkRule": "计划拒绝，无发布产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "保留原始入参快照与 validate_inputs 报错证据"
+          }
+        ],
+        "violationCounters": [
+          "来源错配",
+          "重复跟发",
+          "测试侧擅自改参掩盖分歧"
+        ],
+        "passCriteria": [
+          "如实记录倒置时间在客户端与计划层的实际校验结果"
+        ],
+        "failCriteria": [
+          "清空 until 绕过检验或误判为空区间"
+        ],
+        "unverifiedConditions": [
+          "未与省略 until 组对比"
+        ],
+        "blockedConditions": [
+          "计划入口不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零发布"
+        ],
+        "preserveArtifacts": [
+          "计划校验与表单说明对照"
+        ]
+      }
+    },
+    {
+      "id": "wx-follow-timeline.boundary.equal-window-and-refresh-wait",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "两端相等空窗(since==until)、refresh_wait(0..20分钟)与 follows(1..100)边界",
+      "purpose": "验证 since == until 左开右闭无候选、refresh_wait 0 与 20 边界（刷新后等待分钟数，非跟发间隔）、重复归一化计划拒绝及 follows 1..100 边界。",
+      "riskTags": [
+        "边界",
+        "单位易混淆"
+      ],
+      "kbRefs": [
+        "wechat/wx-follow-timeline/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "计划层与预检可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅边界校验"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "相等时间窗与 refresh_wait 端点"
+        ],
+        "baselineRequired": [
+          "表单数值边界"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "follows": [
+            {
+              "field1": "{$wechat.publisherA}",
+              "field3": "{$contact.sourceF01}",
+              "input-tag": [],
+              "remind-tag": []
+            }
+          ],
+          "since": "2026-11-01 12:00:00",
+          "until": "2026-11-01 12:00:00",
+          "refresh_wait": 0,
+          "follow_one": false
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "since==until 无候选；refresh_wait 为 0..20 分钟；follows 1..100 且完全重复配置拒绝",
+            "targetFields": [
+              "since",
+              "until",
+              "refresh_wait",
+              "follows"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.publisherA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "离线占位账号"
+          },
+          {
+            "slot": "{$contact.sourceF01}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "离线占位来源好友"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对 refresh_wait=[-1,0,20,21] 与重复配置拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证两端相等零候选且 refresh_wait 越界被拒。"
+      },
+      "acceptance": {
+        "primaryOutputField": "repost.sns_id",
+        "outputTables": [
+          {
+            "table": "repost",
+            "requiredColumns": [
+              "sns_id"
+            ],
+            "checkRule": "零候选不触发发布"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界检验矩阵完整"
+          }
+        ],
+        "violationCounters": [
+          "来源错配",
+          "重复跟发"
+        ],
+        "passCriteria": [
+          "边界端点合法、越界与重复配置被拒"
+        ],
+        "failCriteria": [
+          "since==until 仍发动态或 refresh_wait=21 通过"
+        ],
+        "unverifiedConditions": [
+          "未测 101 组 follows 超限"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零发布"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

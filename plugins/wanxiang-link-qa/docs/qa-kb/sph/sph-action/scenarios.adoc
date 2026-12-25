@@ -1,0 +1,780 @@
+= 视频号批量互动助手 测试场景 · sph-action-qa
+
+唯一事实源：本文件定义 `com.wanfan.sph-action` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "sph-action",
+  "skillId": "com.wanfan.sph-action",
+  "qaSkillName": "sph-action-qa",
+  "name": "视频号批量互动助手",
+  "aliases": [],
+  "platform": "sph",
+  "driver": "video",
+  "businessCategory": "互动",
+  "knowledgeDoc": "sph/sph-action/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "sph-action.normal.selected-digg-only",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "sph-action.normal.selected-digg-only",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "来源任务单选目标仅执行点赞（私信与关注关闭且未选目标零动作）",
+      "purpose": "验证 task_source 仅勾选获准条目 R1 甲、is_digg=true 且 is_follow/is_msg 均为 false 时，只对选中条目点赞，隐藏 content 字段，未选乙丙及 R2 丁零动作。",
+      "riskTags": [
+        "互动",
+        "来源任务约束",
+        "独立视频设备"
+      ],
+      "kbRefs": [
+        "sph/sph-action/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号执行设备就绪（禁止绑定浏览器档案）",
+          "上游视频号采集任务已终态 completed"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "like"
+        ],
+        "dataPrerequisites": [
+          "已完成的同环境来源任务含获准条目 R1 甲，及未选对照乙丙、R2 丁"
+        ],
+        "baselineRequired": [
+          "来源任务完整选中清单与互动前点赞态、关注关系基准"
+        ],
+        "blockingConditions": [
+          "来源任务未完成或条目未获明确互动授权",
+          "视频号设备未就绪或错误绑定了浏览器档案"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "task_source": "{$source.sphTaskR1}",
+          "is_digg": true,
+          "is_follow": false,
+          "is_msg": false,
+          "rand_time_type": "2",
+          "zxjg": [
+            2,
+            4
+          ]
+        },
+        "omittedKeys": [
+          "content"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "is_msg=false 时不得提交 content；仅 is_msg 为 true/1 时激活必填 content",
+            "whenField": "is_msg",
+            "whenValues": [
+              false
+            ],
+            "targetFields": [
+              "is_digg",
+              "is_follow",
+              "is_msg"
+            ],
+            "forbiddenFields": [
+              "content"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "authors",
+            "caseKey": "R1甲/乙丙/R2丁",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$source.sphTaskR1}",
+            "kind": "source-task",
+            "required": true,
+            "selectionRule": "仅勾选获准条目 R1 甲的已完成视频号来源任务",
+            "controlGroups": [
+              "已选 R1 甲",
+              "未选乙丙",
+              "未选 R2 丁"
+            ],
+            "authScope": "like"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认未绑定浏览器档案、来源条目均为有效 sph-user",
+            "终态后比对 custom.status 与点赞前后状态"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "不能以来源任务完成或本任务 completed 代替实际互动，须分别核对点赞态变化及未选目标零动作。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.status",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "status",
+              "author_url",
+              "is_digg",
+              "is_follow",
+              "is_msg",
+              "msg"
+            ],
+            "checkRule": "仅 R1 甲记录点赞成功，is_follow/is_msg 未执行，乙丙及 R2 丁未出现在执行集"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 custom.status 及动作标记与入参一致"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "视频号侧独立核实 R1 甲点赞态生效且未关注/私信"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未选乙丙及 R2 丁零动作"
+          }
+        ],
+        "violationCounters": [
+          "非选中目标执行",
+          "动作与回执不符"
+        ],
+        "passCriteria": [
+          "仅 R1 甲点赞生效、未勾选动作零执行、未选目标零动作"
+        ],
+        "failCriteria": [
+          "对未选条目执行动作",
+          "is_digg/is_follow/is_msg 实际动作与回执不一致"
+        ],
+        "unverifiedConditions": [
+          "仅有任务回执未复核视频号侧实际状态"
+        ],
+        "blockedConditions": [
+          "来源任务为空或未获互动授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放独立视频号设备会话"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "确认无待核实(status=3)未知项被自动重发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "来源任务号与 custom 输出"
+        ]
+      }
+    },
+    {
+      "id": "sph-action.normal.msg-and-follow-pause-resume",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "私信与关注互动暂停续跑及待核实项(status=3)防重发",
+      "purpose": "验证 is_msg=true 激活必填 content 与 is_follow=true，暂停续跑时仅已获明确回执的条目允许恢复，遇 status=3（上次结果待核实）立即停止禁止自动重发。",
+      "riskTags": [
+        "互动",
+        "暂停续跑",
+        "防重发安全"
+      ],
+      "kbRefs": [
+        "sph/sph-action/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 checkpoint 与 items.defer 机制",
+          "独立视频号设备就绪"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "follow",
+          "dm"
+        ],
+        "dataPrerequisites": [
+          "含多名获准互动目标的来源任务与合规私信文案"
+        ],
+        "baselineRequired": [
+          "互动前关注关系与接收端私信会话基准"
+        ],
+        "blockingConditions": [
+          "未获私信与关注授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "task_source": "{$source.sphTaskMulti}",
+          "is_digg": false,
+          "is_follow": true,
+          "is_msg": true,
+          "content": [
+            "QA授权视频号私信文案"
+          ],
+          "rand_time_type": "1",
+          "zxjg": [
+            3,
+            6
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "is_msg=true 时 content 为必填项（每条 <= 150 字符）",
+            "whenField": "is_msg",
+            "whenValues": [
+              true,
+              "1"
+            ],
+            "targetFields": [
+              "content"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$source.sphTaskMulti}",
+            "kind": "source-task",
+            "required": true,
+            "selectionRule": "包含多名获准私信/关注目标的来源任务",
+            "authScope": "dm"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "完成首位目标后暂停",
+            "检查已确认目标标 done、在途安全项 defer",
+            "续跑完成其余目标并单独核对接收端私信"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed",
+          "needs_review"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "私信必须由接收端独立核实，若出现 status=3 待核实必须进入 needs_review/停止且严禁自动重发。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.status",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "status",
+              "is_follow",
+              "is_msg",
+              "msg"
+            ],
+            "checkRule": "逐人核对关注与私信回执，续跑不重复私信"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对已选客户状态与回执"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端独立核实收到私信内容与唯一次数"
+          }
+        ],
+        "violationCounters": [
+          "非选中目标执行",
+          "动作与回执不符",
+          "待核实项自动重发"
+        ],
+        "passCriteria": [
+          "暂停续跑无重复私信，关注与私信接收端均吻合"
+        ],
+        "failCriteria": [
+          "续跑重发私信或 status=3 仍被自动重发"
+        ],
+        "unverifiedConditions": [
+          "仅有发送回执无接收端证明"
+        ],
+        "blockedConditions": [
+          "未获私信授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "若出现 needs_review 保留原记录人工核查，严禁重跑"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "items 状态轨迹",
+          "接收端记录"
+        ]
+      }
+    },
+    {
+      "id": "sph-action.negative.missing-task-source-or-msg-content",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺来源任务或开启私信缺文案被拦截",
+      "purpose": "验证缺少必填 task_source，或 is_msg=true 但未提供 content 时在提交前拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "sph/sph-action/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺来源任务与缺文案负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "is_digg": false,
+          "is_follow": false,
+          "is_msg": true,
+          "rand_time_type": "2",
+          "zxjg": [
+            2,
+            4
+          ]
+        },
+        "omittedKeys": [
+          "task_source",
+          "content"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "task_source 必填；is_msg=true 时 content 必填",
+            "whenField": "is_msg",
+            "whenValues": [
+              true,
+              "1"
+            ],
+            "targetFields": [
+              "task_source",
+              "content"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "task_source",
+          "expectedErrorHint": "缺少必填 task_source 且开启私信时缺少 content"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对预检明确拒绝 task_source 与 content"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺少来源任务或私信文案必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.status",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "status"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "明确拒绝非法入参"
+          }
+        ],
+        "violationCounters": [
+          "非选中目标执行",
+          "动作与回执不符",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前明确拒绝"
+        ],
+        "failCriteria": [
+          "缺少来源或文案仍建单执行"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零任务残留"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "sph-action.boundary.zxjg-and-content-length",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "执行间隔滑块(1..10)与私信文案长度(<=150)边界",
+      "purpose": "验证 zxjg 范围 1..10（[1,1]/[10,10] 及 0/11 越界拒绝）和 content 单条 150/151 字符边界。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "sph/sph-action/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "边界参数集"
+        ],
+        "baselineRequired": [
+          "表单数值与长度约束"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "task_source": "{$source.sphTaskOffline}",
+          "is_digg": false,
+          "is_follow": false,
+          "is_msg": true,
+          "content": [
+            "QA边界私信测试文本"
+          ],
+          "rand_time_type": "1",
+          "zxjg": [
+            1,
+            10
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "zxjg 两端在 1..10 且有序；content 每项 <= 150 字符",
+            "targetFields": [
+              "zxjg",
+              "content"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$source.sphTaskOffline}",
+            "kind": "source-task",
+            "required": true,
+            "selectionRule": "仅作离线预检的合成来源任务对象"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 zxjg [1,1]/[10,10] 通过及 [0,2]/[2,11] 拒绝",
+            "验证 content 150 字符通过与 151 字符拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证所有边界端点通过与越界值拒绝。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.status",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "status"
+            ],
+            "checkRule": "仅边界预检不触发外发"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界校验矩阵通过"
+          }
+        ],
+        "violationCounters": [
+          "非选中目标执行",
+          "动作与回执不符"
+        ],
+        "passCriteria": [
+          "端点全部合法、越界全部拒绝"
+        ],
+        "failCriteria": [
+          "越界值通过校验"
+        ],
+        "unverifiedConditions": [
+          "未检查倒置滑块 [8,2]"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零外发确认"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

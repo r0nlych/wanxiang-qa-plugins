@@ -1,0 +1,520 @@
+= 视频号行业词用户集 测试场景 · sph-user-qa
+
+唯一事实源：本文件定义 `com.wanfan.sph-user` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "sph-user",
+  "skillId": "com.wanfan.sph-user",
+  "qaSkillName": "sph-user-qa",
+  "name": "视频号行业词用户集",
+  "aliases": [],
+  "platform": "sph",
+  "driver": "video",
+  "businessCategory": "采集",
+  "knowledgeDoc": "sph/sph-user/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "sph-user.normal.user-search-and-dedup",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "sph-user.normal.user-search-and-dedup",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "行业词检索视频号用户（区分同名不同身份与作品曝光）",
+      "purpose": "验证 kw 检索用户候选并按 is_repeat 去重，核对 custom.nick_name 与独立主页/稳定 user_key 区分同名 U1/U2，不把作品曝光当用户数。",
+      "riskTags": [
+        "采集",
+        "去重"
+      ],
+      "kbRefs": [
+        "sph/sph-user/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号设备就绪"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "行业关键词"
+        ],
+        "baselineRequired": [
+          "独立用户主页对照"
+        ],
+        "blockingConditions": [
+          "视频号设备不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "kw": [
+            "手冲咖啡"
+          ],
+          "end_num": 10,
+          "is_repeat": true
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "不得只按 nick_name 去重，须结合 author_url/user_key 区分同名不同身份 U1/U2",
+            "targetFields": [
+              "kw",
+              "end_num",
+              "is_repeat"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "authors",
+            "caseKey": "U1/U2",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/keywords.adoc",
+            "tag": "food",
+            "usage": "keywords"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 custom.nick_name、author_url、user_key 对应关系与去重"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态不能证明未按昵称误合并同名用户或未混入作品曝光，必须核对 user_key/author_url。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.nick_name",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "nick_name",
+              "author_url",
+              "kw_text"
+            ],
+            "checkRule": "仅用户条目、同名不同身份保留、同身份不重复"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "按 user_key 与 author_url 核对用户去重"
+          }
+        ],
+        "violationCounters": [
+          "用户范围错误",
+          "重复用户"
+        ],
+        "passCriteria": [
+          "目标用户与关键词对应准确、去重按稳定身份执行且未混入作品"
+        ],
+        "failCriteria": [
+          "同身份重复入库、同名不同人被误合并或作品卡片混入"
+        ],
+        "unverifiedConditions": [
+          "身份字段缺失导致无法验证同名去重"
+        ],
+        "blockedConditions": [
+          "视频号设备离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "会话释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "custom 用户清单"
+        ]
+      }
+    },
+    {
+      "id": "sph-user.negative.missing-kw",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填行业词被预检拦截",
+      "purpose": "验证 kw 缺失或为空时提交前拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "sph/sph-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 kw 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "end_num": 10,
+          "is_repeat": true
+        },
+        "omittedKeys": [
+          "kw"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "kw 必填",
+            "targetFields": [
+              "kw"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "kw",
+          "expectedErrorHint": "kw 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对拒绝 kw"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空关键词必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.nick_name",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "nick_name"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 kw"
+          }
+        ],
+        "violationCounters": [
+          "用户范围错误",
+          "重复用户",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空词建单"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "sph-user.boundary.end-num-60-cap",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "视频号用户上限(1..60，非5000)边界校验",
+      "purpose": "验证 sph-user 专属上限 end_num 1..60（0 与 61 必须拒绝，禁止误套用其他技能 5000 上限）及 is_repeat=false 对照。",
+      "riskTags": [
+        "边界",
+        "专属上限60"
+      ],
+      "kbRefs": [
+        "sph/sph-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "end_num 边界集 [0,1,60,61]"
+        ],
+        "baselineRequired": [
+          "表单约束 max=60"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "kw": [
+            "手冲咖啡"
+          ],
+          "end_num": 60,
+          "is_repeat": false
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "sph-user 的 end_num 上限严格为 60（61 必须拒绝）",
+            "targetFields": [
+              "end_num"
+            ],
+            "constraint": "1 <= end_num <= 60"
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 end_num=[1,60] 通过且 [0,61] 被拒"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须确认 60 通过且 61 被拒，不能放宽至 5000。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.nick_name",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "nick_name"
+            ],
+            "checkRule": "边界预检通过"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对 [0,1,60,61] 校验矩阵"
+          }
+        ],
+        "violationCounters": [
+          "用户范围错误",
+          "重复用户"
+        ],
+        "passCriteria": [
+          "1/60 通过、0/61 拒绝"
+        ],
+        "failCriteria": [
+          "61 被接受"
+        ],
+        "unverifiedConditions": [
+          "未实跑满额 60 用户采集"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零外发"
+        ],
+        "preserveArtifacts": [
+          "边界校验矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

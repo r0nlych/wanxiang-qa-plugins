@@ -1,0 +1,906 @@
+= 抖音作者作品意向匹配 测试场景 · dy-author-qa
+
+唯一事实源：本文件定义 `com.wanfan.dy-author` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "dy-author",
+  "skillId": "com.wanfan.dy-author",
+  "qaSkillName": "dy-author-qa",
+  "name": "抖音作者作品意向匹配",
+  "aliases": [],
+  "platform": "dy",
+  "driver": "browser",
+  "businessCategory": "采集",
+  "knowledgeDoc": "dy/dy-author/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "dy-author.normal.manual-author-month-top",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "dy-author.normal.manual-author-month-top",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "手填作者主页按月份与置顶开关采集意向评论",
+      "purpose": "验证 sourceMode=manual 指定作者 A、publishDate 与 includeTopVideos 时，作品严格属于作者 A 且意向评论准确关联到本批作品。",
+      "riskTags": [
+        "采集",
+        "置顶与月份边界"
+      ],
+      "kbRefs": [
+        "dy/dy-author/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "抖音登录态正常"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "同平台可访问作者 A（含旧置顶 P1 与当月新作 P2）及范围外作者 B（P3）对照"
+        ],
+        "baselineRequired": [
+          "记录作者 A 主页作品列表、发布时间、置顶标记及已知命中/屏蔽评论样例"
+        ],
+        "blockingConditions": [
+          "作者链接失效或不可见",
+          "目标作者无任何命中触发词的评论（零命中不能证正例）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "authorUrls": [
+            "{$target.authorA}"
+          ],
+          "triggerKeywords": [
+            "多少钱",
+            "求链接"
+          ],
+          "targetCount": 5,
+          "kwsNoType": "1",
+          "blockKeywords": [
+            "广告"
+          ],
+          "publishDate": "{$time.publishMonth}",
+          "includeTopVideos": true,
+          "dedupCustomer": true
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "blockCommentKeywords",
+          "blockNameKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 激活 authorUrls；kwsNoType=1 激活 blockKeywords 并隐藏分列屏蔽字段",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "authorUrls"
+            ],
+            "forbiddenFields": [
+              "sourceFile"
+            ]
+          },
+          {
+            "ruleType": "active-when",
+            "description": "kwsNoType=1 仅提交 blockKeywords",
+            "whenField": "kwsNoType",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "blockKeywords"
+            ],
+            "forbiddenFields": [
+              "blockCommentKeywords",
+              "blockNameKeywords"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "authors",
+            "caseKey": "A/P1/P2/B-P3",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$target.authorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "含置顶与近期作品的获准作者主页",
+            "controlGroups": [
+              "旧置顶 P1",
+              "当月新作 P2",
+              "其他作者 B"
+            ]
+          },
+          {
+            "slot": "{$time.publishMonth}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "YYYY-MM 格式目标发布月份"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对受理与入参",
+            "终态后比对 videos 与 comments 两表关联及作者归属"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "采集完成不代表作者范围和评论挂载正确，必须逐条校验 videos.author_url、comments.video_url 及置顶/月份筛选。"
+      },
+      "acceptance": {
+        "primaryOutputField": "comments.video_url",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "video_url",
+              "author_url",
+              "is_top",
+              "publish_time"
+            ],
+            "checkRule": "全部作品归属作者 A，按月份与置顶设置准确过滤，不含作者 B 的 P3。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          },
+          {
+            "table": "comments",
+            "requiredColumns": [
+              "video_url",
+              "publish_time",
+              "content",
+              "matched_keyword",
+              "nickname"
+            ],
+            "checkRule": "每条评论的 video_url/video_id 必须关联到本批 videos，且命中触发词并排除屏蔽词。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "videos 与 comments 主键关联完整，无孤立评论"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "抽样复核作者主页作品与原评论归属一致"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "确认未串入其他作者 B 的作品或屏蔽词评论"
+          }
+        ],
+        "violationCounters": [
+          "作者不符",
+          "孤立评论"
+        ],
+        "passCriteria": [
+          "所有采集作品属于作者 A",
+          "所有意向评论可回链至本批作品且命中规则",
+          "两项异常计数为 0"
+        ],
+        "failCriteria": [
+          "出现作者 B 作品或孤立评论",
+          "关闭置顶仍误收跨月旧置顶（按已确认口径）"
+        ],
+        "unverifiedConditions": [
+          "作者当月零命中评论无法验证意向筛选",
+          "置顶跨月优先级口径待确认时需单列"
+        ],
+        "blockedConditions": [
+          "作者主页不可达或登录态失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器档案租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认浏览器无异常弹窗残留"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "generation",
+          "videos 与 comments 全量分页结果"
+        ]
+      }
+    },
+    {
+      "id": "dy-author.normal.import-split-block-schedule",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "文件导入作者与分列屏蔽定时采集",
+      "purpose": "验证 sourceMode=import、kwsNoType=2 分别屏蔽评论与昵称、关闭置顶开关并通过定时触发调度采集。",
+      "riskTags": [
+        "采集",
+        "定时触发",
+        "分列屏蔽"
+      ],
+      "kbRefs": [
+        "dy/dy-author/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "定时调度服务可用",
+          "浏览器登录态有效"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "含受控作者链接的导入表",
+          "具备评论含广告但昵称正常、昵称含旗舰店但评论正常的对照评论"
+        ],
+        "baselineRequired": [
+          "导入表原始作者清单与定时触发配置快照"
+        ],
+        "blockingConditions": [
+          "调度服务不可用或导入文件不可读"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "import",
+          "sourceFile": "{$asset.authorSheet}",
+          "triggerKeywords": [
+            "多少钱",
+            "怎么买"
+          ],
+          "targetCount": 5,
+          "kwsNoType": "2",
+          "blockCommentKeywords": [
+            "广告"
+          ],
+          "blockNameKeywords": [
+            "旗舰店"
+          ],
+          "includeTopVideos": false,
+          "dedupCustomer": true
+        },
+        "omittedKeys": [
+          "authorUrls",
+          "blockKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=import 激活 sourceFile；kwsNoType=2 激活分列屏蔽字段并禁用统一 blockKeywords",
+            "whenField": "kwsNoType",
+            "whenValues": [
+              "2"
+            ],
+            "targetFields": [
+              "blockCommentKeywords",
+              "blockNameKeywords"
+            ],
+            "forbiddenFields": [
+              "blockKeywords",
+              "authorUrls"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/tables/authors-normal.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "content",
+            "usage": "filters"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "name",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录抖音浏览器档案"
+          },
+          {
+            "slot": "{$asset.authorSheet}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "包含获准作者链接的导入表格"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "scheduled-trigger",
+        "entryMode": "schedule",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "schedule",
+          "scheduleRule": "单次未来时间点或受控低频定时触发，观察触发建单与执行完成后取消计划"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "验证 schedule_create 返回有效 scheduleId",
+            "等待触发生成 taskUid 并完成采集",
+            "取消定时计划防止重复跑"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "scheduled",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "scheduled-active",
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "定时建单成功不代表触发采集与分列屏蔽正确，须分别核对定时触发生成任务、评论/昵称独立屏蔽及关置顶效果。"
+      },
+      "acceptance": {
+        "primaryOutputField": "comments.video_url",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "video_url",
+              "author_url",
+              "is_top"
+            ],
+            "checkRule": "includeTopVideos=false 时按口径处理置顶"
+          },
+          {
+            "table": "comments",
+            "requiredColumns": [
+              "video_url",
+              "nickname",
+              "content",
+              "matched_keyword"
+            ],
+            "checkRule": "评论仅被 blockCommentKeywords 屏蔽，昵称仅被 blockNameKeywords 屏蔽"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对 scheduleId 与触发后的真实 taskUid"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对导入作者范围及分列屏蔽结果"
+          }
+        ],
+        "violationCounters": [
+          "作者不符",
+          "孤立评论",
+          "分列屏蔽误排"
+        ],
+        "passCriteria": [
+          "定时准时触发并产生合法任务",
+          "导入作者与分列屏蔽结果吻合",
+          "计划清理后不再触发"
+        ],
+        "failCriteria": [
+          "定时未触发或取消后仍继续触发",
+          "分列屏蔽退化为并集误排"
+        ],
+        "unverifiedConditions": [
+          "缺少交叉对照评论无法区分统一屏蔽与分列屏蔽"
+        ],
+        "blockedConditions": [
+          "定时调度功能关闭或导入文件不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "cancel-schedule",
+        "resourceRelease": [
+          "取消测试定时计划",
+          "释放浏览器档案租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认 schedule 状态已取消且后续周期无新任务"
+        ],
+        "preserveArtifacts": [
+          "scheduleId",
+          "taskUid",
+          "触发日志与结果分页"
+        ]
+      }
+    },
+    {
+      "id": "dy-author.negative.missing-author-source",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "手填模式缺少作者主页链接被提交前拦截",
+      "purpose": "验证 sourceMode=manual 未提供 authorUrls（或导入空表/错表头）时的参数校验拦截。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "dy/dy-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅表单预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "空作者链接负例"
+        ],
+        "baselineRequired": [
+          "输入字段约束快照"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "targetCount": 5,
+          "kwsNoType": "1"
+        },
+        "omittedKeys": [
+          "authorUrls",
+          "sourceFile"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 下 authorUrls 为必填",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "authorUrls"
+            ],
+            "forbiddenFields": [
+              "sourceFile"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "authorUrls",
+          "expectedErrorHint": "manual 模式下 authorUrls 不能为空"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/authors-empty-sheet.xlsx",
+            "usage": "edge-cases"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/authors-wrong-header.xlsx",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝并定位到 authorUrls"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺少作者来源必须明确拒绝，不得空跑后记 completed。"
+      },
+      "acceptance": {
+        "primaryOutputField": "comments.video_url",
+        "outputTables": [
+          {
+            "table": "comments",
+            "requiredColumns": [
+              "video_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检明确拒绝 authorUrls"
+          }
+        ],
+        "violationCounters": [
+          "作者不符",
+          "孤立评论",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "预检明确拦截 authorUrls 缺失"
+        ],
+        "failCriteria": [
+          "空作者列表成功建单执行"
+        ],
+        "unverifiedConditions": [
+          "预检返回未知状态"
+        ],
+        "blockedConditions": [
+          "表单接口不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无新任务产生"
+        ],
+        "preserveArtifacts": [
+          "预检错误回执"
+        ]
+      }
+    },
+    {
+      "id": "dy-author.boundary.target-count-and-import-dedup",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标人数上下限与重复/多表导入边界",
+      "purpose": "验证 targetCount(1..5000) 端点值与重复链接/多工作表/前导零导入文件处理边界。",
+      "riskTags": [
+        "边界",
+        "导入解析"
+      ],
+      "kbRefs": [
+        "dy/dy-author/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检与导入解析可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "重复与多工作表作者导入素材"
+        ],
+        "baselineRequired": [
+          "素材真实唯一作者数"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "import",
+          "sourceFile": "{$asset.authorDup}",
+          "targetCount": 1,
+          "kwsNoType": "1",
+          "dedupCustomer": true
+        },
+        "omittedKeys": [
+          "authorUrls",
+          "blockCommentKeywords",
+          "blockNameKeywords"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "targetCount 范围 1..5000，0 与 5001 应被拒绝",
+            "targetFields": [
+              "targetCount"
+            ],
+            "constraint": "1 <= targetCount <= 5000"
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/authors-duplicate.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/negative/authors-multisheet.xlsx",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "受控或预检档案"
+          },
+          {
+            "slot": "{$asset.authorDup}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "含重复作者链接的边界导入表"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 targetCount=[0,1,5000,5001] 校验边界",
+            "核对导入去重与多工作表读取行为"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须同时核对边界点合法性、越界拒绝及重复作者去重计数。"
+      },
+      "acceptance": {
+        "primaryOutputField": "comments.video_url",
+        "outputTables": [
+          {
+            "table": "videos",
+            "requiredColumns": [
+              "author_url",
+              "video_url"
+            ],
+            "checkRule": "同一作者重复链接不重复采集"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界校验结果与导入去重统计一致"
+          }
+        ],
+        "violationCounters": [
+          "作者不符",
+          "孤立评论"
+        ],
+        "passCriteria": [
+          "1/5000 通过、0/5001 拒绝、重复作者不重复展开"
+        ],
+        "failCriteria": [
+          "越界值通过校验或重复链接双倍采集"
+        ],
+        "unverifiedConditions": [
+          "未检查多工作表读取范围"
+        ],
+        "blockedConditions": [
+          "素材不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认离线样本未外发"
+        ],
+        "preserveArtifacts": [
+          "边界校验矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

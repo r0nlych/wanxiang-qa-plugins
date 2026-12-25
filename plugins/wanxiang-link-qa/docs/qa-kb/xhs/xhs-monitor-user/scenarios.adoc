@@ -1,0 +1,998 @@
+= 小红书作者动态速递 测试场景 · xhs-monitor-user-qa
+
+唯一事实源：本文件定义 `com.worker3.xhs-monitor-user` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "xhs-monitor-user",
+  "skillId": "com.worker3.xhs-monitor-user",
+  "qaSkillName": "xhs-monitor-user-qa",
+  "name": "小红书作者动态速递",
+  "aliases": [],
+  "platform": "xhs",
+  "driver": "browser",
+  "businessCategory": "监控",
+  "knowledgeDoc": "xhs/xhs-monitor-user/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "xhs-monitor-user.normal.bounded-traced-delta",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "bounded-multi-round",
+      "continuous-monitor",
+      "scheduled-trigger",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "xhs-monitor-user.normal.bounded-traced-delta",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "有限多轮作者动态监控（首轮追溯→冷却→次轮新作与旧作新评）",
+      "purpose": "验证 author_url、traced_num 与有限 maxRounds=3 下按 video.round 区分首轮追溯与次轮新作 P5，旧作数据变化不得误判新作，排除他者 P6 且第三轮零重复。",
+      "riskTags": [
+        "监控",
+        "冷却挂起",
+        "需确认"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-user/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 cooldown 冷却挂起与 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "轮间冷却释放浏览器租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控小红书作者 A 及后续可观察新作/新评"
+        ],
+        "baselineRequired": [
+          "启动前记录作者主页最新笔记列表与评论基准"
+        ],
+        "blockingConditions": [
+          "作者不可达或观察窗内无新增样本"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "author_url": "{$target.xhsAuthorA}",
+          "kws_filter": [
+            "多少钱",
+            "求链接"
+          ],
+          "traced_num": 2,
+          "kws_no_type": "1",
+          "kws_no": [
+            "广告"
+          ],
+          "is_repeat": true,
+          "intervalSec": 60,
+          "maxRounds": 3
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=1 激活 kws_no；默认有限测试显式设 maxRounds=3 避免默认 0 无限轮询",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "kws_no",
+              "traced_num",
+              "maxRounds"
+            ],
+            "forbiddenFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "caseKey": "A/P2/P5/P6",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "受控小红书作者主页",
+            "controlGroups": [
+              "历史追溯笔记",
+              "次轮新作 P5",
+              "旧作 P2 新评",
+              "他者 P6"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "bounded-multi-round",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 3,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "首轮核对追溯范围 <= traced_num",
+            "轮间确认进入 cooldown",
+            "次轮区分旧作变化与新作 P5",
+            "第三轮确认无重复作品/评论"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "三轮完成不等于追溯范围和新旧笔记区分正确，必须核对 video.round、video_id 与 custom 增量。"
+      },
+      "acceptance": {
+        "primaryOutputField": "video.round",
+        "outputTables": [
+          {
+            "table": "video",
+            "requiredColumns": [
+              "round",
+              "video_url",
+              "author_url"
+            ],
+            "checkRule": "按 round 和 video_id 区分首轮追溯与次轮新作，旧作点赞/评论变化不得当新作，无 P6"
+          },
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "round",
+              "video_url",
+              "comment",
+              "trigger_text"
+            ],
+            "checkRule": "旧作新评归属正确且跨轮无重复"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "对比作者主页启动前后笔记清单"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 video.round 与去重结果"
+          }
+        ],
+        "violationCounters": [
+          "重复作品",
+          "追溯范围错误"
+        ],
+        "passCriteria": [
+          "首轮追溯准确、次轮新作识别准确、旧作更新不误报新作、第三轮无重复"
+        ],
+        "failCriteria": [
+          "旧作数据变化被当新作上报",
+          "首轮超出 traced_num 或他者笔记串入",
+          "重复上报作品"
+        ],
+        "unverifiedConditions": [
+          "观察窗内无新作与新评产生"
+        ],
+        "blockedConditions": [
+          "登录失效或作者不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认达到 maxRounds 停止"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "三轮 video 与 custom 明细"
+        ]
+      }
+    },
+    {
+      "id": "xhs-monitor-user.normal.continuous-monitor-explicit-stop",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "持续作者动态监控（maxRounds=0 冷却挂起与主动停止）",
+      "purpose": "验证 maxRounds=0 时跨轮冷却持续监控不会自然 completed，必须通过显式 stop 收口并释放资源。",
+      "riskTags": [
+        "持续监控",
+        "冷却挂起",
+        "主动停止"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 cooldown 与 stop"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控小红书作者主页"
+        ],
+        "baselineRequired": [
+          "作者初始笔记基准"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "author_url": "{$target.xhsAuthorA}",
+          "traced_num": 1,
+          "intervalSec": 60,
+          "maxRounds": 0,
+          "kws_no_type": "1"
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "maxRounds=0 无限监控必须主动停止",
+            "targetFields": [
+              "maxRounds",
+              "intervalSec"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "受控小红书作者主页"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "continuous-monitor",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 0,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "observe-rounds-then-stop",
+          "checkpoints": [
+            "观察完成第 1 轮→cooldown→拉起第 2 轮",
+            "主动 stop 验证终态 stopped/cancelled"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "stopped",
+          "cancelled"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "maxRounds=0 持续监控不得自然完成，必须以观察到冷却轮转及受控停止回收为准。"
+      },
+      "acceptance": {
+        "primaryOutputField": "video.round",
+        "outputTables": [
+          {
+            "table": "video",
+            "requiredColumns": [
+              "round",
+              "video_url"
+            ],
+            "checkRule": "至少观察 2 轮且跨轮无重复"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对多代次冷却与 stop 回执"
+          }
+        ],
+        "violationCounters": [
+          "重复作品",
+          "追溯范围错误",
+          "停止后继续轮询"
+        ],
+        "passCriteria": [
+          "冷却自动衔接且主动停止后彻底静默"
+        ],
+        "failCriteria": [
+          "maxRounds=0 自然 completed 或停止后仍触发下一轮"
+        ],
+        "unverifiedConditions": [
+          "未等到第二轮拉起即停止"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "explicit-stop-task",
+        "resourceRelease": [
+          "显式停止任务",
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "停止后等待 1 轮间隔无新触发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "stop 回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-monitor-user.normal.scheduled-author-monitor",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "定时触发单轮作者动态巡检",
+      "purpose": "验证 supportSchedule=true 支持以 schedule_create 定时触发单轮巡检并在验证后取消计划。",
+      "riskTags": [
+        "定时触发",
+        "监控"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "定时调度可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控作者主页"
+        ],
+        "baselineRequired": [
+          "定时配置"
+        ],
+        "blockingConditions": [
+          "调度不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "author_url": "{$target.xhsAuthorA}",
+          "traced_num": 1,
+          "intervalSec": 60,
+          "maxRounds": 1,
+          "kws_no_type": "1"
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "定时巡检建议配 maxRounds=1 防止每次定时都派生无限监控",
+            "targetFields": [
+              "maxRounds",
+              "author_url"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "受控小红书作者主页"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "scheduled-trigger",
+        "entryMode": "schedule",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "schedule",
+          "maxRounds": 1,
+          "scheduleRule": "单次定时触发验证后取消"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认 scheduleId",
+            "确认按时触发 taskUid 并跑满 1 轮",
+            "取消计划"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "scheduled",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "scheduled-active",
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "定时建单不代表触发与首轮追溯准确，须核对触发任务输出并取消计划。"
+      },
+      "acceptance": {
+        "primaryOutputField": "video.round",
+        "outputTables": [
+          {
+            "table": "video",
+            "requiredColumns": [
+              "round",
+              "video_url"
+            ],
+            "checkRule": "定时触发产生 round=1 且追溯范围准确"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对 scheduleId 与触发 taskUid"
+          }
+        ],
+        "violationCounters": [
+          "重复作品",
+          "追溯范围错误"
+        ],
+        "passCriteria": [
+          "定时准时触发且取消后无残留"
+        ],
+        "failCriteria": [
+          "定时未触发或取消后继续派生任务"
+        ],
+        "unverifiedConditions": [
+          "未等待定时窗口到达"
+        ],
+        "blockedConditions": [
+          "调度异常"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "cancel-schedule",
+        "resourceRelease": [
+          "取消定时计划",
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认定时已取消"
+        ],
+        "preserveArtifacts": [
+          "scheduleId",
+          "taskUid"
+        ]
+      }
+    },
+    {
+      "id": "xhs-monitor-user.negative.missing-author-url",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填作者主页链接拦截",
+      "purpose": "验证 author_url 缺失时提交前拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 author_url 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "traced_num": 1,
+          "maxRounds": 2,
+          "intervalSec": 60,
+          "kws_no_type": "1"
+        },
+        "omittedKeys": [
+          "author_url",
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "author_url 必填",
+            "targetFields": [
+              "author_url"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "author_url",
+          "expectedErrorHint": "author_url 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "abnormal",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝 author_url"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺作者链接必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "video.round",
+        "outputTables": [
+          {
+            "table": "video",
+            "requiredColumns": [
+              "round"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 author_url"
+          }
+        ],
+        "violationCounters": [
+          "重复作品",
+          "追溯范围错误",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空作者建单"
+        ],
+        "unverifiedConditions": [
+          "预检无响应"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-monitor-user.boundary.traced-zero-and-rounds-1000",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "追溯数(0..20)、间隔(60..86400)与最大轮次(0..1000)边界",
+      "purpose": "验证 traced_num=0/20、intervalSec=60/86400、maxRounds=1/1000 端点及越界拒绝。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-user/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "边界组合"
+        ],
+        "baselineRequired": [
+          "表单约束"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "author_url": "{$target.xhsAuthorA}",
+          "traced_num": 0,
+          "intervalSec": 60,
+          "maxRounds": 1000,
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ],
+          "kws_no_name": [
+            "旗舰店"
+          ]
+        },
+        "omittedKeys": [
+          "kws_no",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "traced_num 0..20, intervalSec 60..86400, maxRounds 0..1000",
+            "targetFields": [
+              "traced_num",
+              "intervalSec",
+              "maxRounds"
+            ],
+            "forbiddenFields": [
+              "kws_no"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "authors",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检档案"
+          },
+          {
+            "slot": "{$target.xhsAuthorA}",
+            "kind": "social-author-url",
+            "required": true,
+            "selectionRule": "离线合成作者链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 [-1,0,20,21]、[59,60,86400,86401]、[-1,0,1000,1001] 边界矩阵"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证合法端点与越界拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "video.round",
+        "outputTables": [
+          {
+            "table": "video",
+            "requiredColumns": [
+              "round"
+            ],
+            "checkRule": "边界预检不派发真实监控"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界矩阵通过"
+          }
+        ],
+        "violationCounters": [
+          "重复作品",
+          "追溯范围错误"
+        ],
+        "passCriteria": [
+          "合法端点通过、越界拒绝"
+        ],
+        "failCriteria": [
+          "越界值通过"
+        ],
+        "unverifiedConditions": [
+          "未在线验证 traced_num=0 零追溯行为"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无真实任务"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

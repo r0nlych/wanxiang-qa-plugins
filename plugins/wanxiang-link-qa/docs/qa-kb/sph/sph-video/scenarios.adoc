@@ -1,0 +1,786 @@
+= 视频号精准作品意向匹配 测试场景 · sph-video-qa
+
+唯一事实源：本文件定义 `com.wanfan.sph-video` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "sph-video",
+  "skillId": "com.wanfan.sph-video",
+  "qaSkillName": "sph-video-qa",
+  "name": "视频号精准作品意向匹配",
+  "aliases": [],
+  "platform": "sph",
+  "driver": "video",
+  "businessCategory": "采集",
+  "knowledgeDoc": "sph/sph-video/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "sph-video.normal.single-work-intent-match",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "sph-video.normal.single-work-intent-match",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "指定作品链接意向评论采集与无评对照",
+      "purpose": "验证 video_url 指定 P2（含意向/屏蔽评）与 P3（零评论）时，核对 custom.video_url 范围、触发词、分列屏蔽与去重，防止 P4 同文串入。",
+      "riskTags": [
+        "采集",
+        "去重"
+      ],
+      "kbRefs": [
+        "sph/sph-video/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号设备就绪"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控作品 P2 及零评论对照 P3"
+        ],
+        "baselineRequired": [
+          "P2 评论样本与 P3 无评证明"
+        ],
+        "blockingConditions": [
+          "视频号设备离线或作品不可达"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "video_url": [
+            "{$target.sphWorkP2}",
+            "{$target.sphWorkP3}"
+          ],
+          "kws_filter": [
+            "多少钱",
+            "求链接"
+          ],
+          "end_num": 10,
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ],
+          "kws_no_name": [
+            "旗舰店"
+          ],
+          "is_repeat": true,
+          "active": {
+            "active": "0",
+            "active_num": 1
+          }
+        },
+        "omittedKeys": [
+          "kws_no"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=2 激活 kws_no_comment/kws_no_name（对应 C3/C4 对照），隐藏 kws_no",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "2"
+            ],
+            "targetFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ],
+            "forbiddenFields": [
+              "kws_no"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "works",
+            "caseKey": "P2/P3/P4/C3/C4",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphWorkP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "含意向与屏蔽评论的受控视频号作品链接"
+          },
+          {
+            "slot": "{$target.sphWorkP3}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "无评论对照视频号作品链接",
+            "controlGroups": [
+              "零评论 P3",
+              "未选 P4"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 custom.video_url 归属、分列屏蔽与 P3 空结果区分"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态不能代替作品链接范围与触发/屏蔽词核对，来源不可达与无评必须分开判定。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.video_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "video_url",
+              "nick_name",
+              "comment",
+              "trigger_text",
+              "author_url"
+            ],
+            "checkRule": "仅来自 P2、命中触发词、分列屏蔽 C3/C4 生效且按客户去重"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对作品范围与去重结果"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "确认未串入 P4 同文记录"
+          }
+        ],
+        "violationCounters": [
+          "视频链接不符",
+          "误收评论"
+        ],
+        "passCriteria": [
+          "仅指定作品评论入选、屏蔽词未误收、P3 无评准确区分"
+        ],
+        "failCriteria": [
+          "混入非指定作品或屏蔽词评论"
+        ],
+        "unverifiedConditions": [
+          "P2 无命中触发词评论"
+        ],
+        "blockedConditions": [
+          "视频号设备离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "会话释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "custom 明细"
+        ]
+      }
+    },
+    {
+      "id": "sph-video.negative.missing-video-url",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填作品链接被预检拦截",
+      "purpose": "验证 video_url 缺失或为空时在提交前拒绝。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "sph/sph-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 video_url 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "end_num": 10,
+          "kws_no_type": "1"
+        },
+        "omittedKeys": [
+          "video_url",
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "video_url 必填",
+            "targetFields": [
+              "video_url"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "video_url",
+          "expectedErrorHint": "video_url 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝 video_url"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空链接必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.video_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "video_url"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 video_url"
+          }
+        ],
+        "violationCounters": [
+          "视频链接不符",
+          "误收评论",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空列表建单"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "sph-video.boundary.end-num-and-url-cap",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标数(1..5000)与作品链接上限(<=500字符)边界",
+      "purpose": "验证 end_num 1/5000（0/5001 拒绝）、video_url 长度边界及 is_repeat=false 切换。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "sph/sph-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "边界参数集"
+        ],
+        "baselineRequired": [
+          "表单约束"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "video_url": [
+            "{$target.sphWorkP2}"
+          ],
+          "end_num": 1,
+          "kws_no_type": "1",
+          "is_repeat": false
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "end_num 1..5000, video_url <= 500 chars",
+            "targetFields": [
+              "end_num",
+              "video_url"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphWorkP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "离线合成作品链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 [0,1,5000,5001] 边界矩阵"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证边界点合法及越界拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.video_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "video_url"
+            ],
+            "checkRule": "边界预检通过"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界矩阵通过"
+          }
+        ],
+        "violationCounters": [
+          "视频链接不符",
+          "误收评论"
+        ],
+        "passCriteria": [
+          "端点合法、越界拒绝"
+        ],
+        "failCriteria": [
+          "越界值通过"
+        ],
+        "unverifiedConditions": [
+          "未实跑满额采集"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零外发"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    },
+    {
+      "id": "sph-video.normal.collected-work",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "复用已采集作品检查评论匹配",
+      "purpose": "对同一来源作品核对评论归属、意向词与屏蔽条件。",
+      "riskTags": [
+        "作品来源"
+      ],
+      "kbRefs": [
+        "sph/sph-video/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号设备就绪"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "有效视频号作品链接"
+        ],
+        "baselineRequired": [
+          "本轮来源作品和独立评论样本"
+        ],
+        "blockingConditions": [
+          "无可用作品"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "video_url": [
+            "{$target.work}"
+          ],
+          "kws_filter": [
+            "多少钱",
+            "求链接"
+          ],
+          "end_num": 10,
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ],
+          "kws_no_name": [
+            "旗舰店"
+          ],
+          "is_repeat": true,
+          "active": {
+            "active": "0",
+            "active_num": 1
+          }
+        },
+        "omittedKeys": [
+          "kws_no"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=2 激活 kws_no_comment/kws_no_name（对应 C3/C4 对照），隐藏 kws_no",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "2"
+            ],
+            "targetFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ],
+            "forbiddenFields": [
+              "kws_no"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "works",
+            "caseKey": "P2/P3/P4/C3/C4",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.work}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "可读取的视频号作品链接",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认来源作品可访问",
+            "核对评论归属与屏蔽条件"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态不能代替作品链接范围与触发/屏蔽词核对，来源不可达与无评必须分开判定。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.video_url",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "video_url",
+              "nick_name",
+              "comment",
+              "trigger_text",
+              "author_url"
+            ],
+            "checkRule": "每条记录的作品链接属于输入范围"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "评论来源匹配"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "对照原作品评论"
+          }
+        ],
+        "violationCounters": [
+          "串入其他作品"
+        ],
+        "passCriteria": [
+          "作品归属、评论内容和过滤均正确"
+        ],
+        "failCriteria": [
+          "串入其他作品或命中屏蔽词"
+        ],
+        "unverifiedConditions": [
+          "缺原始评论对照"
+        ],
+        "blockedConditions": [
+          "作品不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "会话释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "custom 明细"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

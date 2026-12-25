@@ -192,10 +192,11 @@ export async function start(name: string, [command, ...args]: string[]) {
       if (check.version) run.identity.version = check.version;
       run.step('离线检查', check);
     }
-  } catch {
+  } catch (e) {
+    const detail = e instanceof Error && e.message.trim() ? e.message.trim().slice(0, 200) : '';
     run.step('本地检查', {
       status: mode === 'verify' ? 'UNVERIFIED' : 'BLOCKED',
-      reason: '输入文件、报告目录或离线依赖不可用，保留已有结果',
+      reason: detail || '输入文件、报告目录或离线依赖不可用，保留已有结果',
     });
   }
   finish(run.result());

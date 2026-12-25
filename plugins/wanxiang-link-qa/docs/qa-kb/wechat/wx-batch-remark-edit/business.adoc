@@ -2,9 +2,15 @@
 
 2026-12-19 静态基线 · `com.wanfan.wx-batch-remark-edit` 4.6.4。技能仓 09064cb0 的 `skills/python/wechat/wx-batch-remark-edit/`；测试仓 `tests/e2e/market-v2/catalog.json:3307`、`scenarios.json:27`。以下为源码对照，未验证现场版本或效果。
 
+== 从异常导出切换到普通名单
+
+2026-12-20，4.6.4。主力机只导出分支实测覆盖状态单选、双选、大小写去重、同名与空结果。与「导出异常好友」互传文件时，表头 `备注` 和 `备注名` 造成的差别见 link:../wx-friend-check/business.adoc[交叉导入对照]。通过查询本轮任务参数确认 `action=export`，不要按技能名判断。普通名单只有表头时曾完成且处理数为零，没有证明备注修改成功。
+
+`python/wx_friend_check/remark_rules.py` 与 `sheet.py` 隔离核对了宽度截断、前后缀防重、清空、通用身份与专列混填、同人冲突和空值回退。实际写入前仍需持有原备注与唯一身份。
+
 == 名单与修改范围
 
-取素材仓 `wechat/examples.adoc` 的 `wx-people`、`wx-remark`。仅用获准对象，先核对目标桌面、操作账号、好友稳定标识、原备注及未选对照，明确可修改的范围和恢复办法。不同账号分开核对。无权限、无法唯一定位或缺原值时阻塞修改。恢复前重读，若已被他人修改则不覆盖。
+取素材仓 `wechat/accounts.adoc` 的 `wx-people`、`wx-remark`。仅用获准对象，先核对目标桌面、操作账号、好友稳定标识、原备注及未选对照，明确可修改的范围和恢复办法。不同账号分开核对。无权限、无法唯一定位或缺原值时阻塞修改。恢复前重读，若已被他人修改则不覆盖。
 
 * `accounts` 表单必填，最多一组。`xlsx` 为目标机可读的 .xlsx。当前包有无快捷键唤醒分支，按包和窗口条件判定。`action=contacts` 默认普通名单，通用身份列按微信号、原备注、昵称依次精确查找，歧义停止；勿同一行混用通用身份与专列。按解析后的好友身份合并同值行、检查冲突。
 * `action=remark` 按异常名单「微信号」「好友状态」及可选「备注名」处理；`friend_types` 分 deleted、blocked，先单选再双选。模拟历史分类不证明当前关系。`export` 仅导出名单，需核实文件内容及原备注未变。
@@ -20,3 +26,24 @@
 * 修改值、对象及未选范围均符合预期才通过；有证据的改错人、重复追加、导出时改写均不通过。输入已发出但回读失败或仅有回执时效果未验证，先核对原任务和目标，勿自动重发。
 
 依据在 `python/wx_friend_check/` 下的 `sheet.py:66–77,110–188`、`remark_rules.py:8–21,48–119`、`service.py:130–139,295–318,343–378`，输出见 `skill.json:303–389`。
+
+== 快速执行路径（2026-12-21 主力机实测沉淀）
+
+2026-12-21，主力机 local / dev / 指定测试账号（账号与好友明细见私有目录 `data/private/link-qa/remark-*.json`，此处脱敏）。overwrite、clear、prepend、只导出四分支实跑通过并独立回读核验；append 被用户手动停止未验证；缺内容拒绝、宽度 32、暂停/续跑未实跑。后续测试直接按下面路径执行，不要重新诊断已解决的阻塞。
+
+*已解决阻塞（再遇到直接按解法处理）*：
+
+* `wechat_contacts` 报 `SKILL_NOT_READY`「请先安装私域客资盘点」≠ 未安装。技能 id 无误（manifest 与 catalog 均为 `com.wanfan.wechat-contacts-export`），是 dev 客户端注册表未加载。解法：对盘点技能触发一次幂等 `skill_install` 确认（已装会回读校验，本机当时 4.6.13），随后查询即恢复。详见 link:../wxcontacts-db/business.adoc[盘点档案]。
+* 数据源读到多账号报歧义：在备数 `provided.fields` 显式给 `wechatAccountId`，不要猜。
+* 测试账号好友可能全部无原备注：备数选材规则为 `type=好友;allowAny`，不强制有备注；无备注好友正好测 overwrite/clear/prepend/append（空备注以昵称为基底）。
+* 主路径场景契约曾缺「好友联系人」动态槽、备数生成的备注工作簿曾未绑定 `{$asset.remarkContacts}`：两处已修（`scenarios.adoc` 主路径 dynamicBindings、`tests/e2e/data-prep/wechat.ts` 工作簿绑定），修复在工作区未提交。若工作区被重置需先核对这两处仍在。
+* 场景要求的暂停/续跑/停止控制命令当前 MCP 未声明，suite 会因此阻塞：核心模式验证直接组参实跑，不等控制能力。
+
+*四步快路径*（统一入口 `plugins/wanxiang-link-qa/entry/scripts/run.mjs`）：
+
+. 基线快照：`'本机' --wechat --contacts <accountId> --all --refresh --env dev`，留存原备注与 inventoryRef。
+. 备数生成工作簿：`prepareData` + `provided.fields`（wechatAccountId/contactCount/remarkMode/remarkText）+ `approvedRefs`（获准好友 inventoryRef），产出含恢复表的 `wechat-remark.xlsx`。
+. 组参下发：`--requests`，params 为 `action=contacts`、`remark_mode`、非 clear 带 `text`、`xlsx`、`accounts=[{wechat:<accountId>}]`、`idle_gate=5`、`delay=1`。
+. 独立回读验收：重跑第 1 步快照，目标好友按模式比对（clear 必须字段为空，不能只看显示昵称），未选好友逐一比对零变化；再核对 `remark_details` 与 summary。
+
+*必查*：每组修改前留基线、获准对象显式授权；任务 stopped 且 0 执行时先问是否用户手动停止，不自动判缺陷、不自动重发。

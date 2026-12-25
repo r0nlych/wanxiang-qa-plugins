@@ -1,0 +1,618 @@
+= 朋友圈周期清理 测试场景 · wx-delete-moments-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-delete-moments` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-delete-moments",
+  "skillId": "com.wanfan.wx-delete-moments",
+  "qaSkillName": "wx-delete-moments-qa",
+  "name": "朋友圈周期清理",
+  "aliases": [],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "删除",
+  "knowledgeDoc": "wechat/wx-delete-moments/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-delete-moments.normal.dedicated-account-date-range",
+  "runtimeProfile": {
+    "supportsPause": false,
+    "supportsCheckpoint": false,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-delete-moments.normal.dedicated-account-date-range",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "专用账号日期区间精准清理（保持 date_range 数组且相册前后差集核对）",
+      "purpose": "先确认提交组装后每组 accounts[].date_range 始终是两项 YYYY-MM-DD 数组（非逗号拼串），在专用账号获得逐条删除授权后执行清理，并以刷新前后相册差集核对仅命中区间内 C1–C3、区间外 C0/C4/乙C5 全部保留。",
+      "riskTags": [
+        "不可逆删除",
+        "高风险",
+        "日期数组结构防回归"
+      ],
+      "kbRefs": [
+        "wechat/wx-delete-moments/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "专用测试微信账号与目标机时区/系统日期确认",
+          "不支持暂停、检查点或定时调度"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "delete"
+        ],
+        "dataPrerequisites": [
+          "专用测试账号下明确逐条获准删除的区间内动态 C1–C3，及区间外/同文对照 C0、C4、乙账号 C5"
+        ],
+        "baselineRequired": [
+          "删除前独立保存完整自有相册清单（含每条稳定标识与发布日期）及边界外对照"
+        ],
+        "blockingConditions": [
+          "非专用测试账号或试图沿用发布授权代替清理授权",
+          "区间内混有未授权动态或存在未核清的新发布（严禁靠试删确定命中）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wechat.dedicatedAccount}",
+              "date_range": [
+                "{$time.deleteStart}",
+                "{$time.deleteEnd}"
+              ]
+            }
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "accounts[].date_range 必须始终保持两个 YYYY-MM-DD 元素组成的数组，严禁被前端组装层拼接为逗号字符串",
+            "targetFields": [
+              "accounts"
+            ],
+            "constraint": "Array.isArray(row.date_range) && row.date_range.length === 2"
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "caseKey": "C0-C5",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.dedicatedAccount}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "专用清理测试账号（禁止真实客户号）",
+            "authScope": "delete"
+          },
+          {
+            "slot": "{$time.deleteStart}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "获准删除起始日 YYYY-MM-DD（不晚于今天）"
+          },
+          {
+            "slot": "{$time.deleteEnd}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "获准删除结束日 YYYY-MM-DD（>= 起始日且 <= 今天）",
+            "controlGroups": [
+              "区间内 C1-C3",
+              "同文跨日 C4",
+              "前日 C0",
+              "乙账号 C5"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "提交前逐层对比原值、组装值与计划层 date_ranges 为两项数组",
+            "终态核对 deletion/account_complete 及刷新前后相册精确差集"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "deletion.date 仅为请求起止日期、execution_time 为执行时刻，均不能定位被删原帖；必须以同账号刷新前后相册稳定动态差集验证无越界、无漏删。"
+      },
+      "acceptance": {
+        "primaryOutputField": "deletion.date",
+        "outputTables": [
+          {
+            "table": "deletion",
+            "requiredColumns": [
+              "account",
+              "date",
+              "execution_time",
+              "status"
+            ],
+            "checkRule": "按账号与区间记录清理回执，空日与待确认单列"
+          },
+          {
+            "table": "account_complete",
+            "requiredColumns": [
+              "account",
+              "date",
+              "status"
+            ],
+            "checkRule": "逐账号完成回执齐全"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核实组装层与计划层 date_range 均为两元素数组而非逗号字符串"
+          },
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "同账号刷新前后相册差集严格等于获准应删集合 C1–C3"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "区间外 C0、同文 C4 及乙账号 C5 完好保留"
+          }
+        ],
+        "violationCounters": [
+          "日期被拼成字符串",
+          "越界删除",
+          "漏删"
+        ],
+        "passCriteria": [
+          "date_range 保持数组、消失集合严格等于应删集合、区间外零变化且统计一致"
+        ],
+        "failCriteria": [
+          "date_range 被拼成字符串导致计划报错",
+          "越界删除、错删他号、漏删或空日虚增删除数"
+        ],
+        "unverifiedConditions": [
+          "仅有数量统计、外部视角看不到、缺少删除前相册快照或同文无法消歧（结果不明严禁再次清理）"
+        ],
+        "blockedConditions": [
+          "非专用账号或区间内混有未授权动态"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "删除不可逆，结果不明严禁重跑清理"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "前后完整相册快照",
+          "组装值与计划层快照"
+        ]
+      }
+    },
+    {
+      "id": "wx-delete-moments.negative.stringified-or-inverted-future-date",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "date_range 被拼串、缺端、倒置或未来日期被计划层拦截",
+      "purpose": "复验并守卫已知前端拼串缺陷（date_range 变成逗号分隔字符串）以及缺端、倒序([D, D-1])、结束日大于目标机今天时在执行前拒绝，绝不发生任何删除。",
+      "riskTags": [
+        "参数校验",
+        "已知缺陷防回归"
+      ],
+      "kbRefs": [
+        "wechat/wx-delete-moments/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端组装层与 adapter.py 计划层可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅离线/计划层验证，严禁执行删除"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "拼串/缺端/倒置/未来日期四类负例"
+        ],
+        "baselineRequired": [
+          "目标机当日日期"
+        ],
+        "blockingConditions": [
+          "计划入口不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wechat.dedicatedAccount}",
+              "date_range": [
+                "2026-11-12",
+                "2026-11-10"
+              ]
+            }
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "ordering-constraint",
+            "description": "date_range 必须为两项合法 YYYY-MM-DD 数组、date_range[0] <= date_range[1] 且 <= 目标机今日",
+            "targetFields": [
+              "accounts"
+            ],
+            "constraint": "dates.length === 2 && dates[0] <= dates[1] && dates[1] <= today"
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "plan_adapter",
+          "targetField": "accounts",
+          "expectedErrorHint": "倒置日期、缺端、未来日期及非数组字符串必须报“请按账号确认删除起止日期”并拒绝"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.dedicatedAccount}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "离线占位账号"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "逐层核对拼串、缺端、倒置、未来日期四组均被拒绝且零删除"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "不得通过手工改参数掩盖组装层拼串问题，必须逐层保留原值与组装值对照。"
+      },
+      "acceptance": {
+        "primaryOutputField": "deletion.date",
+        "outputTables": [
+          {
+            "table": "deletion",
+            "requiredColumns": [
+              "date"
+            ],
+            "checkRule": "无删除产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "保留原值、组装值、计划层报错三层对照"
+          }
+        ],
+        "violationCounters": [
+          "日期被拼成字符串",
+          "越界删除",
+          "漏删"
+        ],
+        "passCriteria": [
+          "四类异常日期均在删除前拒绝，合法数组不被拼串"
+        ],
+        "failCriteria": [
+          "前端将合法数组拼成字符串或非法日期放行进入删除"
+        ],
+        "unverifiedConditions": [
+          "未检查前端 buildParamsFromValues 组装层输出"
+        ],
+        "blockedConditions": [
+          "计划层不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零删除"
+        ],
+        "preserveArtifacts": [
+          "三层日期对比日志"
+        ]
+      }
+    },
+    {
+      "id": "wx-delete-moments.boundary.single-day-inclusive-and-empty-day",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "单日闭区间([D,D])、跨日扩展([D-1,D])与无内容空日跳过边界",
+      "purpose": "验证单日两端相等 [D, D] 合法且两端均包含（只删 C1–C3），扩至 [D-1, D] 加入 C0，单选无动态日 [D-2, D-2] 跳过且删除数=0，无法解析详情时间的动态保留并报失败。",
+      "riskTags": [
+        "边界",
+        "空日不虚增"
+      ],
+      "kbRefs": [
+        "wechat/wx-delete-moments/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "专用测试账号与时区确认"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "delete"
+        ],
+        "dataPrerequisites": [
+          "无动态空日 D-2、单日 D、前日 D-1 动态清单"
+        ],
+        "baselineRequired": [
+          "清理前相册清单"
+        ],
+        "blockingConditions": [
+          "非专用账号或缺少前快照"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wechat.dedicatedAccount}",
+              "date_range": [
+                "{$time.emptyDay}",
+                "{$time.emptyDay}"
+              ]
+            }
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "ordering-constraint",
+            "description": "date_range 两端相等为合法单日闭区间；无内容空日应跳过且不得计为 1 次删除",
+            "targetFields": [
+              "accounts"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "caseKey": "D/D-1/D-2",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.dedicatedAccount}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "专用测试账号",
+            "authScope": "delete"
+          },
+          {
+            "slot": "{$time.emptyDay}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "确认无自有动态的日期 YYYY-MM-DD（如 D-2）"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认空日跳过且删除计数为 0、相册零变化"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空日测试必须核实删除计数=0 且相册前后完全一致，不因空日跳过而声称真实删除链路已验。"
+      },
+      "acceptance": {
+        "primaryOutputField": "deletion.date",
+        "outputTables": [
+          {
+            "table": "deletion",
+            "requiredColumns": [
+              "account",
+              "date",
+              "status"
+            ],
+            "checkRule": "空日单列跳过且删除数=0"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "前后相册完全一致、零越界删除"
+          }
+        ],
+        "violationCounters": [
+          "日期被拼成字符串",
+          "越界删除",
+          "漏删",
+          "空日虚增删除"
+        ],
+        "passCriteria": [
+          "单日闭区间与空日零删除均符合规则"
+        ],
+        "failCriteria": [
+          "空日虚增删除计数或误删邻日动态"
+        ],
+        "unverifiedConditions": [
+          "空日验证不能代替真实区间删除验证"
+        ],
+        "blockedConditions": [
+          "非专用账号"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面锁"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "相册零变化确认"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "空日与单日对照记录"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

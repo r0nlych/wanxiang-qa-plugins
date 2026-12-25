@@ -2,9 +2,15 @@
 
 2026-12-19 静态基线 · `com.wanfan.wx-batch-contact-tags` 4.6.3。技能仓 09064cb0 的 `skills/python/wechat/wx-batch-contact-tags/`；测试仓 `tests/e2e/market-v2/catalog.json:3224`、`scenarios.json:26`。以下按当前源码推演，未验证现场包。
 
+== 表格缺列和部分成功
+
+2026-12-20，4.6.3。现场模板为微信号、昵称、标签。上传仅含标签和说明的空目标表，客户端建单后失败，技能日志只显示 `ValueError`。同版本 `src/rules.ts` 的独立解析明确指出缺微信号列。保留原表列名与错误阶段，不能凭无标签变化推断标签不存在。
+
+用相同昵称、不同标识的两行，第一行混用逗号、分号、顿号和重复标签，第二行不填标签。核对行内标签去重且不叠加统一值、第二行采用统一值。缺标识但有昵称的行应保留跳过原因。规则、汇总及异常入口已验，真实好友标签写入和恢复另验。
+
 == 先区分追加和替换
 
-取素材仓 `wechat/examples.adoc` 的 `wx-people`、`wx-tags`。核对操作账号 `account`、桌面和可读 `xlsx`，预先独立记录该账号的可用标签、各目标和未选好友的原标签集合。没有明确修改范围、唯一好友或恢复条件时阻塞写操作。恢复前如有并发变化，不覆盖他人修改。
+取素材仓 `wechat/accounts.adoc` 的 `wx-people`、`wx-tags`。核对操作账号 `account`、桌面和可读 `xlsx`，预先独立记录该账号的可用标签、各目标和未选好友的原标签集合。没有明确修改范围、唯一好友或恢复条件时阻塞写操作。恢复前如有并发变化，不覆盖他人修改。
 
 常规流程为读活动工作表 → 解析每行标签 → 区分已有与不存在的标签 → 追加 → 核对最终集合。表单统一 `tags` 最多 50 项，行值优先，空行值用统一项；两处都空跳过该好友。整表无标签列且无统一项则拒绝。缺微信号列与单行缺微信号分开判断，后者有昵称或标签时应保留跳过原因。见 `skill.json:45–110`、`src/rules.ts:23–86`、`python/wx_contact_tags/excel_io.py:35–50`。
 
@@ -17,3 +23,24 @@
 * `replace_from` 是隐藏的旧任务兼容字段，不作为普通表单选项。只在明确的旧任务范围核对：统一一个不同的新标签，各有效行须一致；旧标签全局不存在与好友未拥有它分别为规则错误和跳过。原有无关标签须保留。见 `python/wx_contact_tags/__main__.py:64–76`、`service.py:325–368,397–454`（同目录）。
 
 受理只记任务号。终态按账号和好友对齐 `tags.requested_tags / added_tags / final_tags`、status、reason、summary 及本轮导出。再用独立通讯录前后快照逐一比集合。预期新增、保留、跳过及未选范围均吻合才通过；确认错人、误删、错误追加或虚报成功则对应项不通过。只有导出与技能回执、身份不唯一或中断后回读不明，实际效果未验证，不重放。
+
+== 快速执行路径（2026-12-21 测试机实测沉淀）
+
+2026-12-21，测试机 test-pc / dev / 指定测试账号（明细见私有目录 `data/private/link-qa/tags-*.json`，此处脱敏）。四分支实跑通过并独立回读：行值优先+去重+不叠加统一项、空行统一项追加、缺微信号列拒绝、未知标签部分成功披露。50 标签上限、暂停/续跑、replace_from 旧任务分支未实跑。
+
+*关键规则（安装版 executor/rules.py contacts，比 src/rules.ts 业务描述更严）*：
+
+* 每行请求标签必须是统一标签（确认集）的子集：`set(requested) ⊆ uniform`，否则整批拒「表格中的标签与确认的新标签不同，请修正后重新确认」。统一标签留空时行值带标签同样被拒。测行值优先时统一标签须传行值超集，用超集中多出的标签检验是否误叠加。
+* 部分成功（未知标签缺失）V2 适配器终态 failed，行 status 亦 failed 但 reason 披露「以下标签不存在，已跳过：X」；以独立集合差和 added_tags 判定，不凭终态推断零修改。
+
+*已解决阻塞*：
+
+* 盘点/标签技能报 SKILL_NOT_READY 多为假性未就绪：幂等 skill_install 确认即恢复（本机当时盘点 4.6.13、标签 4.6.3；测试机同时装有 0.2.11 旧版，实际运行 4.6.3 编译包）。
+* 测试机执行必须先把工作簿 staging 到目标机：`stageFileForDevice('test-pc', 本地路径, runId)`（pool.ts 导出，ssh+base64 写到目标机 %TEMP%\wanxiang-link-qa-runs\<runId>\），请求 xlsx 用返回的远端路径。显式 --requests 的本地文件不会自动 staging；suite 备数生成的工作簿也不在 generatedFiles 里（缺口，未修）。
+* 任务日志只记「ValueError（item_flow.py 第 24 行）」时，真实 traceback 在测试机 `%TEMP%\wx-contact-tags-<pid>.log`（diagnostics.py 写入）；任务库 worker3.sqlite / worker3-logs.sqlite 在账号目录 execution\<hash>\ 下，只读查询。
+* 主路径场景契约曾缺好友联系人槽、标签工作簿曾未绑定 workbook-file 槽：已修（scenarios.adoc 四场景补 `{$wechat.contact}` hasLabels 槽、data-prep/wechat.ts 标签 case 补绑定），工作区未提交。
+* output_dir 槽需 fields.outputDir 给目标机可写目录（测试机用 D:/LinkQA）。
+
+*快路径*：快照（--contacts --all --refresh）→ wechat_data.py candidates/workbook 备表（授权子集，purpose=tags；空行分支工具不支持非空约束，openpyxl 自制受控表）→ staging → --requests 下发（xlsx 远端路径、account、tags 确认集、output_dir）→ 刷新快照 + wechat_data.py compare + 未选对照 + tags/summary 明细 + 导出文件。
+
+*必查*：统一标签是确认集，行值须为其子集；每组留基线、获准对象显式授权；追加后原标签保留、未选零变化；技能无移除分支，测试追加的标签恢复需另行手段与授权。

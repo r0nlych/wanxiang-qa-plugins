@@ -1,0 +1,860 @@
+= 批量客资备注修改 测试场景 · wx-batch-remark-edit-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-batch-remark-edit` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-batch-remark-edit",
+  "skillId": "com.wanfan.wx-batch-remark-edit",
+  "qaSkillName": "wx-batch-remark-edit-qa",
+  "name": "批量客资备注修改",
+  "aliases": [],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "修改",
+  "knowledgeDoc": "wechat/wx-batch-remark-edit/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-batch-remark-edit.normal.export-only-safe",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": true,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-batch-remark-edit.normal.export-only-safe",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "只导出异常名单安全模式（显式 action=export 且零备注改写）",
+      "purpose": "默认执行场景显式传入 action=export，验证按 workbook.active 与 friend_types 导出文件、核对导出内容及原备注零变化，不触发写修改。",
+      "riskTags": [
+        "只读导出",
+        "动作开关守卫",
+        "默认安全"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-remark-edit/business.adoc",
+        "wechat/wx-friend-check/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标机可读导出对照表 .xlsx",
+          "通过本轮任务入参核实 action=export"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "只读导出不改备注"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "素材库 wechat/export 异常名单工作簿（如 first-hit.xlsx）"
+        ],
+        "baselineRequired": [
+          "执行前目标账号联系人原备注快照（用于证明零改写）"
+        ],
+        "blockingConditions": [
+          "实际入参未明确确认为 action=export（默认值为 contacts 可能写入）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "action": "export",
+          "xlsx": "{$asset.exportWorkbook}",
+          "friend_types": [
+            "deleted",
+            "blocked"
+          ],
+          "accounts": [
+            {
+              "wechat": "{$wechat.accountA}"
+            }
+          ],
+          "idle_gate": 5,
+          "delay": 1
+        },
+        "omittedKeys": [
+          "remark_mode",
+          "text"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "action=export 时仅激活 friend_types，不得提交 remark_mode 或 text",
+            "whenField": "action",
+            "whenValues": [
+              "export"
+            ],
+            "targetFields": [
+              "friend_types"
+            ],
+            "forbiddenFields": [
+              "remark_mode",
+              "text"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/export/cases.json",
+            "usage": "export-fixture"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/export/first-hit.xlsx",
+            "usage": "export-fixture"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "测试微信账号"
+          },
+          {
+            "slot": "{$asset.exportWorkbook}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "来自 wechat/export 的受控只读导出工作簿"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核实任务实际入参 action=export",
+            "用 check-export 核对本轮导出文件并核实原备注零变化"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态必须核对实际参数确为 export、导出文件内容正确且微信内原备注零改写。"
+      },
+      "acceptance": {
+        "primaryOutputField": "remark_details.remark",
+        "outputTables": [
+          {
+            "table": "remark_details",
+            "requiredColumns": [
+              "account",
+              "wechat_id",
+              "old_remark",
+              "remark",
+              "status"
+            ],
+            "checkRule": "导出命中行与 friend_types、workbook.active 一致"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count"
+            ],
+            "checkRule": "汇总数与导出文件行数一致"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "exported-document",
+            "required": true,
+            "assertion": "打开本轮导出文件按列比对（留意输出列名为 备注 而输入别名为 备注名）"
+          },
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "核实联系人原备注未发生任何改写"
+          }
+        ],
+        "violationCounters": [
+          "错误覆盖",
+          "前后缀重复",
+          "导出时改写备注"
+        ],
+        "passCriteria": [
+          "导出行与列值准确且账号内原备注零变化"
+        ],
+        "failCriteria": [
+          "export 模式改写了微信备注或漏导/错导记录"
+        ],
+        "unverifiedConditions": [
+          "未独立检查导出文件或无法归属本轮文件"
+        ],
+        "blockedConditions": [
+          "未确认 action=export"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面锁"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零备注改写"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "本轮导出文件",
+          "入参快照"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-remark-edit.normal.contacts-modes-and-pause",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "普通名单覆盖/前后缀防重/清空模式与暂停续跑",
+      "purpose": "验证 action=contacts 下 overwrite（行值优先+空行回退 text）、prepend/append（空备注用昵称作基底且已有相同前后缀无需修改）、clear（真实备注变空而非仅看昵称显示）以及未选 F03 不变与暂停续跑。",
+      "riskTags": [
+        "修改",
+        "联系人变更",
+        "暂停续跑"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-remark-edit/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标机桌面微信就绪",
+          "支持 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "contact-mutate"
+        ],
+        "dataPrerequisites": [
+          "普通名单工作簿（含 F01/F02/F04 及未选对照 F03）"
+        ],
+        "baselineRequired": [
+          "修改前独立读取 F01–F04 稳定身份与真实原备注字段快照"
+        ],
+        "blockingConditions": [
+          "无写授权、好友无法唯一定位或缺少原备注快照"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "action": "contacts",
+          "xlsx": "{$asset.remarkContacts}",
+          "remark_mode": "prepend",
+          "text": "QA-",
+          "accounts": [
+            {
+              "wechat": "{$wechat.accountA}"
+            }
+          ],
+          "idle_gate": 5,
+          "delay": 1
+        },
+        "omittedKeys": [
+          "friend_types"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "action=contacts 隐藏 friend_types；remark_mode=clear 时隐藏 text 且忽略输入内容；常规显式指定 remark_mode",
+            "whenField": "action",
+            "whenValues": [
+              "contacts"
+            ],
+            "targetFields": [
+              "remark_mode",
+              "text"
+            ],
+            "forbiddenFields": [
+              "friend_types"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "caseKey": "F01-F04",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/remark.xlsx",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准修改备注的测试账号",
+            "authScope": "contact-mutate"
+          },
+          {
+            "slot": "{$wechat.contact}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "type=好友;allowAny",
+            "authScope": "contact-mutate"
+          },
+          {
+            "slot": "{$asset.remarkContacts}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "普通名单受控备注工作簿",
+            "controlGroups": [
+              "已有前后缀无需修改",
+              "空备注昵称基底",
+              "未选 F03"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "中途暂停并续跑",
+            "按同账号同稳定身份独立重读真实备注字段（不按旧备注搜索）"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "waiting(idle_gate)",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须独立回读真实备注字段并比对 F03 未变；clear 模式下仅看到显示昵称不能证明备注已空。"
+      },
+      "acceptance": {
+        "primaryOutputField": "remark_details.remark",
+        "outputTables": [
+          {
+            "table": "remark_details",
+            "requiredColumns": [
+              "account",
+              "wechat_id",
+              "old_remark",
+              "remark",
+              "status",
+              "reason"
+            ],
+            "checkRule": "区分成功、无需修改、失败；无前后缀重复叠加"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "remark_details 与 summary 一致"
+          },
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "独立重读目标真实备注字段验证修改值与原值差集"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未选 F03 备注零变化"
+          }
+        ],
+        "violationCounters": [
+          "错误覆盖",
+          "前后缀重复"
+        ],
+        "passCriteria": [
+          "所有模式修改值、防重跳过及 F03 零变化均被独立回读证实"
+        ],
+        "failCriteria": [
+          "错误覆盖、前后缀重复追加、错改他人或空内容误清空"
+        ],
+        "unverifiedConditions": [
+          "仅有回执或回读失败",
+          "clear 模式仅凭界面显示昵称判断"
+        ],
+        "blockedConditions": [
+          "未获写授权或缺少原备注快照"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面输入锁"
+        ],
+        "dataRestore": "restore-from-before-snapshot-with-conflict-check",
+        "cleanupChecks": [
+          "重读无并发冲突后按前快照恢复原备注"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "前后备注快照",
+          "导出文档"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-remark-edit.negative.empty-content-or-conflict-sheet",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "整批无备注内容、同人冲突或混填身份列被拒绝（不误作清空）",
+      "purpose": "验证非 clear 模式下整批待处理行均缺内容且 text 为空时在生成条目处拒绝（不得解释为清空），以及同人冲突/混填通用身份与专列（remark-conflict.xlsx / remark-mixed.xlsx）修改前拒绝。",
+      "riskTags": [
+        "参数校验",
+        "防误清空"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-remark-edit/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "计划适配器与表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅反例校验，零修改"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "remark-conflict.xlsx、remark-mixed.xlsx 及全空备注列工作簿"
+        ],
+        "baselineRequired": [
+          "修改前好友原备注"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "action": "contacts",
+          "xlsx": "{$asset.remarkConflict}",
+          "remark_mode": "overwrite",
+          "accounts": [
+            {
+              "wechat": "{$wechat.accountA}"
+            }
+          ]
+        },
+        "omittedKeys": [
+          "friend_types",
+          "text"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "derived-from-file",
+            "description": "overwrite 且统一 text 为空、全行无备注内容时必须拒绝，严禁解释为 clear 清空",
+            "targetFields": [
+              "xlsx",
+              "remark_mode",
+              "text"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "plan_adapter",
+          "targetField": "xlsx",
+          "expectedErrorHint": "冲突行/混填身份列/整批缺内容须在修改前拒绝且不发生意外清空"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/negative/remark-conflict.xlsx",
+            "usage": "edge-cases"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/negative/remark-mixed.xlsx",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "测试账号占位"
+          },
+          {
+            "slot": "{$asset.remarkConflict}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "冲突/混填/无内容反例工作簿"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认修改前拒绝并核实零意外清空"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted-then-fail",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "failed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "异常名单必须拒绝且核实未发生意外清空。"
+      },
+      "acceptance": {
+        "primaryOutputField": "remark_details.remark",
+        "outputTables": [
+          {
+            "table": "remark_details",
+            "requiredColumns": [
+              "status",
+              "reason"
+            ],
+            "checkRule": "无写入成功行"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "核实好友原备注未被意外清空"
+          }
+        ],
+        "violationCounters": [
+          "错误覆盖",
+          "前后缀重复",
+          "空内容误清空"
+        ],
+        "passCriteria": [
+          "修改前明确拒绝且原备注完好"
+        ],
+        "failCriteria": [
+          "冲突行落入改写或空内容把原备注清空"
+        ],
+        "unverifiedConditions": [
+          "未重读原备注确认未被清空"
+        ],
+        "blockedConditions": [
+          "素材不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面锁"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零备注变更"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "拒绝日志"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-remark-edit.boundary.width-32-and-header-only",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "32 宽度截断(16/17汉字)、仅表头零处理与 accounts<=1 边界",
+      "purpose": "验证备注宽度 32（16 汉字 vs 17 汉字末尾截断与提示）、仅表头空名单完成但处理数为零（不得证修改成功）、delay>=0.5、idle_gate>=0 及 accounts 上限 1。",
+      "riskTags": [
+        "边界",
+        "宽度截断"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-remark-edit/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "规则与表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "离线规则或预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "header-only.xlsx 与 16/17 汉字宽度对照"
+        ],
+        "baselineRequired": [
+          "宽度截断规则"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "action": "contacts",
+          "xlsx": "{$asset.headerOnly}",
+          "remark_mode": "overwrite",
+          "text": "一二三四五六七八九十甲乙丙丁戊己",
+          "accounts": [
+            {
+              "wechat": "{$wechat.accountA}"
+            }
+          ],
+          "delay": 0.5,
+          "idle_gate": 0
+        },
+        "omittedKeys": [
+          "friend_types"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "accounts 最多 1 组；delay >= 0.5；idle_gate >= 0；16 汉字=宽 32 刚好完整，17 汉字触发截断",
+            "targetFields": [
+              "accounts",
+              "text",
+              "delay",
+              "idle_gate"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/export/header-only.xlsx",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "预检账号占位"
+          },
+          {
+            "slot": "{$asset.headerOnly}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "仅表头无数据行工作簿"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 accounts=2/delay=0.4 被拒、16/17 汉字截断规则、仅表头零处理不计修改成功"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "仅表头工作簿即使 completed 处理数为 0 也绝不证明备注修改功能有效。"
+      },
+      "acceptance": {
+        "primaryOutputField": "remark_details.remark",
+        "outputTables": [
+          {
+            "table": "remark_details",
+            "requiredColumns": [
+              "remark"
+            ],
+            "checkRule": "边界校验通过"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "宽度截断与边界校验记录完整"
+          }
+        ],
+        "violationCounters": [
+          "错误覆盖",
+          "前后缀重复"
+        ],
+        "passCriteria": [
+          "宽度 32 边界与参数上下限准确"
+        ],
+        "failCriteria": [
+          "越界 accounts=2 被接受或静默截断无记录"
+        ],
+        "unverifiedConditions": [
+          "未真机核对第 17 字实际保存宽度"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零写修改"
+        ],
+        "preserveArtifacts": [
+          "边界校验矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

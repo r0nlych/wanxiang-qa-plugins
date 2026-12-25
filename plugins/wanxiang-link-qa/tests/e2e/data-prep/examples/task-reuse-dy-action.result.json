@@ -1,0 +1,573 @@
+{
+  "contractType": "data-prep-result",
+  "schemaVersion": "1.0",
+  "scenarioId": "offline-dy-action-normal",
+  "skillId": "com.wanfan.dy-action",
+  "slug": "dy-action",
+  "skillName": "抖音Agent互动助手",
+  "platform": "dy",
+  "driver": "browser",
+  "kind": "normal",
+  "offlineOnly": true,
+  "status": "READY",
+  "mode": "offline",
+  "verification": {
+    "scope": "offline-verification",
+    "realEnvironment": false,
+    "businessExecutionVerified": false,
+    "note": "离线验证：基于共享合成素材与提供的合成快照完成备数校验，不代表真实客户端/业务通过"
+  },
+  "runId": "example-1",
+  "generatedAt": "2026-12-20T12:00:00.000Z",
+  "data": {
+    "keywords": {
+      "tags": [],
+      "values": []
+    },
+    "filters": {
+      "intent": [],
+      "block": [],
+      "blockComment": [],
+      "blockName": [],
+      "region": [],
+      "sources": []
+    },
+    "boundaries": {},
+    "edgeCases": {
+      "tables": [
+        [
+          [
+            "分组",
+            "合成输入"
+          ],
+          [
+            "单独命中",
+            "多少钱"
+          ],
+          [
+            "同时命中",
+            "广告，多少钱"
+          ],
+          [
+            "包含否定",
+            "不想买"
+          ],
+          [
+            "表情与标点",
+            "求链接🙏！"
+          ],
+          [
+            "相似词",
+            "露营装备、轻量露营装备"
+          ],
+          [
+            "重复项",
+            "手冲咖啡、手冲咖啡"
+          ],
+          [
+            "特殊分隔符",
+            "蓝色\\",
+            "白色"
+          ],
+          [
+            "罕见字符串",
+            "QA_EMPTY_Z7N3K9"
+          ]
+        ],
+        [
+          [
+            "场景",
+            "合成评论/输入",
+            "配合的触发词",
+            "观察点"
+          ],
+          [
+            "单独命中",
+            "请问这个多少钱",
+            "多少钱",
+            "仅一个触发词命中，核对评论是否进入意向结果"
+          ],
+          [
+            "多词命中",
+            "怎么买，多少钱，求链接",
+            "怎么买、多少钱、求链接",
+            "同一评论命中多个触发词，核对去重与 matched_keyword 归属"
+          ],
+          [
+            "否定表达",
+            "不想买，只是路过看看",
+            "怎么买、想买",
+            "字面包含「想买」但语义为否定，核对是否只按文本包含匹配"
+          ],
+          [
+            "否定表达-价格",
+            "不贵，性价比一般",
+            "贵不贵",
+            "核对否定词中是否误命中"
+          ],
+          [
+            "包含关系",
+            "这个报价单能发我吗",
+            "报价、报价单",
+            "一个词是另一个词的子串，对照命中与计数"
+          ],
+          [
+            "包含关系-短词",
+            "有优惠活动吗",
+            "优惠、有优惠吗",
+            "短词与长词同时命中"
+          ],
+          [
+            "相似词",
+            "轻量露营装备怎么选",
+            "露营装备",
+            "长词包含短词，核对相似词命中"
+          ],
+          [
+            "地域咨询",
+            "成都有店吗，可以自提吗",
+            "成都有吗、成都有店吗",
+            "地域短语变体"
+          ],
+          [
+            "体验咨询",
+            "周末可以预约试驾吗",
+            "预约、试驾",
+            "多意图组合"
+          ],
+          [
+            "售后咨询",
+            "买完坏了能退吗",
+            "能退换吗、怎么退",
+            "售后表达变体"
+          ],
+          [
+            "英文大小写",
+            "HOW MUCH is it",
+            "how much",
+            "大小写差异"
+          ],
+          [
+            "英文混合",
+            "求 link，怎么 buy",
+            "求 link、怎么 buy",
+            "中英文混合输入"
+          ],
+          [
+            "表情与标点",
+            "求链接🙏！！！",
+            "求链接",
+            "标点与 emoji 包围触发词"
+          ],
+          [
+            "空格分隔",
+            "多 少 钱",
+            "多少钱",
+            "字符间插入空格，核对不命中对照"
+          ],
+          [
+            "空字符串",
+            "（空）",
+            "任意",
+            "空评论输入不应产生客户线索"
+          ],
+          [
+            "纯标点",
+            "。。。",
+            "任意",
+            "无有效文本"
+          ]
+        ],
+        [
+          [
+            "场景",
+            "合成评论",
+            "合成昵称",
+            "命中词",
+            "观察点"
+          ],
+          [
+            "触发+评论屏蔽",
+            "广告合作多少钱",
+            "小林的日常",
+            "触发：多少钱；屏蔽：广告",
+            "评论同时含触发词与评论屏蔽词，核对全部应用与分别应用两种模式"
+          ],
+          [
+            "触发+昵称屏蔽",
+            "多少钱可以拿货",
+            "广州批发商老王",
+            "触发：多少钱；昵称屏蔽：批发商",
+            "评论命中但昵称命中屏蔽词"
+          ],
+          [
+            "触发+官方昵称",
+            "求链接，怎么买",
+            "XX品牌官方旗舰店",
+            "触发：求链接；昵称屏蔽：旗舰店",
+            "核对昵称屏蔽是否影响该线索"
+          ],
+          [
+            "触发+同行昵称",
+            "怎么联系合作",
+            "厂家直销总代理",
+            "触发：怎么联系；昵称屏蔽：总代理",
+            "核对同行类昵称过滤"
+          ],
+          [
+            "昵称不命中+评论不命中",
+            "路过看看",
+            "普通用户小王",
+            "无",
+            "阴性对照，不应产生线索"
+          ],
+          [
+            "仅屏蔽词命中",
+            "广告位招租",
+            "普通用户小李",
+            "屏蔽：广告",
+            "有屏蔽词无触发词"
+          ],
+          [
+            "触发词在昵称中",
+            "今天天气不错",
+            "多少钱都不卖",
+            "触发词：多少钱（出现在昵称）",
+            "核对触发词只匹配评论还是也匹配昵称"
+          ],
+          [
+            "空屏蔽词",
+            "求链接",
+            "旗舰店官方客服",
+            "触发：求链接；屏蔽词留空",
+            "关闭屏蔽条件下的对照"
+          ],
+          [
+            "同一输入两种规则",
+            "广告多少钱",
+            "普通用户",
+            "触发：多少钱；屏蔽：广告",
+            "同一输入在触发与屏蔽规则下的冲突表现"
+          ],
+          [
+            "重复触发词",
+            "多少钱多少钱",
+            "普通用户",
+            "触发：多少钱、多少钱",
+            "触发词列表故意重复，核对去重"
+          ]
+        ],
+        [
+          [
+            "输入形态",
+            "合成值",
+            "观察点"
+          ],
+          [
+            "空数组",
+            "[]",
+            "必填校验与空结果区分"
+          ],
+          [
+            "空字符串",
+            "\"\"",
+            "与缺字段分开记录"
+          ],
+          [
+            "缺字段",
+            "不传该字段",
+            "与空字符串、空数组分别构造"
+          ],
+          [
+            "仅空白",
+            "\"   \"",
+            "是否按空值处理"
+          ],
+          [
+            "超长文本",
+            "重复「测试文案」×200",
+            "长度边界以当前表单为准，此处仅构造样本"
+          ],
+          [
+            "多行语料",
+            "第一行 / 第二行 / 第三行",
+            "换行拆分与随机抽取"
+          ]
+        ]
+      ]
+    },
+    "copy": {
+      "comment": [
+        "这个分享很实用，收藏了！",
+        "请问具体怎么预约呢？",
+        "{你好|您好}，想了解下详细流程。",
+        "感谢分享，期待更多内容～",
+        "支持一下，讲得很清楚！"
+      ],
+      "msg": [
+        "{你好|您好}，看到您的分享很感兴趣，想请教一个问题。",
+        "您好，方便交流一下吗？",
+        "看了您的作品很受启发，感谢分享。"
+      ]
+    },
+    "sourceTask": {
+      "taskUid": "QA-OFFLINE-DY-AUTHOR-TASK",
+      "skillSlug": "dy-author",
+      "skillId": "com.wanfan.dy-author",
+      "observedAt": "2026-12-18T09:00:00Z",
+      "items": [
+        {
+          "key": "https://example.invalid/user/alpha",
+          "kind": "author",
+          "url": "https://example.invalid/user/alpha",
+          "nickname": "离线作者甲",
+          "offlineOnly": false
+        },
+        {
+          "key": "https://example.invalid/user/bravo",
+          "kind": "author",
+          "url": "https://example.invalid/user/bravo",
+          "nickname": "离线作者乙",
+          "offlineOnly": false
+        },
+        {
+          "key": "MS4wLjABAAAA_QA_OFFLINE_ALPHA",
+          "kind": "user",
+          "url": null,
+          "nickname": "离线作者甲",
+          "offlineOnly": false
+        },
+        {
+          "key": "MS4wLjABAAAA_QA_OFFLINE_BRAVO",
+          "kind": "user",
+          "url": null,
+          "nickname": "离线作者乙",
+          "offlineOnly": false
+        },
+        {
+          "key": "https://example.invalid/note/1003",
+          "kind": "work",
+          "url": "https://example.invalid/note/1003",
+          "nickname": null,
+          "offlineOnly": false
+        },
+        {
+          "key": "https://example.invalid/video/1001",
+          "kind": "work",
+          "url": "https://example.invalid/video/1001",
+          "nickname": null,
+          "offlineOnly": false
+        }
+      ],
+      "selection": {
+        "mode": "include",
+        "keys": [
+          "https://example.invalid/user/alpha",
+          "https://example.invalid/user/bravo",
+          "MS4wLjABAAAA_QA_OFFLINE_ALPHA",
+          "MS4wLjABAAAA_QA_OFFLINE_BRAVO",
+          "https://example.invalid/note/1003",
+          "https://example.invalid/video/1001"
+        ]
+      }
+    },
+    "importAssets": [
+      "common/comment-corpus.txt",
+      "common/msg-corpus.txt"
+    ],
+    "coverage": {
+      "acquisition": [
+        "来源任务模式复用已完成业务任务结果（source-task 绑定，筛选明确目标项）",
+        "手动/导入模式使用授权私有目标池或 链接 导入表",
+        "评论文案/私信文案语料必须由调用方授权提供；共享离线格式见 douyin/targets.adoc"
+      ],
+      "noPrep": false
+    },
+    "taskResultsUsed": [
+      {
+        "taskUid": "QA-OFFLINE-DY-KEYWORD-TASK",
+        "skillSlug": "dy-keyword",
+        "platform": "dy",
+        "observedAt": "2026-12-18T08:00:00Z"
+      },
+      {
+        "taskUid": "QA-OFFLINE-DY-AUTHOR-TASK",
+        "skillSlug": "dy-author",
+        "platform": "dy",
+        "observedAt": "2026-12-18T09:00:00Z"
+      },
+      {
+        "taskUid": "QA-OFFLINE-XHS-KEYWORD-TASK",
+        "skillSlug": "xhs-keyword",
+        "platform": "xhs",
+        "observedAt": "2026-12-18T10:00:00Z"
+      },
+      {
+        "taskUid": "QA-OFFLINE-SPH-POST-TASK",
+        "skillSlug": "sph-post",
+        "platform": "sph",
+        "observedAt": "2026-12-18T11:00:00Z"
+      }
+    ]
+  },
+  "bindings": {
+    "{$source.task}": {
+      "slot": "{$source.task}",
+      "kind": "source-task",
+      "required": true,
+      "value": {
+        "taskUid": "QA-OFFLINE-DY-AUTHOR-TASK",
+        "selection": {
+          "mode": "include",
+          "keys": [
+            "https://example.invalid/user/alpha",
+            "https://example.invalid/user/bravo",
+            "MS4wLjABAAAA_QA_OFFLINE_ALPHA",
+            "MS4wLjABAAAA_QA_OFFLINE_BRAVO",
+            "https://example.invalid/note/1003",
+            "https://example.invalid/video/1001"
+          ]
+        }
+      },
+      "status": "resolved",
+      "source": {
+        "type": "provided-input",
+        "path": "tests/e2e/data-prep/fixtures.ts",
+        "offlineOnly": true,
+        "detail": "离线内存合成任务结果夹具"
+      },
+      "selection": {
+        "rule": "已完成业务任务结果，选择明确目标条目",
+        "matched": 6,
+        "candidates": 6,
+        "selectedBy": "completed-task-result"
+      }
+    }
+  },
+  "files": [
+    {
+      "id": "asset:douyin/targets.adoc#authors-format",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\douyin\\examples.adoc",
+      "relativePath": "douyin/targets.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 3060,
+      "sha256": "cf93bd3e8567bce8321252cc7bcce4e6ac220a0ea68f4acfaa5a6f010627f820",
+      "usage": "offline-prototype",
+      "source": {
+        "type": "shared-asset",
+        "path": "douyin/targets.adoc",
+        "tag": "authors-format",
+        "offlineOnly": true,
+        "sha256": "cf93bd3e8567bce8321252cc7bcce4e6ac220a0ea68f4acfaa5a6f010627f820"
+      },
+      "offlineOnly": true,
+      "verified": true
+    },
+    {
+      "id": "asset:templates/link-import.xlsx",
+      "kind": "template",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\materials\\templates\\link-import.xlsx",
+      "relativePath": "templates/link-import.xlsx",
+      "scope": "shared-asset",
+      "format": "xlsx",
+      "size": 4849,
+      "sha256": "41bc3d499002879a498e5655a7db366e0cb3f98140645a4517ede4eca6e1e28f",
+      "columns": [
+        "链接"
+      ],
+      "usage": "template",
+      "source": {
+        "type": "shared-asset",
+        "path": "templates/link-import.xlsx",
+        "offlineOnly": false,
+        "sha256": "41bc3d499002879a498e5655a7db366e0cb3f98140645a4517ede4eca6e1e28f"
+      },
+      "offlineOnly": false,
+      "verified": true
+    },
+    {
+      "id": "asset:common/comment-corpus.txt",
+      "kind": "document",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\materials\\douyin-import\\text\\comment-corpus.txt",
+      "relativePath": "common/comment-corpus.txt",
+      "scope": "shared-asset",
+      "format": "txt",
+      "size": 185,
+      "sha256": "e0f4d20301931269c14b33f9d82b29ba98ebf2ed46d9d21b95d8228a1876bab0",
+      "usage": "copywriting",
+      "source": {
+        "type": "shared-asset",
+        "path": "common/comment-corpus.txt",
+        "offlineOnly": true,
+        "sha256": "e0f4d20301931269c14b33f9d82b29ba98ebf2ed46d9d21b95d8228a1876bab0"
+      },
+      "offlineOnly": true,
+      "verified": true
+    },
+    {
+      "id": "asset:common/msg-corpus.txt",
+      "kind": "document",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\materials\\douyin-import\\text\\msg-corpus.txt",
+      "relativePath": "common/msg-corpus.txt",
+      "scope": "shared-asset",
+      "format": "txt",
+      "size": 159,
+      "sha256": "2f267e90354103dd634b08566ed6ead919831ab18f0378edd9620ac85745c79e",
+      "usage": "copywriting",
+      "source": {
+        "type": "shared-asset",
+        "path": "common/msg-corpus.txt",
+        "offlineOnly": true,
+        "sha256": "2f267e90354103dd634b08566ed6ead919831ab18f0378edd9620ac85745c79e"
+      },
+      "offlineOnly": true,
+      "verified": true
+    }
+  ],
+  "sources": [
+    {
+      "type": "shared-asset",
+      "path": "douyin/targets.adoc",
+      "tag": "authors-format",
+      "offlineOnly": true,
+      "sha256": "cf93bd3e8567bce8321252cc7bcce4e6ac220a0ea68f4acfaa5a6f010627f820"
+    },
+    {
+      "type": "shared-asset",
+      "path": "templates/link-import.xlsx",
+      "offlineOnly": false,
+      "sha256": "41bc3d499002879a498e5655a7db366e0cb3f98140645a4517ede4eca6e1e28f"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/comment-corpus.txt",
+      "offlineOnly": true,
+      "sha256": "e0f4d20301931269c14b33f9d82b29ba98ebf2ed46d9d21b95d8228a1876bab0"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/msg-corpus.txt",
+      "offlineOnly": true,
+      "sha256": "2f267e90354103dd634b08566ed6ead919831ab18f0378edd9620ac85745c79e"
+    },
+    {
+      "type": "provided-input",
+      "path": "tests/e2e/data-prep/fixtures.ts",
+      "offlineOnly": true,
+      "detail": "离线内存合成任务结果夹具"
+    }
+  ],
+  "snapshots": [],
+  "missing": [],
+  "warnings": [],
+  "coverage": {
+    "acquisition": [
+      "来源任务模式复用已完成业务任务结果（source-task 绑定，筛选明确目标项）",
+      "手动/导入模式使用授权私有目标池或 链接 导入表",
+      "评论文案/私信文案语料必须由调用方授权提供；共享离线格式见 douyin/targets.adoc"
+    ],
+    "noPrep": false
+  }
+}

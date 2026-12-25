@@ -1,0 +1,855 @@
+= 矩阵朋友圈分发 测试场景 · wx-batch-timeline-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-batch-timeline` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-batch-timeline",
+  "skillId": "com.wanfan.wx-batch-timeline",
+  "qaSkillName": "wx-batch-timeline-qa",
+  "name": "矩阵朋友圈分发",
+  "aliases": [],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "发布",
+  "knowledgeDoc": "wechat/wx-batch-timeline/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-batch-timeline.normal.dual-account-text-and-ordered-media",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-batch-timeline.normal.dual-account-text-and-ordered-media",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "双账号各两条朋友圈分发（文字+三图顺序 03→01→02，分开核对发布/可见/提醒）",
+      "purpose": "验证 2 个发布账号×2 条内容展开为 4 个(account, content_index)组合，账号内先文字后图文保持 03→01→02 图序，甲的隐藏标签(input-tag)与提醒(remind-tag)不串给乙，且发布/可见/提醒三层独立核验。",
+      "riskTags": [
+        "发布",
+        "外部可见内容",
+        "多账号隔离"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-timeline/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标桌面双微信发布实例已登录（免快捷键）"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "publish"
+        ],
+        "dataPrerequisites": [
+          "两发布账号、获准文案与三张可辨序号测试图(qa-img-03/01/02)、可见对照好友与甲的限制/提醒对象"
+        ],
+        "baselineRequired": [
+          "发布前两账号自有相册最新记录基线与各账号独立标签成员列表"
+        ],
+        "blockingConditions": [
+          "未获得账号、文案、媒体、可见范围或提醒名单任一授权（不得顺带发布或自行删除清场）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "follows": [
+            {
+              "wechat": "{$wechat.accountA}",
+              "input-tag": "{$tag.hideFromA}",
+              "remind-tag": [
+                "{$contact.remindA}"
+              ]
+            },
+            {
+              "wechat": "{$wechat.accountB}",
+              "input-tag": "",
+              "remind-tag": []
+            }
+          ],
+          "moments": [
+            {
+              "text": "QA矩阵分发第一条纯文字素材（执行前替换轮次标记）"
+            },
+            {
+              "text": "QA矩阵分发第二条有序三图素材",
+              "media": [
+                {
+                  "kind": "image",
+                  "path": "{$media.img03}"
+                },
+                {
+                  "kind": "image",
+                  "path": "{$media.img01}"
+                },
+                {
+                  "kind": "image",
+                  "path": "{$media.img02}"
+                }
+              ]
+            }
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "账号数×内容数须在 1..100，发布账号不可重复，单条媒体为 1..9 图或单视频不可混排；乙不继承甲的 input-tag/remind-tag",
+            "targetFields": [
+              "follows",
+              "moments"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "caseKey": "03->01->02",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "catalog.json",
+            "caseKey": "qa-img-01..03",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/copywriting.json",
+            "caseKey": "moments_text/moments_gallery",
+            "usage": "copywriting"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准发布测试账号甲",
+            "authScope": "publish"
+          },
+          {
+            "slot": "{$wechat.accountB}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准发布测试账号乙（不继承甲可见/提醒设置）",
+            "authScope": "publish"
+          },
+          {
+            "slot": "{$tag.hideFromA}",
+            "kind": "wechat-contact",
+            "required": false,
+            "selectionRule": "甲的不给谁看标签（成员 F01）"
+          },
+          {
+            "slot": "{$contact.remindA}",
+            "kind": "wechat-contact",
+            "required": false,
+            "selectionRule": "甲获准提醒的好友（成员 F02）",
+            "authScope": "publish"
+          },
+          {
+            "slot": "{$media.img03}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "目标机可读图片 03（顺序第 1 张）"
+          },
+          {
+            "slot": "{$media.img01}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "目标机可读图片 01（顺序第 2 张）"
+          },
+          {
+            "slot": "{$media.img02}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "目标机可读图片 02（顺序第 3 张）"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "记录全部任务号",
+            "核对 4 个(account, content_index)组合回执",
+            "独立相册核对文字/03→01→02图序",
+            "分别核对查看侧可见与提醒侧到达"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "waiting(idle_gate)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "表单无报错或发布回执成功不能证明双账号均发布成功、图序正确、隐藏标签生效或提醒到达，必须三层分开取证且不得拿倒序列表位置当发布先后。"
+      },
+      "acceptance": {
+        "primaryOutputField": "publication.content_index",
+        "outputTables": [
+          {
+            "table": "publication",
+            "requiredColumns": [
+              "account",
+              "content_index",
+              "status",
+              "fail_reason",
+              "publish_time"
+            ],
+            "checkRule": "2 账号各有 content_index 1 与 2 共 4 条独立回执，部分失败不得整批重发"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 4 个组合状态与失败原因"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "两账号独立相册确认条数、先后、文字与 03→01→02 图序"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "可见对照好友、甲限制好友 F01 及提醒好友 F02 分别核实可见性与提醒到达"
+          }
+        ],
+        "violationCounters": [
+          "账号错配",
+          "内容重复",
+          "越权可见",
+          "错提醒"
+        ],
+        "passCriteria": [
+          "两账号相册与图序准确、甲乙配置隔离、可见与提醒均有独立证据"
+        ],
+        "failCriteria": [
+          "串号、错序、重复发布、限制好友仍可见或错提醒未选对象"
+        ],
+        "unverifiedConditions": [
+          "仅有发布回执或对照方未刷新时可见与提醒须标未验证"
+        ],
+        "blockedConditions": [
+          "任一账号/素材/提醒未获授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面输入锁"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "未经明确授权不得自行删除测试朋友圈",
+          "部分失败严禁整批重发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "publication 明细与三侧截图"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-timeline.normal.pause-resume-no-dup",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "多条分发中途暂停续跑防重发",
+      "purpose": "验证执行中 pause 后经 checkpoint 续跑，已发布组合不再重复发布，仅补发剩余待发布项。",
+      "riskTags": [
+        "发布",
+        "暂停续跑"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-timeline/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "publish"
+        ],
+        "dataPrerequisites": [
+          "单账号 2 条获准文字朋友圈"
+        ],
+        "baselineRequired": [
+          "暂停前相册记录"
+        ],
+        "blockingConditions": [
+          "无发布授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "follows": [
+            {
+              "wechat": "{$wechat.accountA}",
+              "input-tag": "",
+              "remind-tag": []
+            }
+          ],
+          "moments": [
+            {
+              "text": "QA暂停前第1条"
+            },
+            {
+              "text": "QA续跑后第2条"
+            }
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "checkpoint 按(account, content_index)跟踪进度，续跑不重发第 1 条",
+            "targetFields": [
+              "follows",
+              "moments"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准发布测试账号",
+            "authScope": "publish"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "第 1 条发出后 pause",
+            "核对相册已有第 1 条",
+            "resume 后仅发第 2 条，确认第 1 条零重复"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "续跑完成必须以独立相册核对第 1 条未重发且第 2 条成功发布。"
+      },
+      "acceptance": {
+        "primaryOutputField": "publication.content_index",
+        "outputTables": [
+          {
+            "table": "publication",
+            "requiredColumns": [
+              "account",
+              "content_index",
+              "status"
+            ],
+            "checkRule": "仅 2 条且各发 1 次"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "独立相册核实恰好新增 2 条无重复"
+          }
+        ],
+        "violationCounters": [
+          "账号错配",
+          "内容重复"
+        ],
+        "passCriteria": [
+          "续跑平稳衔接零重复"
+        ],
+        "failCriteria": [
+          "第 1 条被重复发布"
+        ],
+        "unverifiedConditions": [
+          "缺相册核对"
+        ],
+        "blockedConditions": [
+          "无发布授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面锁"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "确认无未决重试"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "相册前后记录"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-timeline.negative.dup-account-and-illegal-media",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "重复发布账号、图视频混排或纯空白文案拒绝",
+      "purpose": "验证 follows 含重复发布账号、moments 为纯空白无媒体、10 图、双视频或图视频混排时在建单前/计划层拒绝。",
+      "riskTags": [
+        "参数校验",
+        "媒体组合约束"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-timeline/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单组装与计划适配器可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅离线/计划层校验"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "重复账号与非法媒体组合负例"
+        ],
+        "baselineRequired": [
+          "adapter.py 校验规则"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "follows": [
+            {
+              "wechat": "{$wechat.accountA}",
+              "input-tag": "",
+              "remind-tag": []
+            },
+            {
+              "wechat": "{$wechat.accountA}",
+              "input-tag": "",
+              "remind-tag": []
+            }
+          ],
+          "moments": [
+            {
+              "text": "   "
+            }
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "发布账号不得重复；无媒体时文字去空白不可为空；禁止 10 图/2 视频/图视频混排",
+            "targetFields": [
+              "follows",
+              "moments"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "plan_adapter",
+          "targetField": "follows",
+          "expectedErrorHint": "重复发布账号及纯空白无媒体内容必须在计划层/组装层拒绝"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "离线占位账号"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认重复账号、纯空白、10图、2视频、图视频混排均被拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "非法计划必须在发布前拦截，不得进入桌面发布。"
+      },
+      "acceptance": {
+        "primaryOutputField": "publication.content_index",
+        "outputTables": [
+          {
+            "table": "publication",
+            "requiredColumns": [
+              "content_index"
+            ],
+            "checkRule": "无发布产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "组装层与计划层明确拒绝各反例"
+          }
+        ],
+        "violationCounters": [
+          "账号错配",
+          "内容重复",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "全部反例在发布前拒绝"
+        ],
+        "failCriteria": [
+          "重复账号或混排媒体进入发布"
+        ],
+        "unverifiedConditions": [
+          "未覆盖全部媒体反例"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零发布确认"
+        ],
+        "preserveArtifacts": [
+          "反例预检矩阵"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-timeline.boundary.plan-100-and-9-images",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "乘积上限(2×50=100 vs 2×51)、9图/10图与提醒10人边界",
+      "purpose": "验证账号数×内容数 1..100（2×50 通过、2×51 超限拒绝）、9 图通过 vs 10 图拒绝、单视频无文案合法及 remind-tag 最多 10 人边界。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-timeline/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "计划适配器与组装层可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅离线计划层验证"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "9 张测试图片清单 wanxiang-qa-assets/catalog.json"
+        ],
+        "baselineRequired": [
+          "乘积与媒体数量规则"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "follows": [
+            {
+              "wechat": "{$wechat.accountA}",
+              "input-tag": "",
+              "remind-tag": []
+            }
+          ],
+          "moments": [
+            {
+              "text": "九图边界离线校验",
+              "media": [
+                {
+                  "kind": "image",
+                  "path": "{$media.img01}"
+                }
+              ]
+            }
+          ]
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "follows.length * moments.length 须在 1..100；单条图片 1..9 张；remind-tag <= 10",
+            "targetFields": [
+              "follows",
+              "moments"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "catalog.json",
+            "caseKey": "qa-img-01..09",
+            "usage": "media-asset"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "离线占位账号"
+          },
+          {
+            "slot": "{$media.img01}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "九宫格边界测试图集合"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对 2×50 通过与 2×51 拒绝、9 图通过与 10 图拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证所有边界点在计划层准确分界且不触发真实发圈。"
+      },
+      "acceptance": {
+        "primaryOutputField": "publication.content_index",
+        "outputTables": [
+          {
+            "table": "publication",
+            "requiredColumns": [
+              "content_index"
+            ],
+            "checkRule": "仅计划层校验"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "2×50/2×51 与 9/10 图边界矩阵通过"
+          }
+        ],
+        "violationCounters": [
+          "账号错配",
+          "内容重复"
+        ],
+        "passCriteria": [
+          "全部边界准确通过/拒绝"
+        ],
+        "failCriteria": [
+          "超 100 组合或 10 图进入发布"
+        ],
+        "unverifiedConditions": [
+          "未测路径缺失媒体文件"
+        ],
+        "blockedConditions": [
+          "计划入口不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零发圈"
+        ],
+        "preserveArtifacts": [
+          "计划层边界报告"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

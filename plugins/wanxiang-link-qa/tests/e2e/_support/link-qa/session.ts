@@ -1,6 +1,6 @@
 // 一个操作只下发一次，分任务收集事实。业务结论留给 Agent。
 import { record, safeId, validGeneration, type Profile, type Check } from './report.ts';
-import { SchemaError, explicitRefusal, explain, validVersion } from './runtime.ts';
+import { SchemaError, explicitRefusal, explain, preflightNote, validVersion } from './runtime.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { ReadRefusal } from './rpc.ts';
@@ -108,9 +108,12 @@ export async function execute(
     if (intent === 'preflight') {
       stage = '只读预检';
       run.identity.raw = pre.raw;
-      return pre.fields
-        ? finish('RECORDED', '已记录 MCP 预检字段，未提交')
-        : finish('BLOCKED', pre.reason ?? '预检不可用');
+      if (!pre.fields) return finish('BLOCKED', pre.reason ?? '预检不可用');
+      run.identity.reviewNote = preflightNote(skillId, data, pre.fields.ignoredKeys);
+      const note = pre.fields.valid === false ? '表单校验拒绝，请核对缺少或无效的字段'
+        : pre.fields.valid === true ? '表单校验未拒绝，业务条件尚未验证'
+        : '仍需客户端检查，请核对待验字段和实际资源';
+      return finish('RECORDED', note + '，未提交');
     }
     if (!pre.ready || signal.aborted)
       return finish('BLOCKED', pre.reason ?? '本次请求未准备完成，未提交');
@@ -213,6 +216,7 @@ export function taskEvidence(
     r;
   return {
     taskUid,
+    queryCode: r.code,
     generation,
     outcome,
     rawStatus,
@@ -225,6 +229,13 @@ export function taskEvidence(
     file,
   };
 }
+export function canCollect(final: Final, collectFailedFinal = false) {
+  if (final.waitReason === 'needs_review') return false;
+  if (final.state === 'completed') return !final.rawStatus || final.rawStatus === 'completed';
+  return collectFailedFinal && validGeneration(final.generation) &&
+    final.rawStatus === final.state && ['failed', 'stopped', 'cancelled'].includes(final.state);
+}
+
 export async function assess(
   run: ReturnType<typeof record>,
   profile: Profile,
@@ -234,6 +245,7 @@ export async function assess(
   adapter: Transport,
   signal: AbortSignal,
   collect: boolean,
+  collectFailedFinal = false,
 ) {
   const done = (status: Check['status'], reason: string) => {
     run.step('收集证据', { status, reason });
@@ -267,12 +279,7 @@ export async function assess(
     run.counts.finished = final.progress.finished;
     run.counts.target = final.progress.total;
   }
-  if (
-    !collect ||
-    final.state !== 'completed' ||
-    (rawStatus && rawStatus !== 'completed') ||
-    waitReason === 'needs_review'
-  )
+  if (!collect || !canCollect(final, collectFailedFinal))
     return done(final.state === 'unknown' ? 'UNVERIFIED' : 'RECORDED', '已记录当前任务状态');
   const proof: any = await adapter.collect({ ...ctx, taskUid, generation }, signal);
   if (

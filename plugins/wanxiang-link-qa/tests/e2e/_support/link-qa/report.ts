@@ -1,8 +1,8 @@
-// 只允许固定的判定文案和非敏感统计进入报告，绝不展开原始回执、异常、账号或文件内容。
+// 回执按既有字段记录，业务明细和复核证据保留原值。
 import { existsSync, mkdirSync, realpathSync, readFileSync, writeFileSync } from 'node:fs';
 import { hostname, homedir } from 'node:os';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
 export type Verdict = 'RECORDED' | 'PASS' | 'FAIL' | 'BLOCKED' | 'UNVERIFIED';
 export type Mode =
@@ -101,6 +101,7 @@ export function record(profile: Profile, mode: Mode) {
     evidence?: unknown;
     tasks?: TaskEvidence[];
     expectedError?: string;
+    reviewNote?: string;
     host?: string;
     accountContext?: string;
     version?: string;
@@ -115,6 +116,10 @@ export function record(profile: Profile, mode: Mode) {
     code?: string;
     outcome?: string;
     validation?: {
+      scope?: 'marketForm';
+      status?: 'valid' | 'invalid' | 'needs_client_check';
+      declaredKeys?: string[];
+      providedKeys?: string[];
       valid: boolean | null;
       missingKeys: string[];
       invalidKeys: string[];
@@ -207,6 +212,8 @@ export type TaskEvidence = {
   expectedGeneration?: number;
   taskUid: string;
   generation?: number;
+  resultFilter?: 'kept' | 'duplicates' | 'all';
+  queryCode?: string;
   outcome?: string;
   rawStatus?: string;
   waitReason?: string;
@@ -217,19 +224,6 @@ export type TaskEvidence = {
   file?: string;
   status: Verdict;
 };
-const salt = randomUUID();
-function mask(value: string) {
-  return value
-    .replace(
-      /(bearer\s+|(?:password|token|secret|cookie|api[_-]?key)\s*[:=]\s*)[^\s,;]+/gi,
-      '$1***',
-    )
-    .replace(
-      /https?:\/\/[^\s]+|[\w.+-]+@[\w.-]+\.\w+|wxid_[\w-]+|(?<!\d)1[3-9]\d{9}(?!\d)/gi,
-      '[已脱敏]',
-    );
-}
-// 状态和错误保留原值，敏感内容除外。业务行的文本用同次可比的匿名标记代替。
 export function rawReply(r: any) {
   const fields = [
     'ok',
@@ -270,39 +264,16 @@ export function rawReply(r: any) {
     'truncatedKeys',
     'uncertainIntegerKeys',
   ];
-  const clean = (v: any): unknown =>
-    typeof v === 'string'
-      ? mask(v)
-      : Array.isArray(v)
-        ? v.map(clean)
-        : v && typeof v === 'object'
-          ? pick(v)
-          : v;
+  function selectValue(v: unknown): unknown {
+    if (Array.isArray(v)) return v.map(selectValue);
+    return v && typeof v === 'object' ? pick(v) : v;
+  }
   function pick(o: any): Record<string, unknown> {
     return Object.fromEntries(
-      fields.filter((k) => o?.[k] !== undefined).map((k) => [k, clean(o[k])]),
+      fields.filter((k) => o?.[k] !== undefined).map((k) => [k, selectValue(o[k])]),
     );
   }
   return { ...pick(r), ...(r?.data ? { data: pick(r.data) } : {}) };
-}
-export function redactRows(value: any, key = ''): unknown {
-  if (Array.isArray(value)) return value.map((v) => redactRows(v, key));
-  if (value && typeof value === 'object')
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactRows(v, k)]));
-  if (value == null || typeof value === 'boolean') return value;
-  if (
-    typeof value === 'number' &&
-    !/phone|mobile|wechat|account|uid|(^|_)id$/i.test(key) &&
-    !/^\d{11}$/.test(String(value))
-  )
-    return value;
-  if (
-    typeof value === 'string' &&
-    /^(status|state|kind|code|type|round)$/i.test(key) &&
-    safeId(value)
-  )
-    return value;
-  return '#' + createHmac('sha256', salt).update(String(value)).digest('hex').slice(0, 16);
 }
 export function inspectEvidence(
   p: Profile,
@@ -329,10 +300,10 @@ export function inspectEvidence(
     r.step('指定报告复核', { status: 'UNVERIFIED', reason: '证据目标、版本或代次不明，未关联' });
   } else {
     r.identity.version = e.version;
-    r.identity.evidence = redactRows(e);
+    r.identity.evidence = e;
     r.step('指定报告复核', {
       status: 'RECORDED',
-      reason: '已提取指定轮次的脱敏证据，交由 Agent 分析',
+      reason: '已提取指定轮次的证据，交由 Agent 分析',
     });
   }
   return r.result();

@@ -1,0 +1,1036 @@
+= 存量客户激活 测试场景 · wxcontacts-db-msg-qa
+
+唯一事实源：本文件定义 `com.wanfan.wechat-msg-sender` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wxcontacts-db-msg",
+  "skillId": "com.wanfan.wechat-msg-sender",
+  "qaSkillName": "wxcontacts-db-msg-qa",
+  "name": "存量客户激活",
+  "aliases": [
+    "微信批量发消息",
+    "存量客户群发激活"
+  ],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "消息",
+  "knowledgeDoc": "wechat/wxcontacts-db-msg/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wxcontacts-db-msg.normal.single-mode-ordered-messages",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": true,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wxcontacts-db-msg.normal.single-mode-ordered-messages",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "单人模式顺序发送两段合成消息（retries=0 防重发、隐藏批量字段省略、收发双端独立取证）",
+      "purpose": "验证 single_mode=true 且显式指定唯一白名单接收人 single_wechat_id 与 2 段 single_messages（retries=0）时，批量模式字段全部省略，消息严格按序发往唯一目标，不串发、不重发，并分开核对发送端本地库、导出文档与接收端收件结果。",
+      "riskTags": [
+        "消息外发",
+        "防串发防重发",
+        "收发双端分离取证"
+      ],
+      "kbRefs": [
+        "wechat/wxcontacts-db-msg/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标 Windows 桌面与已登录测试微信客户端",
+          "已获白名单测试好友发消息授权"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "独占微信桌面窗口与输入锁，发送过程禁止人工切换会话"
+          }
+        ],
+        "authScopes": [
+          "message-send"
+        ],
+        "dataPrerequisites": [
+          "1 名白名单测试好友及 1 名未入选对照好友（验证零串发）"
+        ],
+        "baselineRequired": [
+          "发送前记录白名单好友与对照好友双方聊天记录最新消息"
+        ],
+        "blockingConditions": [
+          "未获目标测试好友外发授权",
+          "桌面微信存在其他自动化争抢焦点"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "single_mode": true,
+          "single_wechat_id": "{$contact.whiteA}",
+          "single_messages": [
+            {
+              "type": "text",
+              "text": "测试单人激活消息第一段"
+            },
+            {
+              "type": "text",
+              "text": "测试单人激活消息第二段"
+            }
+          ],
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "delay": 2.5,
+          "retries": 0,
+          "timeout_minutes": 0,
+          "check_friend_status": true,
+          "include_wework": false,
+          "include_chatrooms": false,
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "xlsx",
+          "custom_messages",
+          "append_messages",
+          "single_remark",
+          "single_nickname",
+          "single_message"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "single_mode=true 时批量字段 xlsx / custom_messages / append_messages 隐藏且不得提交，且至少填一项单人标识与非空 single_messages",
+            "whenField": "single_mode",
+            "whenValues": [
+              true
+            ],
+            "targetFields": [
+              "single_wechat_id",
+              "single_messages"
+            ],
+            "forbiddenFields": [
+              "xlsx",
+              "custom_messages",
+              "append_messages"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/copywriting.json",
+            "usage": "copywriting"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已获发消息授权的测试微信账号",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$contact.whiteA}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "白名单测试好友微信号（正常双向好友状态）",
+            "controlGroups": [
+              "目标接收人",
+              "未入选对照好友"
+            ],
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "本轮独立输出目录",
+            "authScope": "message-send"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认载荷不含批量字段且 retries=0",
+            "分别核对 message 表、导出结果文档、发送端本地库与接收端实收消息"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须分开核对发送端本地库与接收端是否按序收到 2 段且零串发/零重复，不能仅凭任务 completed 或 message 表判通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "message.sent_count",
+        "outputTables": [
+          {
+            "table": "message",
+            "requiredColumns": [
+              "account",
+              "wechat_id",
+              "nick_name",
+              "friend_status",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "仅 1 条目标记录，sent_count=2 且 status 成功。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "成功人数=1"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "发送端仅向目标白名单好友按序发出 2 段文本，无重发"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端完整按序收到 2 段文本"
+          },
+          {
+            "layer": "exported-document",
+            "required": true,
+            "assertion": "导出回执文档与 message 表一致"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未入选对照好友零收到消息"
+          }
+        ],
+        "violationCounters": [
+          "串发",
+          "重复发送"
+        ],
+        "passCriteria": [
+          "仅目标好友按序收到 2 段消息、零串发零重发、导出与表一致"
+        ],
+        "failCriteria": [
+          "串发给其他好友",
+          "重复发出超过 2 段或顺序错乱",
+          "表报成功但实际未发出"
+        ],
+        "unverifiedConditions": [
+          "仅有发送端或仅看结果表，缺少接收端核对时须明确标明接收端未验证"
+        ],
+        "blockedConditions": [
+          "未获白名单外发授权或桌面微信不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认发送结束后无重试补发动作"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "message/summary 表",
+          "导出文档",
+          "收发双端核对记录"
+        ]
+      }
+    },
+    {
+      "id": "wxcontacts-db-msg.normal.batch-row-fallback-append-pause",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "批量工作簿四向消息真值表（行消息/空行兜底/非空追加/空行跳过）与暂停续跑防重",
+      "purpose": "验证 single_mode=false 批量发送时：行内有消息发送“行消息+追加”、行内无消息但存在兜底时发送“兜底+追加”、空行无兜底时仅凭 append_messages 绝不兜底抢救（跳过该行），并在批量中途暂停后基于断点续跑绝不对已发好友重复发送；同时留意预检中 custom_messages 依赖派生键 xlsx_missing_msg_col 的 ignoredKeys 陷阱。",
+      "riskTags": [
+        "四向消息真值表",
+        "暂停续跑防重",
+        "派生条件键陷阱"
+      ],
+      "kbRefs": [
+        "wechat/wxcontacts-db-msg/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立测试机与 >=3 名获准批量接收测试消息的白名单好友"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "独占微信桌面窗口"
+          }
+        ],
+        "authScopes": [
+          "message-send"
+        ],
+        "dataPrerequisites": [
+          "基于素材仓 message-full.xlsx / message-fallback.xlsx 映射白名单测试好友，覆盖行消息、空行兜底与跳过对照"
+        ],
+        "baselineRequired": [
+          "记录每位白名单好友与非名单对照好友的聊天基线"
+        ],
+        "blockingConditions": [
+          "未获全部名单好友发消息授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "single_mode": false,
+          "xlsx": "{$file.messageFallback}",
+          "custom_messages": [
+            {
+              "type": "text",
+              "text": "测试兜底消息"
+            }
+          ],
+          "append_messages": [
+            {
+              "type": "text",
+              "text": "测试非空追加尾段"
+            }
+          ],
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "delay": 2.5,
+          "retries": 0,
+          "timeout_minutes": 10,
+          "check_friend_status": true,
+          "include_wework": false,
+          "include_chatrooms": false,
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "single_wechat_id",
+          "single_remark",
+          "single_nickname",
+          "single_messages",
+          "single_message"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "derived-from-file",
+            "description": "custom_messages 由工作簿是否缺消息列派生条件键 xlsx_missing_msg_col=\"1\" 控制可见（直调预检若无派生键可能报 ignoredKeys，须以文件实际列结构为准）",
+            "whenField": "xlsx_missing_msg_col",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "custom_messages"
+            ]
+          },
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "single_mode=false 时所有 single_* 字段隐藏不提交；append_messages 仅追加在已有主体消息后，不可单独把无消息行变成可发送",
+            "whenField": "single_mode",
+            "whenValues": [
+              false
+            ],
+            "targetFields": [
+              "xlsx",
+              "append_messages"
+            ],
+            "forbiddenFields": [
+              "single_wechat_id",
+              "single_remark",
+              "single_nickname",
+              "single_messages"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/message-fallback.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/message.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权批量测试账号",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$file.messageFallback}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "将 message-fallback.xlsx 样本结构替换为白名单测试好友后生成的工作簿",
+            "controlGroups": [
+              "行消息+追加",
+              "兜底+追加",
+              "无消息跳过对照"
+            ],
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "独立输出目录",
+            "authScope": "message-send"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "首名好友发完后触发暂停，确认进入 paused 且不继续下发",
+            "恢复执行后确认首名好友零重复发送，剩余好友按四向真值表完成",
+            "核对导出文档、发送端与接收端逐人一致"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须逐人核对四向消息组合内容、空行跳过及暂停续跑零重复发送，绝不以 completed 判通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "message.sent_count",
+        "outputTables": [
+          {
+            "table": "message",
+            "requiredColumns": [
+              "account",
+              "wechat_id",
+              "friend_status",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "有主体消息行均含对应追加段数，无主体消息行跳过且 sent_count=0，无任何好友出现重复发送。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "成功/跳过统计与逐行明细一致"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "每人收到精确组合文案且断点续跑后首人无重发"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端确认文案顺序、兜底与追加正确"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "仅配 append 无主消息者及名单外好友零收到消息"
+          }
+        ],
+        "violationCounters": [
+          "串发",
+          "重复发送",
+          "追加误救空行"
+        ],
+        "passCriteria": [
+          "四向真值表完全吻合、暂停续跑零重复、收发双端一致"
+        ],
+        "failCriteria": [
+          "续跑重发已发好友",
+          "append_messages 单独向无消息行发送",
+          "发生串发"
+        ],
+        "unverifiedConditions": [
+          "未发生中途暂停或缺少接收端核对"
+        ],
+        "blockedConditions": [
+          "白名单好友不足 3 人或缺少外发授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认批量任务彻底结束无续发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "暂停恢复日志",
+          "message/summary 表",
+          "导出文档"
+        ]
+      }
+    },
+    {
+      "id": "wxcontacts-db-msg.negative.all-empty-or-missing-recipient-or-mode-mix",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "全批无消息内容（message-no-content.xlsx）、单人缺接收人或单/批量混传拦截",
+      "purpose": "验证待发工作簿所有行均无消息内容且无兜底（message-no-content.xlsx，即使有 append_messages）时被整批拒绝，而非静默完成；另覆盖单人模式缺少任何接收标识或混传批量字段的拦截。",
+      "riskTags": [
+        "整批空内容拦截",
+        "模式互斥",
+        "零外发"
+      ],
+      "kbRefs": [
+        "wechat/wxcontacts-db-msg/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持提交与工作簿预检环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅验证拦截，不触发实际外发"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备素材仓 wechat/negative/message-no-content.xlsx"
+        ],
+        "baselineRequired": [
+          "确认校验前零待发消息"
+        ],
+        "blockingConditions": [
+          "无"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "single_mode": false,
+          "xlsx": "{$file.messageNoContent}",
+          "append_messages": [
+            {
+              "type": "text",
+              "text": "仅追加不应救活整批空消息"
+            }
+          ],
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "delay": 2.5,
+          "retries": 0
+        },
+        "omittedKeys": [
+          "custom_messages",
+          "single_wechat_id",
+          "single_remark",
+          "single_nickname",
+          "single_messages"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "derived-from-file",
+            "description": "待发送行全部既无行内消息又无 custom_messages 时，即使提供 append_messages 也必须整批拒绝（区分单行跳过与整批无内容）",
+            "targetFields": [
+              "xlsx",
+              "custom_messages",
+              "append_messages"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "plan_adapter",
+          "targetField": "xlsx",
+          "expectedErrorHint": "待发送名单全部缺少有效消息内容（append_messages 不能替代主体消息）"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/negative/message-no-content.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "只读测试账号",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$file.messageNoContent}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "素材仓 wechat/negative/message-no-content.xlsx 工作簿",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认整批空内容工作簿被拒绝而非只发 append_messages",
+            "另测 single_mode=true 缺接收人被拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "整批无有效主体消息必须明确拦截，若只发了追加文本或静默 completed 均属缺陷。"
+      },
+      "acceptance": {
+        "primaryOutputField": "message.sent_count",
+        "outputTables": [
+          {
+            "table": "message",
+            "requiredColumns": [
+              "wechat_id",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "不应发出任何消息（sent_count=0）"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "收到整批缺少消息内容的明确错误"
+          },
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "本地确认 0 条消息发出"
+          }
+        ],
+        "violationCounters": [
+          "串发",
+          "重复发送",
+          "追加误救空行"
+        ],
+        "passCriteria": [
+          "整批空内容及缺接收人组合均被明确拒绝，零消息发出"
+        ],
+        "failCriteria": [
+          "把 append_messages 当主消息发给空内容名单",
+          "缺少接收人仍受理"
+        ],
+        "unverifiedConditions": [
+          "未同步检查发送端确实零外发"
+        ],
+        "blockedConditions": [
+          "样本工作簿不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无外发与无残留任务"
+        ],
+        "preserveArtifacts": [
+          "拒绝回执"
+        ]
+      }
+    },
+    {
+      "id": "wxcontacts-db-msg.boundary.timeout-480-and-media-order",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "边界参数（timeout_minutes 0/480、delay=0、retries=0）与文+图+文三段媒体严格保序",
+      "purpose": "验证 timeout_minutes 下界 0（不限超时）与上界 480（481 拒绝）、delay=0、retries=0 的边界合法性，以及单人模式下“首段文本 -> 本地测试图片 -> 尾段文本”三段混合媒体的严格发送顺序。",
+      "riskTags": [
+        "混合媒体顺序",
+        "超时上限480",
+        "零延迟边界"
+      ],
+      "kbRefs": [
+        "wechat/wxcontacts-db-msg/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立测试机与白名单测试好友",
+          "共享资产仓 media/images 测试图片就绪"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "独占微信桌面"
+          }
+        ],
+        "authScopes": [
+          "message-send"
+        ],
+        "dataPrerequisites": [
+          "准备首段文本、wanxiang-qa-assets/media/images/qa-img-01.png 与尾段文本，另备 timeout_minutes=481 越界对照"
+        ],
+        "baselineRequired": [
+          "记录目标好友发送前聊天记录"
+        ],
+        "blockingConditions": [
+          "未获测试好友发消息授权或图片素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "single_mode": true,
+          "single_wechat_id": "{$contact.whiteA}",
+          "single_messages": [
+            {
+              "type": "text",
+              "text": "三段顺序校验-首段文本"
+            },
+            {
+              "type": "image",
+              "path": "{$media.qaImg01}"
+            },
+            {
+              "type": "text",
+              "text": "三段顺序校验-尾段文本"
+            }
+          ],
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "delay": 0,
+          "retries": 0,
+          "timeout_minutes": 480,
+          "check_friend_status": true,
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "xlsx",
+          "custom_messages",
+          "append_messages",
+          "single_remark",
+          "single_nickname",
+          "single_message"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "ordering-constraint",
+            "description": "single_messages 中图文混排必须严格保持 文本->图片->文本 顺序发送；timeout_minutes 合法范围 0..480（481 须拒绝）",
+            "targetFields": [
+              "single_messages",
+              "timeout_minutes",
+              "delay",
+              "retries"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "catalog.json",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "media/images/qa-img-01.png",
+            "usage": "media-asset"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/copywriting.json",
+            "usage": "copywriting"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权测试账号",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$contact.whiteA}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "白名单测试好友微信号",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$media.qaImg01}",
+            "kind": "media-file",
+            "required": true,
+            "selectionRule": "运行时解析 wanxiang-qa-assets/media/images/qa-img-01.png 的绝对路径（不在场景中写死本机路径）",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "独立输出目录",
+            "authScope": "message-send"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认 timeout_minutes=480、delay=0、retries=0 顺利受理执行",
+            "核对收发双端严格呈现 文本->图片->文本 三段顺序",
+            "对照验证 timeout_minutes=481 被提交层拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对图文混排严格按 文本->图片->文本 顺序送达且图片可读，以及 timeout_minutes=481 越界被拒。"
+      },
+      "acceptance": {
+        "primaryOutputField": "message.sent_count",
+        "outputTables": [
+          {
+            "table": "message",
+            "requiredColumns": [
+              "wechat_id",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "sent_count=3 且状态成功"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "发送端严格按 首段文本 -> 图片 -> 尾段文本 顺序发出"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端收到完整三段且图片可正常预览、顺序无颠倒"
+          },
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "timeout_minutes=481 越界对照被拒绝"
+          }
+        ],
+        "violationCounters": [
+          "串发",
+          "重复发送",
+          "媒体顺序错乱"
+        ],
+        "passCriteria": [
+          "边界值通过、三段图文严格保序送达、481 越界被拒"
+        ],
+        "failCriteria": [
+          "图片与文字顺序错乱或图片丢发",
+          "timeout_minutes=481 未拦截"
+        ],
+        "unverifiedConditions": [
+          "缺少接收端顺序截证"
+        ],
+        "blockedConditions": [
+          "缺少外发授权或图片句柄不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认无重复媒体发送"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "message 表",
+          "三段顺序核对记录",
+          "481 越界拒绝对照"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

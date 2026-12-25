@@ -1,0 +1,1868 @@
+= AI客服助手 测试场景 · wx-kefu-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-kefu` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-kefu",
+  "skillId": "com.wanfan.wx-kefu",
+  "qaSkillName": "wx-kefu-qa",
+  "name": "AI客服助手",
+  "aliases": [
+    "微信AI客服",
+    "微信客服值守"
+  ],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "消息",
+  "knowledgeDoc": "wechat/wx-kefu/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-kefu.normal.observe-only-zero-send",
+  "runtimeProfile": {
+    "supportsPause": false,
+    "supportsCheckpoint": false,
+    "supportSchedule": false,
+    "supportsWatch": true,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "continuous-watch",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-kefu.normal.observe-only-zero-send",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "只观察模式单轮扫描未回复会话并确保零外发（显式关闭默认开启的自动回复与问候）",
+      "purpose": "验证在显式设置 enable_auto_reply=false、enable_greeting=false、watch_mode=false 且省略 reply 时，技能仅执行 checks=1 单轮会话检测并输出 session.message_ref，防止因默认开启自动回复/问候导致静默外发，确认实际零外发且无跨会话发送。",
+      "riskTags": [
+        "消息外发防误触",
+        "开关默认开启防护",
+        "只观察基线"
+      ],
+      "kbRefs": [
+        "wechat/wx-kefu/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标 Windows 桌面与已登录测试微信客户端",
+          "测试账号存在待观察的合成测试会话"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "已登录测试微信桌面会话，仅授权只读观察，严禁向真实客户发送消息"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备符合 wx-dialog 样本的测试会话与消息游标"
+        ],
+        "baselineRequired": [
+          "运行前记录目标会话最新 message_ref 及发送端消息数基线"
+        ],
+        "blockingConditions": [
+          "未显式关闭 enable_auto_reply 与 enable_greeting 却以只观察模式执行",
+          "无法确认目标会话属于测试白名单"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "watch_mode": false,
+          "checks": 1,
+          "enable_auto_reply": false,
+          "enable_greeting": false,
+          "detection_interval_seconds": 10,
+          "delay": 2.5
+        },
+        "omittedKeys": [
+          "since",
+          "reply",
+          "enable_knowledge_base",
+          "system_persona",
+          "knowledge_base_name",
+          "custom_rules",
+          "fallback_reply",
+          "enable_remark_filter",
+          "remark_filter",
+          "enable_label_filter",
+          "label_filter",
+          "include_chatrooms",
+          "greeting_messages"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "switch-default-guard",
+            "description": "enable_auto_reply 与 enable_greeting 清单默认均为 true；只观察基线必须显式传 false，且不得携带 reply",
+            "targetFields": [
+              "enable_auto_reply",
+              "enable_greeting",
+              "reply"
+            ]
+          },
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "关闭 enable_auto_reply 与 enable_greeting 后，其下属规则/知识库/问候语子字段处于隐藏状态，提交时不得携带",
+            "whenField": "enable_auto_reply",
+            "whenValues": [
+              false
+            ],
+            "targetFields": [
+              "enable_auto_reply"
+            ],
+            "forbiddenFields": [
+              "enable_knowledge_base",
+              "knowledge_base_name",
+              "custom_rules",
+              "fallback_reply",
+              "greeting_messages"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权只读观察的测试微信账号",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "提交前核对 enable_auto_reply=false、enable_greeting=false、reply 缺省",
+            "任务终态后核对 session.message_ref、reply 表及 summary.sent_count=0",
+            "核对发送端本地会话记录确认零外发"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须独立核对本地发送端确实零外发且无关闭开关后仍发送的现象，不能仅因 completed 判定通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "session.message_ref",
+        "outputTables": [
+          {
+            "table": "session",
+            "requiredColumns": [
+              "account",
+              "username",
+              "wechat_id",
+              "nick_name",
+              "message_ref",
+              "latest_type",
+              "latest_time",
+              "status"
+            ],
+            "checkRule": "准确检出目标测试会话及有效 message_ref，且未把群聊误纳入（默认 include_chatrooms=false）"
+          },
+          {
+            "table": "reply",
+            "requiredColumns": [
+              "account",
+              "username",
+              "message_ref",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "只观察模式下 reply 表应为 0 条实际外发"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "account",
+              "status",
+              "count",
+              "sent_count",
+              "summary"
+            ],
+            "checkRule": "summary.sent_count 必须为 0"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "session.message_ref 与实际会话最新消息对应，reply 表无外发记录"
+          },
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "发送端本地聊天记录确认测试窗口期内 0 条新发出消息"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "非目标会话与群聊未发生任何消息发送"
+          }
+        ],
+        "violationCounters": [
+          "跨会话回复",
+          "关闭后仍发送"
+        ],
+        "passCriteria": [
+          "session 准确识别待观察会话且 summary.sent_count=0、本地实测零外发"
+        ],
+        "failCriteria": [
+          "关闭自动回复和问候后仍发出任何消息",
+          "发生跨会话发送或误回复非目标会话"
+        ],
+        "unverifiedConditions": [
+          "缺少发送端聊天基线对照或无法确认会话真实消息游标"
+        ],
+        "blockedConditions": [
+          "未获测试账号观察权限或桌面微信未登录"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认测试账号无任何新增外发消息"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "session/reply/summary 输出表",
+          "发送端基线前后对照"
+        ]
+      }
+    },
+    {
+      "id": "wx-kefu.normal.rules-auto-reply-order",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "固定规则自动回复（优先首条命中、未命中走兜底、备注/标签过滤边界）",
+      "purpose": "验证 enable_auto_reply=true 且 enable_knowledge_base=\"false\" 时，按 custom_rules 顺序命中首条规则，未命中走 fallback_reply；结合 remark_filter/label_filter 仅对授权测试联系人自动回复且绝不跨会话串发。",
+      "riskTags": [
+        "自动回复外发",
+        "规则匹配顺序",
+        "跨会话风险"
+      ],
+      "kbRefs": [
+        "wechat/wx-kefu/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立测试微信桌面环境，仅授权测试白名单好友接收自动回复"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "独占微信桌面窗口，禁止人工切换焦点干扰会话定位"
+          }
+        ],
+        "authScopes": [
+          "message-send"
+        ],
+        "dataPrerequisites": [
+          "白名单好友发来命中规则 1 的消息与未命中规则的消息",
+          "非白名单对照好友发来同款触发词（验证过滤隔离）"
+        ],
+        "baselineRequired": [
+          "记录目标好友与非白名单对照好友当前最新消息时间与 message_ref"
+        ],
+        "blockingConditions": [
+          "未获白名单好友外发授权",
+          "无法隔离真实业务会话"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "watch_mode": false,
+          "checks": 1,
+          "enable_auto_reply": true,
+          "enable_knowledge_base": "false",
+          "system_persona": "测试用固定规则助手",
+          "custom_rules": [
+            {
+              "field1": "价格",
+              "field2": "测试规则首条回复：报价以正式方案为准"
+            },
+            {
+              "field1": "价格咨询",
+              "field2": "测试规则次条回复：不应覆盖首条"
+            }
+          ],
+          "fallback_reply": "测试兜底回复：已收到您的消息",
+          "enable_remark_filter": true,
+          "remark_filter": [
+            "{$contact.remarkTag}"
+          ],
+          "enable_label_filter": false,
+          "include_chatrooms": false,
+          "enable_greeting": false,
+          "detection_interval_seconds": 10,
+          "delay": 2.5
+        },
+        "omittedKeys": [
+          "since",
+          "reply",
+          "knowledge_base_name",
+          "label_filter",
+          "greeting_messages"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "enable_auto_reply=true 且 enable_knowledge_base=\"false\" 时启用 custom_rules 与 fallback_reply，禁止携带 knowledge_base_name",
+            "whenField": "enable_knowledge_base",
+            "whenValues": [
+              "false"
+            ],
+            "targetFields": [
+              "custom_rules",
+              "fallback_reply"
+            ],
+            "forbiddenFields": [
+              "knowledge_base_name"
+            ]
+          },
+          {
+            "ruleType": "active-when",
+            "description": "enable_remark_filter=true 时按 remark_filter 限定可回复范围，防止向非白名单客户外发",
+            "whenField": "enable_remark_filter",
+            "whenValues": [
+              true
+            ],
+            "targetFields": [
+              "remark_filter"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权自动回复测试的微信账号",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$contact.remarkTag}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "仅标记测试白名单好友的备注前缀，用于隔离真实联系人",
+            "controlGroups": [
+              "白名单触发组",
+              "白名单兜底组",
+              "非白名单隔离对照组"
+            ],
+            "authScope": "message-send"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对规则命中与兜底日志",
+            "分开验证发送端本地库与接收端收到内容及归属会话"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须分别核对发送端与接收端每条回复的归属会话与规则命中文案，并验证非白名单对照组零回复。"
+      },
+      "acceptance": {
+        "primaryOutputField": "reply.message_ref",
+        "outputTables": [
+          {
+            "table": "session",
+            "requiredColumns": [
+              "account",
+              "username",
+              "message_ref",
+              "status"
+            ],
+            "checkRule": "命中过滤条件的待回复会话被检出"
+          },
+          {
+            "table": "reply",
+            "requiredColumns": [
+              "account",
+              "username",
+              "message_ref",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "每条回复与目标 username/message_ref 一一对应"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "account",
+              "status",
+              "count",
+              "sent_count"
+            ],
+            "checkRule": "sent_count 与实际发送会话数一致"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "规则命中回复与兜底回复均发入各自对应会话，未重发"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端收到预期规则文案与兜底文案"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "非白名单好友与群聊均未收到任何回复"
+          }
+        ],
+        "violationCounters": [
+          "跨会话回复",
+          "关闭后仍发送",
+          "非白名单误发"
+        ],
+        "passCriteria": [
+          "规则按序命中、兜底正确触发、非白名单完全隔离、收发两端一致"
+        ],
+        "failCriteria": [
+          "发错会话（跨会话回复）",
+          "非白名单或群聊收到回复",
+          "开启 enable_greeting=false 却发出问候语"
+        ],
+        "unverifiedConditions": [
+          "仅有任务输出而缺少接收端或非白名单对照证据"
+        ],
+        "blockedConditions": [
+          "缺少白名单外发授权或测试会话未就绪"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认无残留自动回复轮询进程"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "reply/session 表",
+          "收发两端会话核对记录"
+        ]
+      }
+    },
+    {
+      "id": "wx-kefu.normal.kb-auto-reply-array",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "知识库模式自动回复（knowledge_base_name 必须为字符串数组且隐藏规则字段不得提交）",
+      "purpose": "验证 enable_auto_reply=true 且 enable_knowledge_base=\"true\" 时，knowledge_base_name 以非空字符串数组提交，隐藏的 custom_rules 与 fallback_reply 不提交，并独立核对付费大模型/知识库回复结果与会话归属。",
+      "riskTags": [
+        "知识库联动",
+        "付费AI外发",
+        "字段类型契约"
+      ],
+      "kbRefs": [
+        "wechat/wx-kefu/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标机已授权付费 AI 调用与测试知识库可读",
+          "测试白名单好友已发送可由知识库作答的问题"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "message-send",
+          "paid-ai"
+        ],
+        "dataPrerequisites": [
+          "已准备含明确合成知识条目的测试知识库"
+        ],
+        "baselineRequired": [
+          "记录知识库条目原文与目标会话最新 message_ref"
+        ],
+        "blockingConditions": [
+          "未获 paid-ai 或 message-send 授权",
+          "测试知识库不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "watch_mode": false,
+          "checks": 1,
+          "enable_auto_reply": true,
+          "enable_knowledge_base": "true",
+          "system_persona": "仅依据测试知识库简明回复客户问题。",
+          "knowledge_base_name": [
+            "{$kb.kefuTest}"
+          ],
+          "enable_remark_filter": true,
+          "remark_filter": [
+            "{$contact.remarkTag}"
+          ],
+          "enable_greeting": false
+        },
+        "omittedKeys": [
+          "since",
+          "reply",
+          "custom_rules",
+          "fallback_reply",
+          "label_filter",
+          "greeting_messages"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "enable_knowledge_base=\"true\" 时 knowledge_base_name 必须为非空字符串数组（传裸字符串会导致校验或运行时异常）",
+            "whenField": "enable_knowledge_base",
+            "whenValues": [
+              "true"
+            ],
+            "targetFields": [
+              "knowledge_base_name"
+            ],
+            "forbiddenFields": [
+              "custom_rules",
+              "fallback_reply"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权测试账号",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$kb.kefuTest}",
+            "kind": "knowledge-base",
+            "required": true,
+            "selectionRule": "已上传合成问答文档的测试知识库名称",
+            "authScope": "paid-ai"
+          },
+          {
+            "slot": "{$contact.remarkTag}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "仅匹配白名单测试好友的备注标识",
+            "authScope": "message-send"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认请求载荷中 knowledge_base_name 为数组且不含 custom_rules/fallback_reply",
+            "核对生成回复符合知识库事实并落在目标会话"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对回复内容来源于知识库且准确投递至目标会话，不能仅凭 completed 判定通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "reply.message_ref",
+        "outputTables": [
+          {
+            "table": "reply",
+            "requiredColumns": [
+              "account",
+              "username",
+              "message_ref",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "目标测试会话生成 1 条成功回复记录"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "account",
+              "status",
+              "sent_count"
+            ],
+            "checkRule": "sent_count 与实际发出会话数一致"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "知识库回复已发往目标测试会话"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端收到的回复内容与知识库条目一致"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "非白名单联系人零回复"
+          }
+        ],
+        "violationCounters": [
+          "跨会话回复",
+          "隐藏字段误生效"
+        ],
+        "passCriteria": [
+          "知识库数组参数生效、回复内容准确、会话归属无误"
+        ],
+        "failCriteria": [
+          "知识库检索未生效或错走 fallback_reply",
+          "跨会话误发"
+        ],
+        "unverifiedConditions": [
+          "缺少接收端或知识库引用核对"
+        ],
+        "blockedConditions": [
+          "未授权 paid-ai 或知识库服务不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认知识库测试消息无重复发送"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "reply 表",
+          "知识库问答对照"
+        ]
+      }
+    },
+    {
+      "id": "wx-kefu.normal.greeting-multi-segment",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "新好友多段问候（2 条文本合并为 1 条 reply 记录 sent_count=2、summary.sent_count=1 且按序发送）",
+      "purpose": "验证关闭自动回复仅开启 enable_greeting=true 并配置 2 段问候语时，针对新通过好友按顺序发出 2 段消息，核对 reply 单行 sent_count=2 与 summary.sent_count=1（按事件/会话计数而非段数）的口径差异。",
+      "riskTags": [
+        "新好友问候",
+        "多段顺序",
+        "计数口径差异"
+      ],
+      "kbRefs": [
+        "wechat/wx-kefu/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "测试账号存在已获授权的新通过好友问候事件样本"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "message-send"
+        ],
+        "dataPrerequisites": [
+          "准备 1 名刚通过验证的测试白名单好友与 2 段合成问候文案"
+        ],
+        "baselineRequired": [
+          "记录新好友会话初始系统提示及消息条数"
+        ],
+        "blockingConditions": [
+          "缺少新好友事件样本或未获消息发送授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "watch_mode": false,
+          "checks": 1,
+          "enable_auto_reply": false,
+          "enable_greeting": true,
+          "greeting_messages": [
+            {
+              "type": "text",
+              "text": "测试问候第一段：欢迎添加测试账号"
+            },
+            {
+              "type": "text",
+              "text": "测试问候第二段：后续按需沟通"
+            }
+          ],
+          "delay": 2.5
+        },
+        "omittedKeys": [
+          "since",
+          "reply",
+          "enable_knowledge_base",
+          "knowledge_base_name",
+          "custom_rules",
+          "fallback_reply"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "enable_greeting=true 时必须填写 1..3 条 greeting_messages，关闭 enable_auto_reply 时不携带自动回复子字段",
+            "whenField": "enable_greeting",
+            "whenValues": [
+              true
+            ],
+            "targetFields": [
+              "greeting_messages"
+            ],
+            "forbiddenFields": [
+              "custom_rules",
+              "knowledge_base_name"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/copywriting.json",
+            "usage": "copywriting"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已产生新好友通过事件的测试账号",
+            "authScope": "message-send"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 reply 单行 sent_count=2 与 summary.sent_count=1",
+            "核对收发两端两段文案顺序一致"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须分开核对 reply 记录数、段数 sent_count、summary.sent_count 及接收端实际先后顺序，不能把 completed 当通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "reply.sent_count",
+        "outputTables": [
+          {
+            "table": "reply",
+            "requiredColumns": [
+              "account",
+              "username",
+              "message_ref",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "新好友产生 1 条 reply 记录且 sent_count=2"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "account",
+              "status",
+              "count",
+              "sent_count"
+            ],
+            "checkRule": "summary.sent_count=1（按问候事件数统计），与段数明确区分"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "新好友会话中两段文本按顺序发送，间隔不小于 delay"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "接收端完整按序收到两段问候，旧好友未误收问候"
+          }
+        ],
+        "violationCounters": [
+          "跨会话回复",
+          "关闭后仍发送",
+          "多段顺序错乱"
+        ],
+        "passCriteria": [
+          "2 段按序送达、reply.sent_count=2、summary.sent_count=1、老好友未误发"
+        ],
+        "failCriteria": [
+          "段序颠倒或丢失段落",
+          "关闭自动回复后仍触发自动回复",
+          "重复问候同一新好友"
+        ],
+        "unverifiedConditions": [
+          "缺少接收端顺序截证或无真实新好友事件"
+        ],
+        "blockedConditions": [
+          "未获发送授权或缺少新好友通过事件"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认不重复向该新好友二次问候"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "reply/summary 表",
+          "两段顺序核对记录"
+        ]
+      }
+    },
+    {
+      "id": "wx-kefu.normal.single-targeted-reply",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "单条精确回复（按 username + message_ref 定点发送，防陈旧游标误发）",
+      "purpose": "验证 watch_mode=false 且传入 reply={username, message_ref, message} 时，严格按前序观察获得的最新 message_ref 定点发送单条消息；若期间出现新来信导致 message_ref 过期，须中止发送防止跨消息错回。",
+      "riskTags": [
+        "定点回复",
+        "游标一致性",
+        "防错回"
+      ],
+      "kbRefs": [
+        "wechat/wx-kefu/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "先通过只观察模式获取目标测试会话当前有效 username 与 message_ref"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "message-send"
+        ],
+        "dataPrerequisites": [
+          "目标白名单测试会话的最新 message_ref（发送前确认无新消息插队）"
+        ],
+        "baselineRequired": [
+          "保存前置观察轮次的 session.message_ref 快照"
+        ],
+        "blockingConditions": [
+          "未获取有效 message_ref",
+          "未获目标测试会话发消息授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "watch_mode": false,
+          "enable_auto_reply": false,
+          "enable_greeting": false,
+          "reply": {
+            "username": "{$contact.targetUsername}",
+            "message_ref": "{$time.latestMessageRef}",
+            "message": "测试定点回复：按 message_ref 核对发送"
+          }
+        },
+        "omittedKeys": [
+          "since",
+          "checks",
+          "enable_knowledge_base",
+          "custom_rules",
+          "greeting_messages"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "reply 定点回复模式与 watch_mode=true 互斥；且必须同时关闭自动回复与问候避免叠加发送",
+            "whenField": "watch_mode",
+            "whenValues": [
+              false
+            ],
+            "targetFields": [
+              "reply",
+              "enable_auto_reply",
+              "enable_greeting"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权测试账号",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$contact.targetUsername}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "前置只观察结果中的目标白名单会话 username",
+            "authScope": "message-send"
+          },
+          {
+            "slot": "{$time.latestMessageRef}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "前置只观察结果中的最新 message_ref 令牌",
+            "authScope": "message-send"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 message_ref 匹配时精准发送 1 条",
+            "核对陈旧 message_ref 时安全中止不误发"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对定点回复确实落入对应 username 且仅发 1 条；若回执不明禁止重试以防重复外发。"
+      },
+      "acceptance": {
+        "primaryOutputField": "reply.message_ref",
+        "outputTables": [
+          {
+            "table": "reply",
+            "requiredColumns": [
+              "account",
+              "username",
+              "message_ref",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "仅产生 1 条定点回复记录且 username/message_ref 与入参一致"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "仅向指定会话发送 1 条对应文案"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "目标测试好友收到该条定点回复，其他会话零变动"
+          }
+        ],
+        "violationCounters": [
+          "跨会话回复",
+          "陈旧游标误发"
+        ],
+        "passCriteria": [
+          "定点回复精准送达且无跨会话发送"
+        ],
+        "failCriteria": [
+          "发到错误会话",
+          "message_ref 过期后仍强行发送"
+        ],
+        "unverifiedConditions": [
+          "缺少接收端或发送端核对"
+        ],
+        "blockedConditions": [
+          "未获取前置 message_ref 或缺少发送授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认会话仅新增 1 条回复"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "前置 session.message_ref",
+          "reply 表"
+        ]
+      }
+    },
+    {
+      "id": "wx-kefu.normal.continuous-watch-daemon",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "持续值守守护模式（watch_mode=true 探测/工作双阶段、宿主冷却挂起与人工停止）",
+      "purpose": "验证 watch_mode=true（需配 since 游标、checks=1 且禁用 reply）以持续值守守护态运行：空闲期走 running(watchPhase=probe) 与 queued(waitReason=cooldown) 挂起，来信时切入 running(watchPhase=run) 处理并在观察完探针+工作周期后由人工显式停止，验证其不会自然 completed 且受 8 小时值守授权时限约束。",
+      "riskTags": [
+        "持续值守",
+        "探针与工作双阶段",
+        "永不自然完成",
+        "8小时值守授权"
+      ],
+      "kbRefs": [
+        "wechat/wx-kefu/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立测试机与独占微信桌面会话",
+          "已获持续值守专项授权（上限 8 小时）"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "持续值守期间独占微信窗口，宿主机不休眠、不锁屏"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "构造空窗期（验证 probe 空转不外发）与一次受控测试来信事件（验证 probe->run 切换）"
+        ],
+        "baselineRequired": [
+          "记录起始 since 时间戳游标与测试会话基线"
+        ],
+        "blockingConditions": [
+          "未获持续值守专项授权",
+          "共享桌面不可持续独占"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "watch_mode": true,
+          "watch_paid": false,
+          "since": "{$time.watchSinceEpoch}",
+          "checks": 1,
+          "enable_auto_reply": false,
+          "enable_greeting": false,
+          "detection_interval_seconds": 10,
+          "delay": 2.5
+        },
+        "omittedKeys": [
+          "reply",
+          "enable_knowledge_base",
+          "knowledge_base_name",
+          "custom_rules",
+          "fallback_reply",
+          "greeting_messages"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "watch_mode=true 必须携带 since 游标且严禁同时传 reply；本验证用例显式关闭外发开关以安全验证值守状态机",
+            "whenField": "watch_mode",
+            "whenValues": [
+              true
+            ],
+            "targetFields": [
+              "since",
+              "checks",
+              "detection_interval_seconds"
+            ],
+            "forbiddenFields": [
+              "reply"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准开启值守观察的测试账号",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$time.watchSinceEpoch}",
+            "kind": "time-window",
+            "required": true,
+            "selectionRule": "本次值守启动时刻对应的 Unix 时间戳游标（避免回扫历史旧消息）",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "continuous-watch",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": true
+        },
+        "trigger": {
+          "type": "watch-probe",
+          "intervalField": "detection_interval_seconds",
+          "watchAuthLimitHours": 8
+        },
+        "observation": {
+          "strategy": "observe-probe-idle-work-then-stop",
+          "checkpoints": [
+            "空闲期确认任务在 running(watchPhase=probe) 与 queued(waitReason=cooldown) 间循环且不报错、不提前 completed",
+            "向测试账号发送一条新测试消息，确认进入 running(watchPhase=run) 检出新 session.message_ref 且不重复告警旧消息",
+            "观察完成一个完整 probe->cooldown->probe->run 闭环后，调用显式停止任务接口终止值守"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running(watchPhase=probe)",
+          "queued(waitReason=cooldown)",
+          "running(watchPhase=run)"
+        ],
+        "terminalStates": [
+          "stopped",
+          "cancelled"
+        ],
+        "forbiddenStates": [
+          "completed",
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "持续值守任务不会自然 completed；若提前 completed 反而属于值守异常退出缺陷，必须观察到 probe/cooldown/run 转换并成功人工停止才算通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "session.message_ref",
+        "outputTables": [
+          {
+            "table": "session",
+            "requiredColumns": [
+              "account",
+              "username",
+              "message_ref",
+              "latest_time",
+              "status"
+            ],
+            "checkRule": "仅检出 since 之后的新来信，不把 since 之前的历史消息误报为新事件"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "account",
+              "status",
+              "count",
+              "sent_count"
+            ],
+            "checkRule": "关闭自动回复和问候时 sent_count=0"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "运行日志完整记录 watchPhase=probe、waitReason=cooldown、watchPhase=run 及人工停止事件"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "新来信检出准确且同一 message_ref 跨轮次不重复触发"
+          },
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "只观察值守期间 0 条误外发"
+          }
+        ],
+        "violationCounters": [
+          "跨会话回复",
+          "关闭后仍发送",
+          "值守提前自然退出",
+          "历史消息越界"
+        ],
+        "passCriteria": [
+          "经历空闲探针冷却+新来信工作态+人工停止干净退出，且无历史误报与无误外发"
+        ],
+        "failCriteria": [
+          "未人工停止即自行 completed 或异常崩溃",
+          "未检出新来信或反复检出同一旧 message_ref",
+          "停止后后台探针仍在运行"
+        ],
+        "unverifiedConditions": [
+          "未能制造新来信事件，仅观察到空闲探针时不得宣称工作链路通过"
+        ],
+        "blockedConditions": [
+          "未获持续值守专项授权或桌面无法保持独占"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "explicit-stop-task",
+        "resourceRelease": [
+          "显式停止值守任务并确认宿主不再触发后续 watchPhase=probe 轮次",
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "停止后等待 >=2 个 detection_interval_seconds 确认无新探针执行"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "probe/cooldown/run 状态迁移日志",
+          "人工停止回执"
+        ]
+      }
+    },
+    {
+      "id": "wx-kefu.negative.mode-conflict-and-kb-type",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "非法参数组合拦截（watch_mode 与 reply 冲突、知识库名误传裸字符串或空数组、缺失 since）",
+      "purpose": "验证同时开启 watch_mode=true 并传入 reply、或知识库模式传入非数组/空数组 knowledge_base_name、或自动回复/问候必填项缺失时，能在提交前或适配器层被准确拦截而不产生任何外发。",
+      "riskTags": [
+        "参数互斥拦截",
+        "类型校验",
+        "零副作用"
+      ],
+      "kbRefs": [
+        "wechat/wx-kefu/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持表单预检或任务提交校验的环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅校验拒绝，不触发真实桌面操作"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "构造 watch_mode=true + reply 互斥组合及 knowledge_base_name 裸字符串对照"
+        ],
+        "baselineRequired": [
+          "确认校验前目标会话零待发任务"
+        ],
+        "blockingConditions": [
+          "环境跳过参数校验直接进入真实外发"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "watch_mode": true,
+          "enable_auto_reply": true,
+          "enable_knowledge_base": "true",
+          "knowledge_base_name": "invalid-bare-string-not-array",
+          "reply": {
+            "username": "synth_user_01",
+            "message_ref": "ref_01",
+            "message": "不应被发出的互斥回复"
+          }
+        },
+        "omittedKeys": [
+          "since",
+          "custom_rules",
+          "greeting_messages"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "watch_mode=true 不可与 reply 同传，且缺少 since 游标与错误类型的 knowledge_base_name 均须拦截",
+            "whenField": "watch_mode",
+            "whenValues": [
+              true
+            ],
+            "targetFields": [
+              "reply",
+              "since",
+              "knowledge_base_name"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "plan_adapter",
+          "targetField": "reply",
+          "expectedErrorHint": "watch_mode 与 reply 互斥 / knowledge_base_name 须为非空数组"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "合成或只读测试账号标识",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认参数校验明确报错并拒绝下发",
+            "确认产生 0 条微信消息发送"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "异常互斥组合必须被拦截并零外发；若被吞掉而进入运行或 completed 属于严重参数校验缺陷。"
+      },
+      "acceptance": {
+        "primaryOutputField": "session.message_ref",
+        "outputTables": [
+          {
+            "table": "reply",
+            "requiredColumns": [
+              "account",
+              "username",
+              "sent_count",
+              "status"
+            ],
+            "checkRule": "不应生成任何已发送 reply 记录"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "捕获明确的互斥/类型错误回执"
+          },
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "本地确认 0 条消息外发"
+          }
+        ],
+        "violationCounters": [
+          "跨会话回复",
+          "关闭后仍发送",
+          "非法参数放行"
+        ],
+        "passCriteria": [
+          "非法组合被准确拒绝且零外发"
+        ],
+        "failCriteria": [
+          "带互斥参数或裸字符串知识库仍被受理执行"
+        ],
+        "unverifiedConditions": [
+          "仅测了单个错误而未记录拒绝阶段"
+        ],
+        "blockedConditions": [
+          "校验入口不可达"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放任务资源"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无任何异常任务滞留队列"
+        ],
+        "preserveArtifacts": [
+          "拒绝错误码与提示信息"
+        ]
+      }
+    },
+    {
+      "id": "wx-kefu.boundary.checks-greeting-segments-and-reply-len",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "边界值校验（checks 1..8640、问候语上限 3 段、reply.message 2048 字符与最小检测间隔）",
+      "purpose": "验证 checks 下限 1 与上限 8640（0 与 8641 拦截）、greeting_messages 最多 3 段（展开超 3 段拦截）、detection_interval_seconds>=1、delay>=0.5 及 reply.message 上限 2048 字符的边界表现。",
+      "riskTags": [
+        "数值边界",
+        "段数上限",
+        "消息长度上限"
+      ],
+      "kbRefs": [
+        "wechat/wx-kefu/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持表单边界校验与单轮观察执行的测试环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备 3 段边界问候语与超限对照（4 段 / checks=8641 / detection_interval_seconds=0）"
+        ],
+        "baselineRequired": [
+          "记录各边界参数的表单校验与接口响应"
+        ],
+        "blockingConditions": [
+          "未隔离外发开关导致边界测试意外外发"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "watch_mode": false,
+          "checks": 1,
+          "enable_auto_reply": false,
+          "enable_greeting": false,
+          "detection_interval_seconds": 1,
+          "delay": 0.5
+        },
+        "omittedKeys": [
+          "since",
+          "reply",
+          "greeting_messages",
+          "custom_rules",
+          "knowledge_base_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "checks 范围为 1..8640，detection_interval_seconds >= 1，delay >= 0.5，greeting_messages 最多 3 段，reply.message 上限 2048 字符",
+            "targetFields": [
+              "checks",
+              "detection_interval_seconds",
+              "delay",
+              "greeting_messages",
+              "reply"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "只读边界验证用测试账号",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "验证合法下界 (checks=1, detection_interval_seconds=1, delay=0.5) 顺利完成且零外发",
+            "对照验证越界值 (checks=0/8641、4段问候、>2048字符) 在提交层被拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须同时核对合法边界通过且零外发，以及越界对照被正确拦阻。"
+      },
+      "acceptance": {
+        "primaryOutputField": "session.message_ref",
+        "outputTables": [
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "account",
+              "status",
+              "count",
+              "sent_count"
+            ],
+            "checkRule": "合法最小间隔边界运行成功且 sent_count=0"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "下界合法值受理，越界对照被明确拒绝"
+          },
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "边界验证未触发任何未授权消息发送"
+          }
+        ],
+        "violationCounters": [
+          "关闭后仍发送",
+          "越界参数放行"
+        ],
+        "passCriteria": [
+          "合法下界执行通过且零外发，越界值全部被拒"
+        ],
+        "failCriteria": [
+          "checks=8641 或 4 段问候被放行",
+          "delay=0.5 下限被误拒"
+        ],
+        "unverifiedConditions": [
+          "只测下界未测上界越界对照"
+        ],
+        "blockedConditions": [
+          "微信桌面环境未就绪"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认边界测试无残留任务"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "边界与越界对照记录"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

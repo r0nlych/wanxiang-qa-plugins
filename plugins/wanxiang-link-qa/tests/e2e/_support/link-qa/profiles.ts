@@ -65,7 +65,8 @@ export const profiles: Record<string, Profile> = {
       return normal?.targetCount === 1 && this.negative?.sample().targetCount === 0 &&
         normal.kws_no_type === '1' && Array.isArray(normal.kws_no) && normal.kws_no.length > 0 &&
         !('kws_no_name' in normal) && !('kws_no_comment' in normal) &&
-        split.kws_no_type === '2' && split.kws_no_name?.length && split.kws_no_comment?.length &&
+        split.kws_no_type === '2' && 'kws_no_name' in split && 'kws_no_comment' in split &&
+        split.kws_no_name?.length && split.kws_no_comment?.length &&
         !('kws_no' in split)
         ? { status: 'PASS', reason: '仅核对目标数边界和两组屏蔽字段互斥' }
         : { status: 'BLOCKED', reason: '需复核关键词样本和屏蔽分组' };

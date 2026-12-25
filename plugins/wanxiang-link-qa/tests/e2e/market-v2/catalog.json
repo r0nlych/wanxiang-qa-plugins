@@ -3394,6 +3394,9 @@
         "type": "form-group",
         "maxItems": 1,
         "required": true,
+        "columnTypes": {
+          "wechat": "wechat-account"
+        },
         "key": "accounts"
       },
       {
@@ -3448,6 +3451,11 @@
       {
         "type": "form-group",
         "required": true,
+        "columnTypes": {
+          "wechat": "wechat-account",
+          "input-tag": "wechat-tags",
+          "remind-tag": "wechat-contacts"
+        },
         "key": "follows"
       },
       {
@@ -3543,6 +3551,11 @@
         "type": "form-group",
         "maxItems": 20,
         "required": false,
+        "minItems": 0,
+        "columnTypes": {
+          "name": "text",
+          "standard": "textarea"
+        },
         "key": "custom_defs"
       },
       {
@@ -3616,6 +3629,10 @@
       {
         "type": "form-group",
         "required": true,
+        "columnTypes": {
+          "wechat": "wechat-account",
+          "date_range": "date-range"
+        },
         "key": "accounts"
       }
     ],
@@ -3658,6 +3675,12 @@
       {
         "type": "form-group",
         "required": true,
+        "columnTypes": {
+          "field1": "wechat-account",
+          "field3": "wechat-contact",
+          "input-tag": "wechat-tags",
+          "remind-tag": "wechat-contacts"
+        },
         "key": "follows"
       },
       {
@@ -3778,6 +3801,9 @@
         "type": "wechat-name-shortcut",
         "maxItems": 1,
         "required": true,
+        "columnTypes": {
+          "shortcut": "hotkey"
+        },
         "key": "accounts"
       },
       {
@@ -3894,14 +3920,17 @@
   "wx-kefu": {
     "id": "com.wanfan.wx-kefu",
     "name": "AI客服助手",
-    "version": "4.6.6",
+    "version": "4.6.12",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-kefu/skill.json",
-    "hash": "79bf921337b01e8bd3019bcf500af10275407f2543711def2e481bfe022b4e22",
+    "hash": "5b7969c6b367f7ccb92b0e4042193568fd9c903985e42b86e135abcd0ad3cb4e",
     "inputs": [
       {
         "type": "form-group",
         "required": true,
+        "columnTypes": {
+          "wechat": "wechat-account"
+        },
         "key": "accounts"
       },
       {
@@ -3934,7 +3963,7 @@
       {
         "type": "switch",
         "key": "enable_auto_reply",
-        "defaultValue": false
+        "defaultValue": true
       },
       {
         "type": "radio-group",
@@ -3959,10 +3988,6 @@
         "when": [
           {
             "key": "enable_auto_reply",
-            "value": "true"
-          },
-          {
-            "key": "enable_knowledge_base",
             "value": "true"
           }
         ]
@@ -4079,7 +4104,7 @@
       {
         "type": "switch",
         "key": "enable_greeting",
-        "defaultValue": false
+        "defaultValue": true
       },
       {
         "type": "input-list-file",
@@ -4162,6 +4187,9 @@
       {
         "type": "form-group",
         "required": true,
+        "columnTypes": {
+          "wechat": "wechat-account"
+        },
         "key": "accounts"
       },
       {
@@ -4515,6 +4543,7 @@
         "maxLength": 64,
         "maxItems": 20,
         "required": true,
+        "minItems": 2,
         "key": "accounts"
       }
     ],
@@ -4619,10 +4648,10 @@
   "wxcontacts-db-msg": {
     "id": "com.wanfan.wechat-msg-sender",
     "name": "存量客户激活",
-    "version": "4.0.8",
+    "version": "4.0.9",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wxcontacts-db-msg/skill.json",
-    "hash": "49e87b2d89dbffb5a1b6d3eb3a177ad3e8bb8ac9002431820c8513695be24b00",
+    "hash": "cad0cfea4ad61a6ad59fe4499aa0972fabc34f58f13a57ad25923dee2c63acbe",
     "inputs": [
       {
         "type": "file-picker-message",
@@ -4718,6 +4747,9 @@
         "type": "form-group",
         "maxItems": 1,
         "required": true,
+        "columnTypes": {
+          "wechat": "wechat-account"
+        },
         "key": "accounts"
       },
       {
@@ -4793,10 +4825,10 @@
   "wxcontacts-db": {
     "id": "com.wanfan.wechat-contacts-export",
     "name": "私域客资盘点",
-    "version": "4.6.8",
+    "version": "4.6.9",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wxcontacts-db/skill.json",
-    "hash": "78cae5c0170bb8cf34734a230e9ba382ea009405a21432ee634d70d27fc217fc",
+    "hash": "b883bad1aaf98bbebf8a993022441305b0ac2054b0e6a54762a8a9f1f9304e10",
     "inputs": [
       {
         "type": "wechat-account",

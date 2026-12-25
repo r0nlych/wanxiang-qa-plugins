@@ -1,0 +1,702 @@
+= 微信多开助手 测试场景 · wechat-multi-launch-qa
+
+唯一事实源：本文件定义 `com.wanfan.wechat-multi-launch` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wechat-multi-launch",
+  "skillId": "com.wanfan.wechat-multi-launch",
+  "qaSkillName": "wechat-multi-launch-qa",
+  "name": "微信多开助手",
+  "aliases": [],
+  "platform": "wechat",
+  "driver": "node",
+  "businessCategory": "启动",
+  "knowledgeDoc": "wechat/wechat-multi-launch/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wechat-multi-launch.normal.auto-locate-two-instances",
+  "runtimeProfile": {
+    "supportsPause": false,
+    "supportsCheckpoint": false,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "multi-process-launch",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wechat-multi-launch.normal.auto-locate-two-instances",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "自动定位微信程序启动 2 个新实例并持续观察进程存活(>=5秒)",
+      "purpose": "验证 count=2 且自动定位 wechatPath 时，不仅核对 results.pid 与 launched 行，而且任务结束后继续采样 >=5 秒确认 2 个新主进程稳定存活、未误计既有进程、原有窗口不受影响，并分开核验窗口与登录状态。",
+      "riskTags": [
+        "进程启动",
+        "短时退出风险",
+        "Windows桌面"
+      ],
+      "kbRefs": [
+        "wechat/wechat-multi-launch/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "仅支持 Windows 目标机与获准用户会话",
+          "已安装目标微信客户端且无敏感在用业务窗口受干扰"
+        ],
+        "resources": [
+          {
+            "type": "local",
+            "exclusive": true,
+            "requirement": "获准 Windows 会话与进程/窗口观测权限（严禁用浏览器档案替代）"
+          }
+        ],
+        "authScopes": [
+          "process-launch"
+        ],
+        "dataPrerequisites": [
+          "已准备进程采样脚本 wechat-launch.ps1 与对账命令 check-launch"
+        ],
+        "baselineRequired": [
+          "启动前记录同机同会话全部既有微信 PID、主程序路径、创建时间及窗口状态"
+        ],
+        "blockingConditions": [
+          "共享桌面存在不可中断的业务窗口",
+          "缺少启动前进程基线快照",
+          "未获明确启动许可（即使 requiresConfirmation=false）"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "count": 2
+        },
+        "omittedKeys": [
+          "wechatPath"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "count 为 1..7 整数；wechatPath 省略时走自动定位，须记录实际命中 exe 来源",
+            "targetFields": [
+              "count",
+              "wechatPath"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "multi-process-launch",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "post-exit-process-watch",
+          "postCompletionObserveSec": 5,
+          "checkpoints": [
+            "启动前采样全部既有微信主进程与创建时间",
+            "任务终态后继续观察至少 5 秒，以 PID+创建时间+主程序路径剔除既有进程与辅助进程",
+            "分开核对存活主进程数、可交互窗口数及登录状态"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "已复现客户端报 completed 且两条 launched 后 30ms 内新 PID 即退出的缺陷；必须以结束 >=5 秒后独立存活主进程+窗口证据判定，绝不能把 completed 或仅凭 PID 判通过。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.pid",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "index",
+              "exe_name",
+              "wechat_exe",
+              "pid",
+              "status",
+              "detail"
+            ],
+            "checkRule": "2 条不同非零 PID 且 status=launched，与 5 秒后仍存活的新主进程一一对应"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "三时点（启动前/刚启动/结束后>=5s）独立进程快照关联同一批次"
+          },
+          {
+            "layer": "process-and-window",
+            "required": true,
+            "assertion": "新增存活主进程数=2、既有进程无受影响、分开记录窗口与登录状态"
+          }
+        ],
+        "violationCounters": [
+          "启动后短时退出",
+          "已有进程被误计"
+        ],
+        "passCriteria": [
+          "请求数=2、不同存活主进程=2、对应成功行一致且原有微信实例未受影响"
+        ],
+        "failCriteria": [
+          "新启动 PID 在 5 秒观察窗内消失（短时退出）",
+          "把既有微信进程计入新增或少开/多开",
+          "误启非目标程序"
+        ],
+        "unverifiedConditions": [
+          "缺少启动前基线、出现 PID 复用/跨会话归属不清",
+          "仅有 PID 无窗口或登录证据时不得外推窗口/在线通过"
+        ],
+        "blockedConditions": [
+          "共享环境无启动许可或非 Windows 系统"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "仅可按流程授权回收本轮新增的测试微信进程，严禁关闭既有微信实例"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认原有微信窗口与登录态完好无损"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "三时点进程采样日志",
+          "check-launch 核对结果"
+        ]
+      }
+    },
+    {
+      "id": "wechat-multi-launch.normal.explicit-wechat-path",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "指定微信安装目录启动并区分直接命中与自动回退",
+      "purpose": "验证显式传入获准的 wechatPath 时，准确命中该目录主程序并记录实际 wechat_exe 来源，区分直接命中与回退到另一安装目录。",
+      "riskTags": [
+        "进程启动",
+        "路径解析"
+      ],
+      "kbRefs": [
+        "wechat/wechat-multi-launch/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "Windows 目标机已核准的微信安装路径"
+        ],
+        "resources": [
+          {
+            "type": "local",
+            "exclusive": true,
+            "requirement": "目标 Windows 用户会话与本机进程/窗口观测权限"
+          }
+        ],
+        "authScopes": [
+          "process-launch"
+        ],
+        "dataPrerequisites": [
+          "获准的微信安装目录"
+        ],
+        "baselineRequired": [
+          "启动前进程列表与目标 exe 路径"
+        ],
+        "blockingConditions": [
+          "路径未获核准"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "wechatPath": "{$dir.wechatInstall}",
+          "count": 1
+        },
+        "omittedKeys": [],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "wechatPath 命中/回退/未找到三类结果须分开核对实际 wechat_exe",
+            "targetFields": [
+              "wechatPath",
+              "count"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$dir.wechatInstall}",
+            "kind": "wechat-install-dir",
+            "required": true,
+            "selectionRule": "目标机上明确核准的微信安装目录（严禁写死个人盘符路径）",
+            "authScope": "process-launch"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "multi-process-launch",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "post-exit-process-watch",
+          "postCompletionObserveSec": 5,
+          "checkpoints": [
+            "核对 results.wechat_exe 来自指定目录而非静默回退",
+            "5 秒后确认新主进程存活"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对实际启动的 exe 路径归属与 5 秒存活，不因任务完成忽略静默回退。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.pid",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "pid",
+              "wechat_exe",
+              "status"
+            ],
+            "checkRule": "wechat_exe 与指定目录一致且新进程稳定存活"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "process-and-window",
+            "required": true,
+            "assertion": "核对新进程镜像路径与存活 >= 5 秒"
+          }
+        ],
+        "violationCounters": [
+          "启动后短时退出",
+          "已有进程被误计",
+          "路径静默回退未披露"
+        ],
+        "passCriteria": [
+          "指定目录命中、新进程稳定存活、原进程不受影响"
+        ],
+        "failCriteria": [
+          "短时退出或路径错配"
+        ],
+        "unverifiedConditions": [
+          "缺少镜像路径采样证据"
+        ],
+        "blockedConditions": [
+          "安装目录未核准"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "按授权回收本轮新增进程，不碰既有进程"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "既有微信实例完好"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "wechat_exe 与进程采样"
+        ]
+      }
+    },
+    {
+      "id": "wechat-multi-launch.negative.out-of-range-count-preflight",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "启动数越界(0/8/小数/缺值)离线预检（禁止用零或错路径做真机探测）",
+      "purpose": "验证 count=0、8、2.9、缺值在表单/宿主预检与源码 parseParams 截断钳制(0→1, 8→7, 2.9→2, 缺→3)之间的层级差异，严禁下发真机做“无副作用探测”。",
+      "riskTags": [
+        "参数校验",
+        "禁止真机试探"
+      ],
+      "kbRefs": [
+        "wechat/wechat-multi-launch/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "仅离线/表单预检层可用"
+        ],
+        "resources": [
+          {
+            "type": "local",
+            "exclusive": true,
+            "requirement": "仅预检，严禁真实拉起进程"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "count 越界与小数负例"
+        ],
+        "baselineRequired": [
+          "表单 schema 约束 count 1..7"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "count": 0
+        },
+        "omittedKeys": [
+          "wechatPath"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "count 表单范围 1..7；parseParams 会将 0 钳制为 1 导致真实启动，因此绝不能下发真机探测",
+            "targetFields": [
+              "count"
+            ],
+            "constraint": "1 <= count <= 7"
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "count",
+          "expectedErrorHint": "count=0/8/缺值须在表单预检层拒绝，避免落入 parseParams 被钳制后拉起真实进程"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认表单预检拦截 count=0/8/缺值且零进程启动"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "越界启动数若被放行将被 parseParams 钳制为真实拉起微信，必须在预检层拦阻。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.pid",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "pid"
+            ],
+            "checkRule": "无进程启动产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "表单预检拒绝 count=0/8"
+          }
+        ],
+        "violationCounters": [
+          "启动后短时退出",
+          "已有进程被误计",
+          "越界值触发真机启动"
+        ],
+        "passCriteria": [
+          "表单层拒绝 0/8 且零真机启动"
+        ],
+        "failCriteria": [
+          "count=0 进入执行并拉起 1 个微信进程"
+        ],
+        "unverifiedConditions": [
+          "未覆盖缺值与 2.9 小数对照"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无新微信进程产生"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "wechat-multi-launch.boundary.count-1-and-7",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "多开数量下限(1)与上限(7)边界核验",
+      "purpose": "验证 count=1 与 count=7 合法边界值，并核对一成一败时 outcome.success 仍可能为真、必须分项记录而非把任务结束当全部成功。",
+      "riskTags": [
+        "边界",
+        "部分成功陷阱"
+      ],
+      "kbRefs": [
+        "wechat/wechat-multi-launch/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "Windows 获准会话（上限 7 仅在资源充足受控机或离线预检验）"
+        ],
+        "resources": [
+          {
+            "type": "local",
+            "exclusive": true,
+            "requirement": "目标 Windows 用户会话与本机进程/窗口观测权限"
+          }
+        ],
+        "authScopes": [
+          "process-launch"
+        ],
+        "dataPrerequisites": [
+          "边界参数 1 与 7"
+        ],
+        "baselineRequired": [
+          "启动前进程基线"
+        ],
+        "blockingConditions": [
+          "机器内存/桌面不满足多开条件"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "count": 1
+        },
+        "omittedKeys": [
+          "wechatPath"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "count 端点 1 与 7 合法；部分成功必须逐行核对 status 而非以 completed 盖过失败行",
+            "targetFields": [
+              "count"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "multi-process-launch",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "post-exit-process-watch",
+          "postCompletionObserveSec": 5,
+          "checkpoints": [
+            "验证 count=1 启动后 >=5 秒仍存活，离线同步验证 count=7 合法与 8 拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "至少一次成功即可令内部 outcome.success=true，必须逐条核对存活 PID 数与请求数相等。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.pid",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "index",
+              "pid",
+              "status"
+            ],
+            "checkRule": "1 条 launched 对应 1 个 5 秒后仍存活新主进程"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "process-and-window",
+            "required": true,
+            "assertion": "核对 5 秒后存活进程数与请求数一致"
+          }
+        ],
+        "violationCounters": [
+          "启动后短时退出",
+          "已有进程被误计"
+        ],
+        "passCriteria": [
+          "count=1 稳定存活，count=7 预检合法，部分失败独立披露"
+        ],
+        "failCriteria": [
+          "短时退出或掩盖失败行"
+        ],
+        "unverifiedConditions": [
+          "缺 5 秒后复检"
+        ],
+        "blockedConditions": [
+          "无启动授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "回收测试新增进程"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "原进程完好"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "进程采样"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

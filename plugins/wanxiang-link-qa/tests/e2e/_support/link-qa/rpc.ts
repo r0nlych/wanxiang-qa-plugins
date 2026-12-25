@@ -1,8 +1,24 @@
-import { rawReply } from './report.ts';
+import { rawReply, safeId, validGeneration } from './report.ts';
 // 只处理受控 MCP 的 JSON-RPC 行协议。不签发票据，不读授权文件，不保存原始结果。
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
+
+const CLIENT_VERSION_FALLBACK = '0.16.9';
+function readClientVersion() {
+  try {
+    const manifestPath = resolve(
+      import.meta.dirname,
+      '../../../../plugins/wanxiang-link-qa/.codex-plugin/plugin.json',
+    );
+    const version = JSON.parse(readFileSync(manifestPath, 'utf8')).version;
+    return typeof version === 'string' && version.trim() ? version.trim() : CLIENT_VERSION_FALLBACK;
+  } catch {
+    return CLIENT_VERSION_FALLBACK;
+  }
+}
 export interface Rpc {
   request(method: string, params: object, signal: AbortSignal): Promise<any>;
   close?(): void;
@@ -65,14 +81,26 @@ export function stdio(input: Readable, output: Writable): Rpc {
     },
   };
 }
-// 只传递可报告的错误分类，不把客户端原始消息带出调用模块。
+// 传递结构化错误码和脱敏后的简短原因，避免上层看不到真实故障。
 export class ReadRefusal extends Error {
   readonly raw: Record<string, unknown>;
   readonly code: string;
+  readonly detail?: string;
   readonly by?: 'mcp' | 'client';
   constructor(r: any) {
-    super('受控读取未获有效结果');
+    const detail =
+      typeof r?.message === 'string' && r.message.trim()
+        ? r.message
+            .split(/\r?\n/)
+            .map((s: string) => s.trim())
+            .find(Boolean)
+            ?.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer ***')
+            .replace(/(token|cookie|password|secret|authorization)\s*[:=]\s*\S+/gi, '$1=***')
+            .slice(0, 180)
+        : undefined;
+    super(detail ? `受控读取未获有效结果：${detail}` : '受控读取未获有效结果');
     this.raw = rawReply(r);
+    this.detail = detail;
     this.code =
       typeof r.code === 'string' && /^[A-Z][A-Z_0-9]{0,63}$/.test(r.code) ? r.code : 'UNKNOWN';
     this.by =
@@ -83,7 +111,28 @@ export class ReadRefusal extends Error {
           : undefined;
   }
 }
+// 终态分页必须指向同一任务、技能和执行代次，后续页还需锁定前页总数。
+const resultKeys = new Set([
+  'taskUid', 'expectedSkillId', 'expectedGeneration', 'requireFinal', 'kind',
+  'page', 'limit', 'filter', 'expectedTotal',
+]);
+function boundResultPage(args: object) {
+  const r = args as Record<string, unknown>;
+  return Object.keys(r).every(k => resultKeys.has(k)) &&
+    r.requireFinal === true && safeId(r.taskUid) && safeId(r.expectedSkillId) && safeId(r.kind) &&
+    validGeneration(r.expectedGeneration) && validGeneration(r.limit) && r.limit > 0 && r.limit <= 100 &&
+    validGeneration(r.page) && r.page > 0 &&
+    (r.page === 1 ? r.expectedTotal === undefined : validGeneration(r.expectedTotal) &&
+      r.expectedTotal > (r.page - 1) * r.limit) &&
+    (r.filter === undefined || r.filter === 'kept' || r.filter === 'duplicates' || r.filter === 'all');
+}
 export class Client {
+  // 只信任当前连接公布的命令，未知协议不尝试控制。
+  private controlCommands: string[] = [];
+  controlRequiresVersion = false;
+  supportsControl(command: string) {
+    return this.controlCommands.includes(command);
+  }
   private tools = new Set<string>();
   // 优先匹配平台。占用、引擎、历史账号只影响排序，不决定能否执行。
   async browser(platform: string, engines: string[], signal: AbortSignal) {
@@ -136,6 +185,8 @@ export class Client {
   }
   // 只保存脱敏账号提示的摘要，用于识别变化，不作为登录或账号一致的证明。
   accountContext?: string;
+  private binding?: { identifier: string; backend: string };
+  readRetries = 0;
   // 仅复用同批已经收到的通信故障，登录或业务拒绝不在此处缓存。
   private connectionFailure?: ReadRefusal;
   async probe(signal: AbortSignal) {
@@ -150,6 +201,11 @@ export class Client {
         : undefined;
     if (this.accountContext && hint !== this.accountContext)
       throw new ReadRefusal({ code: 'ACCOUNT_CHANGED' });
+    if (this.binding && (info.target !== this.host ||
+        info.backend !== this.binding.backend || info.identifier !== this.binding.identifier))
+      throw new ReadRefusal({ code: 'TARGET_MISMATCH' });
+    if (info.target === this.host && info.backend && info.identifier)
+      this.binding = { backend: info.backend, identifier: info.identifier };
     this.accountContext = hint;
     return info;
   }
@@ -166,19 +222,42 @@ export class Client {
       {
         protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: 'wanxiang-link-qa', version: '0.15.1' },
+        clientInfo: { name: 'wanxiang-link-qa', version: readClientVersion() },
       },
       signal,
     );
     if (!info?.serverInfo?.version?.endsWith('+controlled')) throw Error('非受控服务');
     await this.rpc.request('notifications/initialized', {}, signal);
     const result = await this.rpc.request('tools/list', {}, signal);
+    const schema = result.tools.find((t: any) => t.name === 'worker3_task_control')?.inputSchema;
+    this.controlRequiresVersion = schema?.required?.includes('version') === true;
+    const commands = schema?.properties?.command?.enum;
+    this.controlCommands = Array.isArray(commands) &&
+      (schema.required ?? []).every((k: string) => ['taskUid','command'].includes(k)) ? commands : [];
     this.tools = new Set(result.tools.map((t: any) => t.name));
   }
   has(name: string) {
     return this.tools.has('worker3_' + name);
   }
   async call(name: string, args: object, signal: AbortSignal) {
+    const page = name === 'task_result' && boundResultPage(args);
+    const request = page ? { ...args } : args;
+    const reply = await this.callOnce(name, request, signal);
+    // 仅限明确失败的表单读取和绑定终态的单页。写操作、业务拒绝和不明回执都不重放。
+    if (
+      (name !== 'skill_get' && name !== 'skill_validate' && !page) ||
+      reply.ok || reply.code !== 'CLIENT_READ_FAILED' || reply.rejectedBy !== 'client' ||
+      !this.binding || !this.accountContext || 'operationId' in args ||
+      reply.outcome === 'unknown' || reply.outcome === 'accepted' ||
+      reply.operationId || reply.taskUid || reply.taskIds ||
+      reply.data?.operationId || reply.data?.taskUid || reply.data?.taskIds
+    ) return reply;
+    await this.probe(signal);
+    signal.throwIfAborted();
+    this.readRetries++;
+    return this.callOnce(name, request, signal);
+  }
+  private async callOnce(name: string, args: object, signal: AbortSignal) {
     signal.throwIfAborted();
     if (!this.has(name)) throw new ReadRefusal({ code: 'TOOL_UNAVAILABLE' });
     const raw = await this.rpc.request(

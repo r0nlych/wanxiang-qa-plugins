@@ -9,7 +9,7 @@ description: "万象 Link「抖音精准作品意向匹配」专用回归。来�
 
 市场技能 com.wanfan.dy-video，采集场景。版本和可用输入以目标 MCP 为准。Agent 选择数据并判断业务结果，插件导出执行事实。
 
-先读[公共执行规范](../../tests/e2e/_support/link-qa/execution.md)和[素材指南](../../tests/e2e/_support/link-qa/materials.md)。从外部资产 index.adoc 选取适用分组。使用私有作品池与 common/filters.adoc。离线格式参考 douyin/examples.adoc 的 works。
+先读[公共执行规范](../../tests/e2e/_support/link-qa/execution.md)和[素材指南](../../tests/e2e/_support/link-qa/materials.md)。从外部资产 index.adoc 选取适用分组。使用私有作品池与 common/filters.adoc。离线格式参考 douyin/targets.adoc 的 works。
 
 - 准备来自多个作者的视频和图文，比较长短链、重复项、意向和属地。相关资源为同机浏览器档案及平台登录状态。档案占用和历史授权只用于候选排序，未证实的登录状态如实标注。
 - 核对作品链接、触发词及去重。没有匹配评论时记录空结果，不能判定意向筛选已通过。可对照 comments.video_url，留意目标作品不符、触发词未命中。

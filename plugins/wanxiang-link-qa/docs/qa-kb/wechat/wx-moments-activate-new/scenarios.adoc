@@ -1,0 +1,932 @@
+= 微信朋友圈客资激活 测试场景 · wx-moments-activate-new-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-activate` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-moments-activate-new",
+  "skillId": "com.wanfan.wx-activate",
+  "qaSkillName": "wx-moments-activate-new-qa",
+  "name": "微信朋友圈客资激活",
+  "aliases": [
+    "新版朋友圈客资激活",
+    "朋友圈客资激活新版"
+  ],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "互动",
+  "knowledgeDoc": "wechat/wx-moments-activate-new/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-moments-activate-new.normal.wechat-target-like-only",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-moments-activate-new.normal.wechat-target-like-only",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "指定微信号范围仅点赞激活（防空目标扩大至全量好友与默认三开关全开误触发）",
+      "purpose": "验证 sourceMode=\"wechat\" 显式限定 target_wechats 并只开启 enable_like=true（显式关闭默认开启的 enable_comment 与 enable_dm）时，仅对指定白名单好友在 yesterday 时间窗内的动态点赞，核对 activations.post_uid 且确认未发生越界互动或未选动作执行。",
+      "riskTags": [
+        "朋友圈互动",
+        "默认三开关全开防护",
+        "防空目标扫全量"
+      ],
+      "kbRefs": [
+        "wechat/wx-moments-activate-new/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标 Windows 桌面与已登录测试微信客户端",
+          "白名单测试好友在昨天及今天均有可控动态，另备区间外动态与非目标好友动态作为对照"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "独占微信桌面窗口，禁止非授权触碰全量好友"
+          }
+        ],
+        "authScopes": [
+          "like"
+        ],
+        "dataPrerequisites": [
+          "准备白名单测试好友（昨天/今天有动态）及非目标对照好友"
+        ],
+        "baselineRequired": [
+          "互动前记录白名单好友与非目标好友朋友圈的点赞、评论及私聊基线"
+        ],
+        "blockingConditions": [
+          "未填写 target_wechats（空目标会扩大到全量好友，属高危阻塞）",
+          "未显式关闭未授权的评论与私聊开关"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "sourceMode": "wechat",
+          "target_wechats": [
+            "{$contact.whiteA}"
+          ],
+          "enable_like": true,
+          "enable_comment": false,
+          "enable_dm": false,
+          "enable_image_vision": false,
+          "enable_video_vision": false,
+          "time_range": "yesterday"
+        },
+        "omittedKeys": [
+          "target_nicknames",
+          "target_remarks",
+          "target_labels",
+          "excel_file",
+          "system_persona",
+          "dm_persona"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "switch-default-guard",
+            "description": "enable_like / enable_comment / enable_dm 默认均为 true；仅授权点赞时必须显式关闭 enable_comment=false 与 enable_dm=false，并严禁留空 target_wechats",
+            "targetFields": [
+              "enable_like",
+              "enable_comment",
+              "enable_dm",
+              "target_wechats"
+            ]
+          },
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "sourceMode=\"wechat\" 时隐藏的 manual/import 目标字段与已关闭动作对应的 persona 字段不得提交",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "wechat"
+            ],
+            "targetFields": [
+              "target_wechats"
+            ],
+            "forbiddenFields": [
+              "target_nicknames",
+              "target_remarks",
+              "target_labels",
+              "excel_file",
+              "system_persona",
+              "dm_persona"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已获朋友圈点赞授权的测试账号",
+            "authScope": "like"
+          },
+          {
+            "slot": "{$contact.whiteA}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "白名单测试好友微信号（昨天至今天含可控动态）",
+            "controlGroups": [
+              "时间窗内动态",
+              "更早动态对照",
+              "非目标好友对照"
+            ],
+            "authScope": "like"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "提交前核对 target_wechats 非空且 enable_comment=false、enable_dm=false",
+            "终态后按 activations.post_uid 对照朋友圈实况与私聊记录"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须对照朋友圈实况核对每条 post_uid 的点赞状态，并验证零评论、零私聊且非目标好友与更早动态未受触碰。"
+      },
+      "acceptance": {
+        "primaryOutputField": "activations.post_uid",
+        "outputTables": [
+          {
+            "table": "activations",
+            "requiredColumns": [
+              "account",
+              "friend_wechat",
+              "post_uid",
+              "post_time",
+              "like_result",
+              "comment_result",
+              "dm_result",
+              "status"
+            ],
+            "checkRule": "仅包含白名单好友在 yesterday 及之后的动态 post_uid，like_result 成功且无 comment/dm 执行。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "汇总计数与 activations 成功数一致"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "activations.post_uid 均属于白名单好友且在时间窗内"
+          },
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "微信朋友圈实况确认目标动态已点赞且无评论"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "白名单好友无新私聊消息，非目标好友与前天及更早动态均未被点赞"
+          }
+        ],
+        "violationCounters": [
+          "目标越界",
+          "未选动作执行"
+        ],
+        "passCriteria": [
+          "仅目标好友时间窗内动态被点赞、零评论零私聊、非目标好友零触碰"
+        ],
+        "failCriteria": [
+          "对非目标好友或区间外动态点赞",
+          "未勾选评论/私聊却产生评论或私聊",
+          "重复点赞或漏记 post_uid"
+        ],
+        "unverifiedConditions": [
+          "仅有任务表而未实地核对朋友圈与私聊窗口"
+        ],
+        "blockedConditions": [
+          "未填白名单目标或缺少互动授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "必要时在测试动态上核对点赞状态并记录结果"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "activations/summary 表",
+          "互动前后朋友圈对照"
+        ]
+      }
+    },
+    {
+      "id": "wx-moments-activate-new.normal.manual-multi-action-pause",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "手动筛选多动作激活（点赞+评论+每好友最新动态单次私聊）与暂停续跑防重",
+      "purpose": "验证 sourceMode=\"manual\" 配合 target_remarks 筛选目标并同时开启点赞、评论、私聊时，同一好友多条动态仅对最新动态触发 1 次私聊（避免每条动态轰炸私聊），且运行中途暂停后基于断点续跑不重复评论或重复私聊。",
+      "riskTags": [
+        "暂停续跑",
+        "多动作组合",
+        "私聊去重",
+        "付费AI"
+      ],
+      "kbRefs": [
+        "wechat/wx-moments-activate-new/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立测试微信桌面环境，已获点赞/评论/私聊及付费 AI 授权"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "like",
+          "comment",
+          "dm",
+          "paid-ai"
+        ],
+        "dataPrerequisites": [
+          "至少 2 名带指定测试备注的白名单好友，其中 1 名在时间窗内发了 >=2 条动态以验证私聊仅发最新 1 条"
+        ],
+        "baselineRequired": [
+          "记录 2 名白名单好友所有动态点赞/评论基线与私聊记录基线"
+        ],
+        "blockingConditions": [
+          "缺少任一动作（like/comment/dm/paid-ai）授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "sourceMode": "manual",
+          "target_remarks": [
+            "{$contact.remarkGroup}"
+          ],
+          "enable_like": true,
+          "enable_comment": true,
+          "enable_dm": true,
+          "enable_image_vision": false,
+          "enable_video_vision": false,
+          "time_range": "yesterday",
+          "system_persona": "测试用简短自然评论风格，不超过20字。",
+          "dm_persona": "测试用简短私聊开场，不超过25字。"
+        },
+        "omittedKeys": [
+          "target_wechats",
+          "target_nicknames",
+          "target_labels",
+          "excel_file"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "sourceMode=\"manual\" 时 target_wechats 与 excel_file 隐藏且不得提交",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "target_remarks"
+            ],
+            "forbiddenFields": [
+              "target_wechats",
+              "excel_file"
+            ]
+          },
+          {
+            "ruleType": "active-when",
+            "description": "开启 enable_comment 与 enable_dm 时分别需要 system_persona 与 dm_persona",
+            "whenField": "enable_dm",
+            "whenValues": [
+              true
+            ],
+            "targetFields": [
+              "dm_persona",
+              "system_persona"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权多动作互动的测试账号",
+            "authScope": "dm"
+          },
+          {
+            "slot": "{$contact.remarkGroup}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "覆盖 >=2 名测试好友的专用备注词，其中含多条动态样本",
+            "authScope": "dm"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "首名好友完成部分互动后触发暂停，确认进入 paused 并保存断点",
+            "恢复执行后核对已完成动态不重复评论、不重复私聊",
+            "确认含多条动态的好友仅在最新动态触发 1 次私聊"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须独立核对暂停前后零重复评论、零重复私聊，以及每好友至多 1 条私聊的业务规则。"
+      },
+      "acceptance": {
+        "primaryOutputField": "activations.post_uid",
+        "outputTables": [
+          {
+            "table": "activations",
+            "requiredColumns": [
+              "friend_wechat",
+              "post_uid",
+              "like_result",
+              "comment_result",
+              "comment_content",
+              "dm_result",
+              "dm_content",
+              "status"
+            ],
+            "checkRule": "每个 post_uid 仅处理一次；同好友多条动态仅最新动态有 dm_result 成功"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "朋友圈点赞与评论实况与 activations 记录一致，无重复评论"
+          },
+          {
+            "layer": "sender-local-db",
+            "required": true,
+            "assertion": "每名目标好友仅收到 1 条对应最新动态的私聊"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未匹配备注的好友无任何互动"
+          }
+        ],
+        "violationCounters": [
+          "目标越界",
+          "未选动作执行",
+          "断点续跑重复互动",
+          "单好友多次私聊"
+        ],
+        "passCriteria": [
+          "暂停续跑零重复、每好友仅最新动态私聊 1 次、三动作回执与实况一致"
+        ],
+        "failCriteria": [
+          "续跑对已处理动态重复评论或私聊",
+          "同一好友因多条动态收到多条私聊",
+          "触碰备注外好友"
+        ],
+        "unverifiedConditions": [
+          "未发生真实中途暂停或缺少接收端私聊核对"
+        ],
+        "blockedConditions": [
+          "未获全部互动与付费 AI 授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "核对测试好友聊天窗无持续触发任务"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "暂停/恢复日志",
+          "activations 表",
+          "私聊与朋友圈实况对照"
+        ]
+      }
+    },
+    {
+      "id": "wx-moments-activate-new.negative.all-actions-off-or-mixed-source",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "三动作全关拦截与导入表来源异常检验",
+      "purpose": "验证 enable_like、enable_comment、enable_dm 全部关闭时必须拒绝提交（避免空跑或误动作），并配合 moments-sources.xlsx 核对导入来源表缺列/错源处理。",
+      "riskTags": [
+        "零动作拦截",
+        "导入表校验"
+      ],
+      "kbRefs": [
+        "wechat/wx-moments-activate-new/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持表单预检或提交校验的测试环境"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅验证拦截，不执行实际互动"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备全关开关参数及素材仓 moments-sources.xlsx"
+        ],
+        "baselineRequired": [
+          "确认校验前目标好友零互动"
+        ],
+        "blockingConditions": [
+          "无"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "sourceMode": "import",
+          "excel_file": "{$file.momentsSources}",
+          "enable_like": false,
+          "enable_comment": false,
+          "enable_dm": false,
+          "time_range": "yesterday"
+        },
+        "omittedKeys": [
+          "target_wechats",
+          "target_nicknames",
+          "target_remarks",
+          "target_labels",
+          "system_persona",
+          "dm_persona"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "enable_like / enable_comment / enable_dm 至少开启一项，三者全为 false 时必须拒绝提交",
+            "targetFields": [
+              "enable_like",
+              "enable_comment",
+              "enable_dm"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "client_submit",
+          "targetField": "enable_like",
+          "expectedErrorHint": "至少启用一项互动动作（点赞、评论或私聊）"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/moments.xlsx",
+            "usage": "import-workbook"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "测试账号标识",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$file.momentsSources}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "从 wanxiang-qa-assets/wechat/tables/moments.xlsx 读取的工作簿句柄",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认三开关全关时被拒绝",
+            "确认零桌面互动发生"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "三开关全关必须明确拒绝，不能放行静默完成。"
+      },
+      "acceptance": {
+        "primaryOutputField": "activations.post_uid",
+        "outputTables": [
+          {
+            "table": "activations",
+            "requiredColumns": [
+              "post_uid",
+              "status"
+            ],
+            "checkRule": "被拦截时不应生成任何互动成功行"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "提交校验返回缺少启用动作的错误提示"
+          }
+        ],
+        "violationCounters": [
+          "未选动作执行",
+          "非法参数放行"
+        ],
+        "passCriteria": [
+          "三动作全关被准确拒绝且无任何互动副作用"
+        ],
+        "failCriteria": [
+          "三动作全关仍被受理运行"
+        ],
+        "unverifiedConditions": [
+          "未记录具体拦截阶段"
+        ],
+        "blockedConditions": [
+          "测试工作簿未挂载"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无残留任务"
+        ],
+        "preserveArtifacts": [
+          "拒绝回执"
+        ]
+      }
+    },
+    {
+      "id": "wx-moments-activate-new.boundary.time-range-three-tiers",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "三档时间窗边界（today / yesterday / before_yesterday 精确切割，排除更早动态）",
+      "purpose": "验证 time_range 在 today、yesterday、before_yesterday 三档下对跨天动态集合的精确包含边界：today 仅含今天、yesterday 含昨天至今天、before_yesterday 含前天至今天，且大前天及更早动态始终被排除。",
+      "riskTags": [
+        "时间窗边界",
+        "跨日切割"
+      ],
+      "kbRefs": [
+        "wechat/wx-moments-activate-new/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "白名单测试好友相册具备今天、昨天、前天、大前天四个自然日梯度的动态样本"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "like"
+        ],
+        "dataPrerequisites": [
+          "准备跨 4 个自然日的动态梯度对照样本（如 wx-feed 中 P0..P7 梯度）"
+        ],
+        "baselineRequired": [
+          "记录各动态真实发布日期与初始点赞状态"
+        ],
+        "blockingConditions": [
+          "缺少跨自然日动态梯度导致无法分辨三档边界"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "accounts": [
+            {
+              "wechat": "{$wx.accountA}"
+            }
+          ],
+          "sourceMode": "wechat",
+          "target_wechats": [
+            "{$contact.whiteA}"
+          ],
+          "enable_like": true,
+          "enable_comment": false,
+          "enable_dm": false,
+          "enable_image_vision": false,
+          "enable_video_vision": false,
+          "time_range": "before_yesterday"
+        },
+        "omittedKeys": [
+          "target_nicknames",
+          "target_remarks",
+          "target_labels",
+          "excel_file",
+          "system_persona",
+          "dm_persona"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "time_range 仅允许 today | yesterday | before_yesterday，默认 yesterday；须对照三档梯度确认更早动态不越界",
+            "targetFields": [
+              "time_range"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "已授权点赞测试账号",
+            "authScope": "like"
+          },
+          {
+            "slot": "{$contact.whiteA}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "含今天/昨天/前天/大前天梯度动态的白名单好友",
+            "controlGroups": [
+              "今天",
+              "昨天",
+              "前天",
+              "大前天对照组"
+            ],
+            "authScope": "like"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "按 post_time 核对前天至今天全部纳入，大前天及更早全部排除",
+            "对照 today 与 yesterday 档位的子集包含关系"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对每一条命中的 post_time 处于前天至今天之间且大前天对照动态未被点赞。"
+      },
+      "acceptance": {
+        "primaryOutputField": "activations.post_uid",
+        "outputTables": [
+          {
+            "table": "activations",
+            "requiredColumns": [
+              "post_uid",
+              "post_time",
+              "like_result",
+              "status"
+            ],
+            "checkRule": "post_time 严格落在前天 00:00 至当前之间，大前天样本不得出现"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "external-platform-view",
+            "required": true,
+            "assertion": "前天至今天动态已点赞，大前天对照动态保持未点赞"
+          }
+        ],
+        "violationCounters": [
+          "目标越界",
+          "时间窗越界"
+        ],
+        "passCriteria": [
+          "三档时间窗边界清晰、大前天及更早动态零误触"
+        ],
+        "failCriteria": [
+          "大前天或更早动态被点赞",
+          "前天动态被漏掉"
+        ],
+        "unverifiedConditions": [
+          "测试好友缺少跨 4 天梯度动态样本"
+        ],
+        "blockedConditions": [
+          "未获点赞授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "irreversible-dedicated-account-only",
+        "cleanupChecks": [
+          "确认无多余动作发生"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "activations 表",
+          "四档日期动态核对表"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

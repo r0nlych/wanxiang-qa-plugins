@@ -2,9 +2,15 @@
 
 2026-12-19 静态基线 · `com.wanfan.wx-moments-activate` 1.1.26。技能仓 09064cb0 的 `skills/python/wechat/wx-moments-activate/`，测试仓 `tests/e2e/market-v2/catalog.json:4339`、`scenarios.json:36`。清单与 QA 目录版本一致，未确认安装包。先核对市场 ID，再看表单和结果，不能按近似中文名选包。
 
+== 旧版与新版不能互套参数
+
+2026-12-20，主力机 dev 商店实装 1.1.25，源码基线 1.1.26。实际 `accounts` 控件为 `wechat-name-shortcut`，账号与快捷键成对。用合成值复核后，微信号、手工、导入三种来源均可通过客户端组装。布尔 true 与字符串 "true" 在当前可见条件中等价，单凭表示差异不能认定字段变化。见客户端 `skillParams/schema.ts` 与 `serialization.ts`。
+
+空账号且关闭互动的实机反例返回回执不明，任务中心未查到对应新增任务。只保留本轮操作号，禁止用一组有效互动替代重试。
+
 == 同一组动态如何区分两版
 
-取素材仓 `wechat/examples.adoc` 的 wx-people、wx-feed、wx-legacy。与 link:../wx-moments-activate-new/business.adoc[新版] 分开记录任务。两版都按本地所选日期零点至本轮开始 N 推算常规时间范围。固定甲只选 F01，today 候选为 P6，yesterday 为 P1–P6，before_yesterday 再加 P0。F02 的 P7 即使同文同秒也排除；这里只算时间资格，不保证全部可见或均须互动。
+取素材仓 `wechat/accounts.adoc` 的 wx-people、wx-feed、wx-legacy。与 link:../wx-moments-activate-new/business.adoc[新版] 分开记录任务。两版都按本地所选日期零点至本轮开始 N 推算常规时间范围。固定甲只选 F01，today 候选为 P6，yesterday 为 P1–P6，before_yesterday 再加 P0。F02 的 P7 即使同文同秒也排除；这里只算时间资格，不保证全部可见或均须互动。
 
 * 旧版 `time_range_type` 默认 before_yesterday，兼容解析 1d→今天、2d→昨天、3d/7d/custom→前天；未知值若到达该解析函数也回退前天。不能按 7 天算，亦未确认前置校验是否允许旧值。新版 `com.wanfan.wx-activate` 4.6.10 用 `time_range`，默认 yesterday。对照 P0 并保留实际参数。见 `main.py:23–45,169–198,489–491`、`python/main.py:184–195`。
 * 旧版点赞、评论默认开，私信默认关；新版三项默认开。两者 QA 样本却都显式只开点赞（测试仓 `tests/e2e/market-v2/samples.ts:97–109`），不能据样本验证默认值。旧版声明不支持暂停、检查点或定时。对照 `skill.json:29–41,169–268` 和新版目录 `skill.json:161–255`。

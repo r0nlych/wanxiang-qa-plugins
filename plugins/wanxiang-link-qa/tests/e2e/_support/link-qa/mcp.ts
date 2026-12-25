@@ -1,14 +1,14 @@
-import { validVersion } from './runtime.ts';
+import { schema, validVersion } from './runtime.ts';
 // 仅通过部署环境或维护工作区选择受控启动器。业务请求和素材不能决定执行路径。
 import { spawn } from 'node:child_process';
 import { isAbsolute, resolve } from 'node:path';
 import { hostname } from 'node:os';
 import { readFileSync, writeFileSync, mkdirSync, realpathSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Controlled, backends, prepareCall, type Options, type Args } from './controlled.ts';
+import { Controlled, backends, identifier, prepareCall, type Options, type Args } from './controlled.ts';
 import { ReadRefusal, Client, stdio } from './rpc.ts';
 import { execute, assess } from './session.ts';
-import { isWorkspace, record, safeId, type Profile } from './report.ts';
+import { isWorkspace, record, safeId, validGeneration, type Profile } from './report.ts';
 
 type Live = Omit<Options, 'source'>;
 function canonical(v: any): string {
@@ -128,7 +128,10 @@ export async function runHosted(
           args.params,
         ).claim(args),
     });
+    const previousRetries = session.client.readRetries;
     const report = await execute(profile, host, params, adapter, timeoutMs, submitOnly);
+    const retries = session.client.readRetries - previousRetries;
+    if (retries) report.counts.mcpReadRetries = retries;
     if (session.client.accountContext) report.accountContext = session.client.accountContext;
     const lastStep = report.steps.at(-1);
     if (lastStep && lastStep.status === 'BLOCKED' && lastStep.reason === '前置检查异常或超时，未提交') {
@@ -149,6 +152,71 @@ export type Connection = {
   readStderr?: () => Promise<string>;
   close: () => void | Promise<void>;
 };
+export type LiveSkill = {
+  skillId: string;
+  name?: string;
+  version?: string;
+  platform?: string;
+  category?: string;
+  tags?: string[];
+  description?: string;
+};
+export async function searchSkills(
+  client: Pick<Client, 'read'>, signal: AbortSignal,
+  filters: { query?: string; category?: string; source?: string } = {},
+) {
+  const skills: LiveSkill[] = [];
+  for (let after = 0; ; ) {
+    const page = await client.read('skill_search', { ...filters, after, limit: 100 }, signal);
+    if (!Array.isArray(page.items)) throw Error('客户端未返回技能列表');
+    skills.push(...page.items);
+    if (page.next == null) return skills;
+    if (!Number.isSafeInteger(page.next) || page.next <= after) throw Error('技能列表分页游标异常');
+    after = page.next;
+  }
+}
+export async function getSkill(
+  client: Pick<Client, 'read'>, skillId: string, signal: AbortSignal, version?: string,
+) {
+  const query = { skillId, ...(version ? { version } : {}) };
+  return schema({ skillId }, await client.read('skill_get', query, signal), version);
+}
+export type TaskCommand = 'task_logs' | 'task_history' | 'task_get' | 'task_list'
+  | 'task_list_by_skill' | 'task_history_skills' | 'task_control';
+export async function taskCommand(
+  client: Pick<Client, 'call' | 'controlRequiresVersion'>, action: TaskCommand,
+  args: Record<string, unknown>, signal: AbortSignal,
+) {
+  // 有些宿主按任务版本控制，有些只要任务号。仅在协议要求且调用方未给版本时读一次快照。
+  if (action === 'task_control' && client.controlRequiresVersion && args.version === undefined) {
+    const snapshot = await client.call('task_get', { taskUid: args.taskUid }, signal);
+    if (!snapshot.ok) return snapshot;
+    if (snapshot.data?.taskUid !== args.taskUid || !validGeneration(snapshot.data?.version))
+      throw Error('任务快照与任务号不符或缺少任务版本，未发送控制命令');
+    args = { ...args, version: snapshot.data.version };
+  }
+  return client.call(action, args, signal);
+}
+// 只转述经过白名单匹配的启动失败，不把本地路径、账号或其他 stderr 当成对外错误信息。
+export async function checkReadTarget(conn: Connection, signal: AbortSignal) {
+  try {
+    await conn.client.init(signal);
+    const info = await conn.client.probe(signal);
+    if (info.target !== conn.host || info.identifier !== identifier || info.backend !== conn.backend)
+      throw Error('请求目标环境不匹配，请核对设备、客户端和后端，未切换目标');
+  } catch (err) {
+    const hint = (await conn.readStderr?.()) || '';
+    const mismatch = /^QA 启动失败：QA 项目后端环境不匹配（预期 (dev|test)，实际 (dev|test|未配置)）。未切换目标。$/.exec(hint);
+    if (mismatch)
+      throw Error('请求目标后端不匹配（预期 ' + mismatch[1] + '，实际 ' + mismatch[2] + '），未切换目标。请核对 --env 与项目配置');
+    if (hint.startsWith('QA 启动失败：QA 目标主机不匹配'))
+      throw Error('请求目标主机不匹配，未切换机器，请核对设备绑定');
+    if (hint.startsWith('QA 启动失败：QA 启动协议版本不兼容'))
+      throw Error('请求目标与本机 MCP 启动协议不兼容，请核对两端构建版本');
+    if (signal.aborted) throw Error('请求目标的 MCP 连接超时，未开始查询');
+    throw err;
+  }
+}
 export function sanitizeStderr(raw: string) {
   const lines = raw
     .split(/\r?\n/)
@@ -162,10 +230,7 @@ export function sanitizeStderr(raw: string) {
         !/^\(Use `node --trace-/.test(line) &&
         !/^(?:file:\/\/\/|at\s+)/.test(line),
     ) ?? lines[0];
-  return picked
-    .replace(/(bearer\s+|(?:password|token|secret|cookie|api[_-]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1***')
-    .replace(/https?:\/\/[^\s]+|[\w.+-]+@[\w.-]+\.\w+|wxid_[\w-]+|(?<!\d)1[3-9]\d{9}(?!\d)/gi, '[已脱敏]')
-    .slice(0, 160);
+  return picked.slice(0, 160);
 }
 export function openConnection(
   root: string,
@@ -259,6 +324,7 @@ export async function queryHosted(
   Object.assign(run.identity, { host, taskUid, version: version || undefined, operationId: options.operationId });
   const adapter = new Controlled(connection.client, profile, { ...options, source: 'live' });
   const signal = AbortSignal.timeout(timeoutMs);
+  const previousRetries = connection.client.readRetries;
   try {
     const final = await adapter.inspectTask(taskUid, signal, mode === 'wait');
     return await assess(
@@ -270,6 +336,7 @@ export async function queryHosted(
       adapter,
       signal,
       mode !== 'progress',
+      options.collectFailedFinal,
     );
   } catch (error) {
     if (error instanceof ReadRefusal) {
@@ -278,12 +345,16 @@ export async function queryHosted(
       run.identity.rejectedBy = error.by;
     }
     const stderrHint = !(error instanceof ReadRefusal) ? connection.stderrSummary?.() : '';
+    const reason = connection.client.readRetries > previousRetries
+      ? '已补读终态结果页，仍未取得完整的同机证据'
+      : '未取得该任务的同机证据，未重试';
     run.step('历史查询', {
       status: 'UNVERIFIED',
-      reason: stderrHint
-        ? `未取得该任务的同机证据，未重试（${stderrHint}）`
-        : '未取得该任务的同机证据，未重试',
+      reason: stderrHint ? `${reason}（${stderrHint}）` : reason,
     });
     return run.result();
+  } finally {
+    const retries = connection.client.readRetries - previousRetries;
+    if (retries) run.counts.mcpReadRetries = retries;
   }
 }

@@ -1,10 +1,18 @@
 = 存量客户激活 · wxcontacts-db-msg-qa
 
-2026-12-19 静态基线 · `com.wanfan.wechat-msg-sender` 4.0.8。技能仓 09064cb0 的 `skills/python/wechat/wxcontacts-db-msg/`；测试仓 `tests/e2e/market-v2/catalog.json:4619`、`scenarios.json:39`。只描述合成对照及取证条件，未验证真实发送。
+2026-12-20 已核对本机表单与清单 · `com.wanfan.wechat-msg-sender` 4.0.9。技能仓 f6bbb502 的 `skills/python/wechat/wxcontacts-db-msg/`；测试仓 `tests/e2e/market-v2/catalog.json`、`scenarios.json:39`。只描述合成对照及取证条件，未验证真实发送。
+
+== 单发、名单和附件分组
+
+2026-12-20，4.0.9。本机官方模板使用昵称、微信号、备注、消息1 和三个可选后续消息列。切换到批量模式时核对单发目标键已清除。单发两条内容经安装包的 `single_sheet` 转为一位联系人和有序的两段消息。单发混名单、新旧消息键同时出现、消息和附件都空均有独立拒绝点。兼容 `xlsx_path` 路径的重试上限与普通输入分别核实。未真实外发。
+
+真实请求在单发缺目标和内容时返回回执不明，未见任务。客户端组装用同形合成数据提示“消息内容（可多条）”必填。两种证据要分开，不重试。发送结果传给异常导出时另核对 `备注` 与 `备注名` 的差别。
+
+另一次单发给出文字但缺收件人，任务受理后才在输入检查处失败。批量模式用不存在的文件隔离执行，MCP 预检把 `custom_messages` 列入 `ignoredKeys`，任务历史却保留了该键的非空内容。不要据预检断言兜底消息不会发出。核对本轮实际参数及表内各行，尤其检查有消息列但某行为空的情况。素材 `message-full.xlsx`、`message-fallback.xlsx`、`message-no-content.xlsx` 可用于离线对照。
 
 == 从消息来源确定每个收件人的预期
 
-取素材仓 `wechat/examples.adoc` 的 `wx-people`、`wx-message`。发送有外部影响，先确认获准发送方、目标桌面、每名收件人稳定标识、内容、条数及接收侧核验条件。禁止拿盘点结果直接当授权名单。操作账号 `accounts` 表单最多一组，跨账号分开核验。`include_wework`、`include_chatrooms` 默认关；个人好友范围不能推及群或企微。
+取素材仓 `wechat/accounts.adoc` 的 `wx-people`、`wx-message`。发送有外部影响，先确认获准发送方、目标桌面、每名收件人稳定标识、内容、条数及接收侧核验条件。禁止拿盘点结果直接当授权名单。操作账号 `accounts` 表单最多一组，跨账号分开核验。`include_wework`、`include_chatrooms` 默认关；个人好友范围不能推及群或企微。
 
 * 单发：`single_mode=true`，`single_wechat_id`、`single_remark`、`single_nickname` 至少一项，优先可唯一确认的 ID。`single_messages` 至少一组，不能混用旧 `single_message` 或批量参数。内部转成单行表。只选 F01 时应依次为甲一、甲二，F02/F03 无消息。仅昵称重名不应试发。
 * 批量：默认 `single_mode=false`，`xlsx` 按当版模板含昵称、微信号、备注三列。无消息列时核对 `custom_messages` 分支。另将有列有值、有列空值分开对照。对未发送行，解析器先取行消息，空时尝试统一内容，再对已有消息追加 `append_messages`。若实际参数含兜底和追加，则 F01 为行一→末尾，F02 为兜底→末尾。界面受 `xlsx_missing_msg_col` 影响，若表单未传兜底，不套用该预期；未确认能否同时配置时单列。预标已发送行与空白行分开核对，勿假设跨任务自动防重。

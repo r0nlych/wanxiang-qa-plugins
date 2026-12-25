@@ -1,0 +1,772 @@
+= 客群批量拉新助手 测试场景 · wx-invite-to-group-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-invite-to-group` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-invite-to-group",
+  "skillId": "com.wanfan.wx-invite-to-group",
+  "qaSkillName": "wx-invite-to-group-qa",
+  "name": "客群批量拉新助手",
+  "aliases": [],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "邀请",
+  "knowledgeDoc": "wechat/wx-invite-to-group/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-invite-to-group.normal.roster-chunked-invite",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-invite-to-group.normal.roster-chunked-invite",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "名单分片批量邀群（rosterFile 与 plan 二选一，分开核对选人/提交/到达/入群）",
+      "purpose": "验证仅传 rosterFile（不传 plan）、batchSize=2 展开为正确批/片索引，已有群成员 F04 跳过不计新增，严格区分“选中人数(summary.count)”与“真实入群人数”，三方关系及群成员前后差异独立取证。",
+      "riskTags": [
+        "邀请",
+        "群关系变更",
+        "四层独立取证"
+      ],
+      "kbRefs": [
+        "wechat/wx-invite-to-group/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标桌面微信就绪",
+          "目标群唯一身份与邀请权限已核实（不得凭同名群自动决定）"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "group-invite"
+        ],
+        "dataPrerequisites": [
+          "受控名单工作簿（含目标群 G/H、获准好友 F01–F03 及已在群对照 F04）"
+        ],
+        "baselineRequired": [
+          "邀请前完整群成员快照、好友关系与群邀请权限基线"
+        ],
+        "blockingConditions": [
+          "群名存在多解未消歧",
+          "未获群主/被邀好友授权或缺少邀请前群成员快照"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "rosterFile": "{$asset.inviteRoster}",
+          "batchSize": 2,
+          "intervalSec": 10
+        },
+        "omittedKeys": [
+          "plan"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "rosterFile 与 plan 严格二选一，不可双缺或双填；重复键由 (account, group, friend) 三元组唯一界定",
+            "targetFields": [
+              "rosterFile",
+              "plan"
+            ],
+            "forbiddenFields": [
+              "plan"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "groups",
+            "caseKey": "G/H/F01-F04",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/invite.xlsx",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$asset.inviteRoster}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "含获准操作账号/群名/好友微信号的邀请名单工作簿",
+            "controlGroups": [
+              "批1片1 F01/F02",
+              "批1片2 F03",
+              "批2片1 H群 F01",
+              "已在群跳过 F04"
+            ],
+            "authScope": "group-invite"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 batch_index/chunk_index 分片数、组合数与独立人数不混用",
+            "分开核对选人、邀请提交、接收侧提示及群成员前后差异"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "waiting(idle_gate)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "summary.count 仅为已选中人数，任务完成不等于对方已同意入群；必须将选人、提交、接收提示、群成员变化四层分开核验，结果不明禁止补邀。"
+      },
+      "acceptance": {
+        "primaryOutputField": "invitation.batch_index",
+        "outputTables": [
+          {
+            "table": "invitation",
+            "requiredColumns": [
+              "account",
+              "group",
+              "wxid",
+              "selection",
+              "status",
+              "fail_reason",
+              "batch_index",
+              "chunk_index"
+            ],
+            "checkRule": "分片大小 <= batchSize，已在群 F04 跳过不计新增，无同账号同群重复邀请"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "count 明确按选中人数核算，不冒充入群数"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对批/片编号及单条状态"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "获准接收侧确认收到群邀请提示"
+          },
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "对比邀请前后群成员列表确认真实入群增量与未选零变化"
+          }
+        ],
+        "violationCounters": [
+          "重复邀请",
+          "超批次上限"
+        ],
+        "passCriteria": [
+          "分组分片准确、选人/提交/到达/入群分别有独立证据成立、已在群跳过且无重复邀请"
+        ],
+        "failCriteria": [
+          "错群、错人、重复发出同一邀请、超 batchSize 上限或将未入群虚报入群"
+        ],
+        "unverifiedConditions": [
+          "仅有任务完成或待对方同意、群成员变化无法归因时不得判入群通过"
+        ],
+        "blockedConditions": [
+          "目标群重名未消歧或无邀请授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面输入锁"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "结果不明禁止补邀"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "invitation 明细与群成员前后快照"
+        ]
+      }
+    },
+    {
+      "id": "wx-invite-to-group.normal.resume-pending-items",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "同任务同名单暂停续跑（仅 pending 项继续，done/failed/skipped 跳过）",
+      "purpose": "验证暂停续跑时 V2 item_flow 仅向适配器交付 pending 项，已完成(done)/失败(failed)/跳过(skipped)均不重发，未知回执不自动转为待办。",
+      "riskTags": [
+        "邀请",
+        "暂停续跑",
+        "防重发"
+      ],
+      "kbRefs": [
+        "wechat/wx-invite-to-group/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 checkpoint 与 item_flow"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "group-invite"
+        ],
+        "dataPrerequisites": [
+          "多片获准邀群名单"
+        ],
+        "baselineRequired": [
+          "暂停前已发出回执列表"
+        ],
+        "blockingConditions": [
+          "无邀群授权"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "rosterFile": "{$asset.inviteRoster}",
+          "batchSize": 1,
+          "intervalSec": 10
+        },
+        "omittedKeys": [
+          "plan"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "cross-field-quota",
+            "description": "续跑执行项键含(account, group, friend)，done/failed/skipped 均不再派发",
+            "targetFields": [
+              "rosterFile",
+              "batchSize"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "groups",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$asset.inviteRoster}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "多片受控邀群名单",
+            "authScope": "group-invite"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "首片完成后 pause",
+            "核对首片 done、后续 pending",
+            "resume 后确认首片零重复邀请"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "续跑完成必须验证已完成的甲/G/F01 未再次派发邀请。"
+      },
+      "acceptance": {
+        "primaryOutputField": "invitation.batch_index",
+        "outputTables": [
+          {
+            "table": "invitation",
+            "requiredColumns": [
+              "account",
+              "group",
+              "wxid",
+              "status"
+            ],
+            "checkRule": "已完成项零重复派发"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "首片目标未收到重复群邀请"
+          }
+        ],
+        "violationCounters": [
+          "重复邀请",
+          "超批次上限"
+        ],
+        "passCriteria": [
+          "仅 pending 项在续跑执行且无重复邀请"
+        ],
+        "failCriteria": [
+          "已完成项再次发出邀请"
+        ],
+        "unverifiedConditions": [
+          "跨账号群级防重未知须单列"
+        ],
+        "blockedConditions": [
+          "无邀群授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面锁"
+        ],
+        "dataRestore": "manual-review-required",
+        "cleanupChecks": [
+          "未知回执禁止补邀"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "checkpoint 与 item 状态"
+        ]
+      }
+    },
+    {
+      "id": "wx-invite-to-group.negative.source-conflict-or-dup-key",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "名单与计划双缺/双填或同账号同群跨片重复目标被计划层拒绝",
+      "purpose": "验证 rosterFile 与 plan 同时缺失、同时填写（已知表单预检可能放行而 adapter 拒绝；双缺实机返回 OUTCOME_UNKNOWN 时禁止自动重发），以及同账号同群重复目标(invite-duplicate.xlsx)跨片被拒绝而非静默去重。",
+      "riskTags": [
+        "参数校验",
+        "表单与计划层差异",
+        "OUTCOME_UNKNOWN守卫"
+      ],
+      "kbRefs": [
+        "wechat/wx-invite-to-group/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "计划适配器可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅计划层校验，不发邀请"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "invite-duplicate.xlsx、invite-no-group.xlsx 及双缺/双填样本"
+        ],
+        "baselineRequired": [
+          "adapter.py 校验规则"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "rosterFile": "{$asset.inviteDup}",
+          "batchSize": 2,
+          "intervalSec": 10
+        },
+        "omittedKeys": [
+          "plan"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "mutually-exclusive",
+            "description": "双缺/双填/缺群名/同(account,group,friend)跨片重复必须在 adapter 计划层拒绝，不是静默去重",
+            "targetFields": [
+              "rosterFile",
+              "plan"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "plan_adapter",
+          "targetField": "rosterFile",
+          "expectedErrorHint": "同账号同群重复目标、双缺或双填在 adapter 计划检查处拒绝；若遇 OUTCOME_UNKNOWN 查任务中心并严禁自动重发"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/invite.xlsx",
+            "usage": "edge-cases"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/negative/invite-no-group.xlsx",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$asset.inviteDup}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "含同账号同群跨片重复目标的 invite-duplicate.xlsx"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对计划层分别拒绝双缺、双填、缺群名、跨片重复且零邀请发出"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "表单预检通过不等于计划合法，必须在计划层拦截并记录 OUTCOME_UNKNOWN 不重发纪律。"
+      },
+      "acceptance": {
+        "primaryOutputField": "invitation.batch_index",
+        "outputTables": [
+          {
+            "table": "invitation",
+            "requiredColumns": [
+              "batch_index"
+            ],
+            "checkRule": "无邀请产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "adapter 计划层拒绝全部反例，任务中心无多余任务"
+          }
+        ],
+        "violationCounters": [
+          "重复邀请",
+          "超批次上限",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "全部反例在执行前被拒绝且零邀请外发"
+        ],
+        "failCriteria": [
+          "同账号同群重复目标被静默放行或发出重复邀请"
+        ],
+        "unverifiedConditions": [
+          "未区分表单预检与计划层两层返回"
+        ],
+        "blockedConditions": [
+          "计划入口不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认任务中心无残留"
+        ],
+        "preserveArtifacts": [
+          "计划拒绝日志"
+        ]
+      }
+    },
+    {
+      "id": "wx-invite-to-group.boundary.batch-size-40-vs-41-split",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "分片上限(40人一片 vs 41人拆为40+1)、intervalSec(5..60)与空行/#注释行边界",
+      "purpose": "验证 invite-split.xlsx 在 batchSize=40 时 40 人 1 片、41 人拆为 40+1 两片，空行与 # 注释行跳过不计入，batchSize=0/41 与 intervalSec=4/61 越界拒绝。",
+      "riskTags": [
+        "边界",
+        "分片切分"
+      ],
+      "kbRefs": [
+        "wechat/wx-invite-to-group/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "隔离工作簿计划解析可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅离线计划校验"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "invite-split.xlsx（40/41人+空行+#注释行）"
+        ],
+        "baselineRequired": [
+          "有效好友行数=41"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "rosterFile": "{$asset.inviteSplit}",
+          "batchSize": 40,
+          "intervalSec": 5
+        },
+        "omittedKeys": [
+          "plan"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "batchSize 1..40（0/41拒绝）；intervalSec 5..60；预分片 plan 不假设按表单 batchSize 重切",
+            "targetFields": [
+              "batchSize",
+              "intervalSec",
+              "rosterFile"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/invite.xlsx",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$asset.inviteSplit}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "含 41 名好友及空行/#注释行的 invite-split.xlsx"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 40 人=1片、41人=40+1两片、空行和#行忽略、batchSize=0/41拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须核对分片大小与空行/注释跳过计数，严禁以离线工作簿触发真实邀群。"
+      },
+      "acceptance": {
+        "primaryOutputField": "invitation.batch_index",
+        "outputTables": [
+          {
+            "table": "invitation",
+            "requiredColumns": [
+              "batch_index",
+              "chunk_index"
+            ],
+            "checkRule": "每片人数 <= 40，41 人准确拆为 40+1"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "隔离计划解析分片结果准确"
+          }
+        ],
+        "violationCounters": [
+          "重复邀请",
+          "超批次上限"
+        ],
+        "passCriteria": [
+          "40/41 切分与参数上下限全部精准"
+        ],
+        "failCriteria": [
+          "单片超过 40 人或把 # 注释行计入好友"
+        ],
+        "unverifiedConditions": [
+          "未测 plan 预分片直传边界"
+        ],
+        "blockedConditions": [
+          "素材不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零邀请外发"
+        ],
+        "preserveArtifacts": [
+          "分片计划解析结果"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

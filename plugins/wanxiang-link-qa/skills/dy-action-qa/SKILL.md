@@ -9,7 +9,7 @@ description: "万象 Link「抖音Agent互动助手」专用回归。授权互�
 
 市场技能 com.wanfan.dy-action，互动场景。版本和可用输入以目标 MCP 为准。Agent 选择数据并判断业务结果，插件导出执行事实。
 
-先读[公共执行规范](../../tests/e2e/_support/link-qa/execution.md)和[素材指南](../../tests/e2e/_support/link-qa/materials.md)。从外部资产 index.adoc 选取适用分组。格式参考 douyin/examples.adoc，真实目标与语料由私有授权范围提供。普通采集目标不得自动升级为互动目标。
+先读[公共执行规范](../../tests/e2e/_support/link-qa/execution.md)和[素材指南](../../tests/e2e/_support/link-qa/materials.md)。从外部资产 index.adoc 选取适用分组。格式参考 douyin/targets.adoc，真实目标与语料由私有授权范围提供。普通采集目标不得自动升级为互动目标。
 
 - 准备授权互动目标，按需选择主页或作品；分别确认关注、点赞、评论、私信动作范围。相关资源为同机浏览器档案及平台登录状态。档案占用和历史授权只用于候选排序，未证实的登录状态如实标注。
 - 分开核对点赞、关注、评论及私信回执，未勾选动作不得执行。可对照 interactions.target_url，留意跨作品串单、未勾选动作执行。

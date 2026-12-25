@@ -1,0 +1,692 @@
+{
+  "contractType": "data-prep-result",
+  "schemaVersion": "1.0",
+  "scenarioId": "offline-dy-video-normal",
+  "skillId": "com.wanfan.dy-video",
+  "slug": "dy-video",
+  "skillName": "抖音精准作品意向匹配",
+  "platform": "dy",
+  "driver": "browser",
+  "kind": "normal",
+  "offlineOnly": true,
+  "status": "READY",
+  "mode": "offline",
+  "verification": {
+    "scope": "offline-verification",
+    "realEnvironment": false,
+    "businessExecutionVerified": false,
+    "note": "离线验证：基于共享合成素材与提供的合成快照完成备数校验，不代表真实客户端/业务通过"
+  },
+  "runId": "example-1",
+  "generatedAt": "2026-12-20T12:00:00.000Z",
+  "data": {
+    "keywords": {
+      "tags": [
+        "outdoor"
+      ],
+      "values": [
+        "露营装备",
+        "轻量帐篷",
+        "骑行路线",
+        "徒步鞋",
+        "雨天徒步",
+        "露营装备租赁",
+        "杭州露营基地",
+        "溯溪鞋推荐",
+        "户外电源评测",
+        "飞盘装备",
+        "登山杖批发",
+        "冬季冲锋衣",
+        "北京周边徒步",
+        "天幕搭建教程",
+        "户外烧烤架"
+      ]
+    },
+    "filters": {
+      "intent": [
+        "多少钱",
+        "报价",
+        "怎么收费",
+        "价格多少",
+        "贵不贵",
+        "有优惠吗",
+        "费用怎么算",
+        "报价单",
+        "求链接",
+        "怎么买",
+        "哪里买",
+        "想买",
+        "有货吗",
+        "能下单吗",
+        "链接发我",
+        "怎么下单"
+      ],
+      "block": [
+        "广告",
+        "推广",
+        "互关",
+        "互赞",
+        "刷单",
+        "刷粉",
+        "引流",
+        "加V",
+        "加vx",
+        "私信领资料",
+        "免费领",
+        "点击链接",
+        "低价出",
+        "清仓",
+        "秒杀",
+        "福利群",
+        "进群",
+        "领券",
+        "拼团",
+        "带货",
+        "官方账号",
+        "官方旗舰店",
+        "企业号",
+        "蓝V",
+        "认证号",
+        "官方认证",
+        "同行",
+        "厂家直销",
+        "招代理",
+        "总代理",
+        "一件代发",
+        "货源",
+        "代运营",
+        "111",
+        "666",
+        "路过",
+        "mark",
+        "沙发",
+        "打卡",
+        "😂😂😂",
+        "???",
+        "。。。"
+      ],
+      "blockComment": [],
+      "blockName": [
+        "旗舰店",
+        "专卖店",
+        "官方客服",
+        "企业店",
+        "认证店",
+        "品牌方官号",
+        "批发商",
+        "源头厂家",
+        "货源厂家",
+        "厂家供应链",
+        "代理招募",
+        "工厂直供",
+        "低价清仓",
+        "引流小号",
+        "加V领资料",
+        "福利群号",
+        "刷单工作室",
+        "推广小号"
+      ],
+      "region": [],
+      "sources": [
+        "common/filters.adoc#intent-price",
+        "common/filters.adoc#intent-buy",
+        "common/filters.adoc#content",
+        "common/filters.adoc#name"
+      ]
+    },
+    "boundaries": {},
+    "edgeCases": {
+      "tables": [
+        [
+          [
+            "分组",
+            "合成输入"
+          ],
+          [
+            "单独命中",
+            "多少钱"
+          ],
+          [
+            "同时命中",
+            "广告，多少钱"
+          ],
+          [
+            "包含否定",
+            "不想买"
+          ],
+          [
+            "表情与标点",
+            "求链接🙏！"
+          ],
+          [
+            "相似词",
+            "露营装备、轻量露营装备"
+          ],
+          [
+            "重复项",
+            "手冲咖啡、手冲咖啡"
+          ],
+          [
+            "特殊分隔符",
+            "蓝色\\",
+            "白色"
+          ],
+          [
+            "罕见字符串",
+            "QA_EMPTY_Z7N3K9"
+          ]
+        ],
+        [
+          [
+            "场景",
+            "合成评论/输入",
+            "配合的触发词",
+            "观察点"
+          ],
+          [
+            "单独命中",
+            "请问这个多少钱",
+            "多少钱",
+            "仅一个触发词命中，核对评论是否进入意向结果"
+          ],
+          [
+            "多词命中",
+            "怎么买，多少钱，求链接",
+            "怎么买、多少钱、求链接",
+            "同一评论命中多个触发词，核对去重与 matched_keyword 归属"
+          ],
+          [
+            "否定表达",
+            "不想买，只是路过看看",
+            "怎么买、想买",
+            "字面包含「想买」但语义为否定，核对是否只按文本包含匹配"
+          ],
+          [
+            "否定表达-价格",
+            "不贵，性价比一般",
+            "贵不贵",
+            "核对否定词中是否误命中"
+          ],
+          [
+            "包含关系",
+            "这个报价单能发我吗",
+            "报价、报价单",
+            "一个词是另一个词的子串，对照命中与计数"
+          ],
+          [
+            "包含关系-短词",
+            "有优惠活动吗",
+            "优惠、有优惠吗",
+            "短词与长词同时命中"
+          ],
+          [
+            "相似词",
+            "轻量露营装备怎么选",
+            "露营装备",
+            "长词包含短词，核对相似词命中"
+          ],
+          [
+            "地域咨询",
+            "成都有店吗，可以自提吗",
+            "成都有吗、成都有店吗",
+            "地域短语变体"
+          ],
+          [
+            "体验咨询",
+            "周末可以预约试驾吗",
+            "预约、试驾",
+            "多意图组合"
+          ],
+          [
+            "售后咨询",
+            "买完坏了能退吗",
+            "能退换吗、怎么退",
+            "售后表达变体"
+          ],
+          [
+            "英文大小写",
+            "HOW MUCH is it",
+            "how much",
+            "大小写差异"
+          ],
+          [
+            "英文混合",
+            "求 link，怎么 buy",
+            "求 link、怎么 buy",
+            "中英文混合输入"
+          ],
+          [
+            "表情与标点",
+            "求链接🙏！！！",
+            "求链接",
+            "标点与 emoji 包围触发词"
+          ],
+          [
+            "空格分隔",
+            "多 少 钱",
+            "多少钱",
+            "字符间插入空格，核对不命中对照"
+          ],
+          [
+            "空字符串",
+            "（空）",
+            "任意",
+            "空评论输入不应产生客户线索"
+          ],
+          [
+            "纯标点",
+            "。。。",
+            "任意",
+            "无有效文本"
+          ]
+        ],
+        [
+          [
+            "场景",
+            "合成评论",
+            "合成昵称",
+            "命中词",
+            "观察点"
+          ],
+          [
+            "触发+评论屏蔽",
+            "广告合作多少钱",
+            "小林的日常",
+            "触发：多少钱；屏蔽：广告",
+            "评论同时含触发词与评论屏蔽词，核对全部应用与分别应用两种模式"
+          ],
+          [
+            "触发+昵称屏蔽",
+            "多少钱可以拿货",
+            "广州批发商老王",
+            "触发：多少钱；昵称屏蔽：批发商",
+            "评论命中但昵称命中屏蔽词"
+          ],
+          [
+            "触发+官方昵称",
+            "求链接，怎么买",
+            "XX品牌官方旗舰店",
+            "触发：求链接；昵称屏蔽：旗舰店",
+            "核对昵称屏蔽是否影响该线索"
+          ],
+          [
+            "触发+同行昵称",
+            "怎么联系合作",
+            "厂家直销总代理",
+            "触发：怎么联系；昵称屏蔽：总代理",
+            "核对同行类昵称过滤"
+          ],
+          [
+            "昵称不命中+评论不命中",
+            "路过看看",
+            "普通用户小王",
+            "无",
+            "阴性对照，不应产生线索"
+          ],
+          [
+            "仅屏蔽词命中",
+            "广告位招租",
+            "普通用户小李",
+            "屏蔽：广告",
+            "有屏蔽词无触发词"
+          ],
+          [
+            "触发词在昵称中",
+            "今天天气不错",
+            "多少钱都不卖",
+            "触发词：多少钱（出现在昵称）",
+            "核对触发词只匹配评论还是也匹配昵称"
+          ],
+          [
+            "空屏蔽词",
+            "求链接",
+            "旗舰店官方客服",
+            "触发：求链接；屏蔽词留空",
+            "关闭屏蔽条件下的对照"
+          ],
+          [
+            "同一输入两种规则",
+            "广告多少钱",
+            "普通用户",
+            "触发：多少钱；屏蔽：广告",
+            "同一输入在触发与屏蔽规则下的冲突表现"
+          ],
+          [
+            "重复触发词",
+            "多少钱多少钱",
+            "普通用户",
+            "触发：多少钱、多少钱",
+            "触发词列表故意重复，核对去重"
+          ]
+        ],
+        [
+          [
+            "输入形态",
+            "合成值",
+            "观察点"
+          ],
+          [
+            "空数组",
+            "[]",
+            "必填校验与空结果区分"
+          ],
+          [
+            "空字符串",
+            "\"\"",
+            "与缺字段分开记录"
+          ],
+          [
+            "缺字段",
+            "不传该字段",
+            "与空字符串、空数组分别构造"
+          ],
+          [
+            "仅空白",
+            "\"   \"",
+            "是否按空值处理"
+          ],
+          [
+            "超长文本",
+            "重复「测试文案」×200",
+            "长度边界以当前表单为准，此处仅构造样本"
+          ],
+          [
+            "多行语料",
+            "第一行 / 第二行 / 第三行",
+            "换行拆分与随机抽取"
+          ]
+        ]
+      ]
+    },
+    "copy": {},
+    "targets": {
+      "origin": "provided-targets",
+      "kind": "work",
+      "requested": 3,
+      "selected": 3,
+      "distinctAuthors": 2,
+      "duplicatesRemoved": 0,
+      "usedTaskUids": [],
+      "items": [
+        {
+          "kind": "work",
+          "platform": "dy",
+          "id": "https://example.invalid/note/1003",
+          "url": "https://example.invalid/note/1003",
+          "authorUrl": "https://example.invalid/user/bravo",
+          "title": "离线图文二",
+          "commentCount": 0,
+          "hasComments": false,
+          "offlineOnly": false,
+          "fromTaskResult": false
+        },
+        {
+          "kind": "work",
+          "platform": "dy",
+          "id": "https://example.invalid/video/1001",
+          "url": "https://example.invalid/video/1001",
+          "authorUrl": "https://example.invalid/user/alpha",
+          "title": "离线图文一",
+          "commentCount": 2,
+          "hasComments": true,
+          "offlineOnly": false,
+          "fromTaskResult": false
+        },
+        {
+          "kind": "work",
+          "platform": "dy",
+          "id": "https://example.invalid/video/1002",
+          "url": "https://example.invalid/video/1002",
+          "authorUrl": "https://example.invalid/user/alpha",
+          "title": "离线视频一",
+          "commentCount": 0,
+          "hasComments": false,
+          "offlineOnly": false,
+          "fromTaskResult": false
+        }
+      ]
+    },
+    "targetSelection": {
+      "rule": "至少 1 个目标;授权目标 授权作品链接池（视频与图文、长短链/分享口令/作品 ID）或 链接 导入表 共享触发词/屏蔽词与离线异常格式对照 douyin/targets.adoc#abnormal 真实作品只能来自私有授权目标池或已有任务结果",
+      "matched": 3,
+      "candidates": 3,
+      "selectedBy": "provided-targets"
+    },
+    "importFile": {
+      "format": "xlsx",
+      "files": [
+        "data/private/data-prep-example\\runs\\example-1\\dy-video\\link-import.xlsx"
+      ],
+      "links": 3
+    },
+    "coverage": {
+      "acquisition": [
+        "授权作品链接池（视频与图文、长短链/分享口令/作品 ID）或 链接 导入表",
+        "共享触发词/屏蔽词与离线异常格式对照 douyin/targets.adoc#abnormal",
+        "真实作品只能来自私有授权目标池或已有任务结果"
+      ],
+      "noPrep": false
+    }
+  },
+  "bindings": {
+    "{$social.videoUrl}": {
+      "slot": "{$social.videoUrl}",
+      "kind": "social-work-url",
+      "required": true,
+      "value": [
+        "https://example.invalid/note/1003",
+        "https://example.invalid/video/1001",
+        "https://example.invalid/video/1002"
+      ],
+      "status": "resolved",
+      "source": {
+        "type": "provided-input",
+        "detail": "调用方提供的授权目标池"
+      },
+      "selection": {
+        "rule": "至少 1 个目标;授权目标",
+        "matched": 3,
+        "candidates": 3,
+        "selectedBy": "target-pool"
+      }
+    }
+  },
+  "files": [
+    {
+      "id": "asset:common/keywords.adoc#outdoor",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\common\\keywords.adoc",
+      "relativePath": "common/keywords.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 7179,
+      "sha256": "bbbec952b4a595cf7aac39d656838eae8d8232774125db0f6deab02784dfe04b",
+      "usage": "keywords",
+      "source": {
+        "type": "shared-asset",
+        "path": "common/keywords.adoc",
+        "tag": "outdoor",
+        "offlineOnly": false,
+        "sha256": "bbbec952b4a595cf7aac39d656838eae8d8232774125db0f6deab02784dfe04b"
+      },
+      "offlineOnly": false,
+      "verified": true
+    },
+    {
+      "id": "asset:common/filters.adoc#intent-price",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\common\\filters.adoc",
+      "relativePath": "common/filters.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 3671,
+      "sha256": "9f4845cc8454051ad8a27bfa47fd1e899750327531e6cae5a0b912a5ecf66b18",
+      "usage": "filters",
+      "source": {
+        "type": "shared-asset",
+        "path": "common/filters.adoc",
+        "tag": "intent-price",
+        "offlineOnly": false,
+        "sha256": "9f4845cc8454051ad8a27bfa47fd1e899750327531e6cae5a0b912a5ecf66b18"
+      },
+      "offlineOnly": false,
+      "verified": true
+    },
+    {
+      "id": "asset:common/edge.adoc",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\common\\edge.adoc",
+      "relativePath": "common/edge.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 4165,
+      "sha256": "5ec60e12566b62a6555e847e0a8e70ce5bbb05c5651cb29ba6394eebaff7b9d3",
+      "usage": "edge-cases",
+      "source": {
+        "type": "shared-asset",
+        "path": "common/edge.adoc",
+        "offlineOnly": true,
+        "sha256": "5ec60e12566b62a6555e847e0a8e70ce5bbb05c5651cb29ba6394eebaff7b9d3"
+      },
+      "offlineOnly": true,
+      "verified": true
+    },
+    {
+      "id": "asset:douyin/targets.adoc#works-format",
+      "kind": "keywords",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\douyin\\examples.adoc",
+      "relativePath": "douyin/targets.adoc",
+      "scope": "shared-asset",
+      "format": "adoc",
+      "size": 3060,
+      "sha256": "cf93bd3e8567bce8321252cc7bcce4e6ac220a0ea68f4acfaa5a6f010627f820",
+      "usage": "offline-prototype",
+      "source": {
+        "type": "shared-asset",
+        "path": "douyin/targets.adoc",
+        "tag": "works-format",
+        "offlineOnly": true,
+        "sha256": "cf93bd3e8567bce8321252cc7bcce4e6ac220a0ea68f4acfaa5a6f010627f820"
+      },
+      "offlineOnly": true,
+      "verified": true
+    },
+    {
+      "id": "asset:templates/link-import.xlsx",
+      "kind": "template",
+      "path": "F:\\wanfan\\worker3\\wanxiang-qa-assets\\materials\\templates\\link-import.xlsx",
+      "relativePath": "templates/link-import.xlsx",
+      "scope": "shared-asset",
+      "format": "xlsx",
+      "size": 4849,
+      "sha256": "41bc3d499002879a498e5655a7db366e0cb3f98140645a4517ede4eca6e1e28f",
+      "columns": [
+        "链接"
+      ],
+      "usage": "template",
+      "source": {
+        "type": "shared-asset",
+        "path": "templates/link-import.xlsx",
+        "offlineOnly": false,
+        "sha256": "41bc3d499002879a498e5655a7db366e0cb3f98140645a4517ede4eca6e1e28f"
+      },
+      "offlineOnly": false,
+      "verified": true
+    },
+    {
+      "id": "generated:link-import.xlsx",
+      "kind": "workbook",
+      "path": "data/private/data-prep-example\\runs\\example-1\\dy-video\\link-import.xlsx",
+      "relativePath": "link-import.xlsx",
+      "scope": "runtime-private",
+      "format": "xlsx",
+      "size": 4919,
+      "sha256": "a87c0637a08929ee8cd10f96e67e809d68e03b57755d7e34cbac2f4cb13558c8",
+      "rows": 3,
+      "columns": [
+        "链接"
+      ],
+      "template": "link-import",
+      "usage": "generated-link-import",
+      "source": {
+        "type": "generated",
+        "id": "link-import",
+        "path": "data/private/data-prep-example\\runs\\example-1\\dy-video\\link-import.xlsx",
+        "sha256": "a87c0637a08929ee8cd10f96e67e809d68e03b57755d7e34cbac2f4cb13558c8",
+        "detail": "按实际链接模板生成并回读校验"
+      },
+      "verified": true
+    }
+  ],
+  "sources": [
+    {
+      "type": "shared-asset",
+      "path": "common/keywords.adoc",
+      "tag": "outdoor",
+      "offlineOnly": false,
+      "sha256": "bbbec952b4a595cf7aac39d656838eae8d8232774125db0f6deab02784dfe04b"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/filters.adoc",
+      "tag": "intent-price",
+      "offlineOnly": false,
+      "sha256": "9f4845cc8454051ad8a27bfa47fd1e899750327531e6cae5a0b912a5ecf66b18"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/filters.adoc",
+      "tag": "intent-buy",
+      "offlineOnly": false,
+      "sha256": "9f4845cc8454051ad8a27bfa47fd1e899750327531e6cae5a0b912a5ecf66b18"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/filters.adoc",
+      "tag": "content",
+      "offlineOnly": false,
+      "sha256": "9f4845cc8454051ad8a27bfa47fd1e899750327531e6cae5a0b912a5ecf66b18"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/filters.adoc",
+      "tag": "name",
+      "offlineOnly": false,
+      "sha256": "9f4845cc8454051ad8a27bfa47fd1e899750327531e6cae5a0b912a5ecf66b18"
+    },
+    {
+      "type": "shared-asset",
+      "path": "common/edge.adoc",
+      "offlineOnly": true,
+      "sha256": "5ec60e12566b62a6555e847e0a8e70ce5bbb05c5651cb29ba6394eebaff7b9d3"
+    },
+    {
+      "type": "shared-asset",
+      "path": "douyin/targets.adoc",
+      "tag": "works-format",
+      "offlineOnly": true,
+      "sha256": "cf93bd3e8567bce8321252cc7bcce4e6ac220a0ea68f4acfaa5a6f010627f820"
+    },
+    {
+      "type": "shared-asset",
+      "path": "templates/link-import.xlsx",
+      "offlineOnly": false,
+      "sha256": "41bc3d499002879a498e5655a7db366e0cb3f98140645a4517ede4eca6e1e28f"
+    },
+    {
+      "type": "provided-input",
+      "detail": "调用方提供的授权目标池"
+    }
+  ],
+  "snapshots": [],
+  "missing": [],
+  "warnings": [],
+  "coverage": {
+    "acquisition": [
+      "授权作品链接池（视频与图文、长短链/分享口令/作品 ID）或 链接 导入表",
+      "共享触发词/屏蔽词与离线异常格式对照 douyin/targets.adoc#abnormal",
+      "真实作品只能来自私有授权目标池或已有任务结果"
+    ],
+    "noPrep": false
+  }
+}

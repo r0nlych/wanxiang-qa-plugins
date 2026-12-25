@@ -1,0 +1,807 @@
+= 微信客户回复状态 测试场景 · wx-reply-status-qa
+
+唯一事实源：本文件定义 `com.wanfan.wechat-reply-status` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-reply-status",
+  "skillId": "com.wanfan.wechat-reply-status",
+  "qaSkillName": "wx-reply-status-qa",
+  "name": "微信客户回复状态",
+  "aliases": [
+    "客户回复状态统计"
+  ],
+  "platform": "wechat",
+  "driver": "python",
+  "businessCategory": "分析",
+  "knowledgeDoc": "wechat/wx-reply-status/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-reply-status.normal.pending-only-24h",
+  "runtimeProfile": {
+    "supportsPause": false,
+    "supportsCheckpoint": false,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": true,
+    "supportedExecutionModes": [
+      "one-shot",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-reply-status.normal.pending-only-24h",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "近 24 小时仅待回复筛选（保留待回复客户，排除本人已回、过期会话、群聊与空会话）",
+      "purpose": "验证 time_unit=\"hour\"、time_value=24 且 pending_only=true 时，仅保留 24 小时内最后发言方为客户的私聊会话（如 F01/F03），排除本人已回复（F02）、超过 24 小时过期会话（F04）、群聊及空会话，并同步核对导出文档与 results.customer_last_time。",
+      "riskTags": [
+        "已回复排除",
+        "时间窗过滤",
+        "导出文档一致",
+        "权益过期门禁"
+      ],
+      "kbRefs": [
+        "wechat/wx-reply-status/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标机 Python 环境与本地微信数据库只读权限",
+          "当前账号对该技能具备有效使用权益（若 purchaseState=expired 返回 FORBIDDEN 须标 blocked，严禁绕过）"
+        ],
+        "resources": [
+          {
+            "type": "python",
+            "exclusive": false,
+            "requirement": "本地只读读取微信聊天库与导出目录写权限"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "测试账号具备 4 类对照会话：24h 内未回复客户、24h 内已回复客户、超过 24h 未回复客户、测试群聊"
+        ],
+        "baselineRequired": [
+          "独立读取测试账号上述 4 类会话的真实最后一条消息发送方与精确时间戳"
+        ],
+        "blockingConditions": [
+          "技能权益 purchaseState=expired 返回 FORBIDDEN（直接标 blocked，禁止绕过鉴权）",
+          "缺少 4 类对照会话样本"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            "{$wx.accountA}"
+          ],
+          "time_unit": "hour",
+          "time_value": 24,
+          "pending_only": true,
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "data_dir"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "time_unit 为 hour 或 minute 时必须提供 >=1 的 time_value；为 none 时隐藏并不应依赖 time_value",
+            "whenField": "time_unit",
+            "whenValues": [
+              "hour",
+              "minute"
+            ],
+            "targetFields": [
+              "time_value"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "含待回复/已回复/过期/群聊四类对照会话的测试账号",
+            "controlGroups": [
+              "24h内待回复",
+              "24h内已回复",
+              "超过24h过期",
+              "群聊对照"
+            ],
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "本轮独立空输出目录",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认权益校验通过且受理正常",
+            "逐行比对 results 表、导出文档与真实聊天记录时间线"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须对照真实会话时间线核对客户/本人最后消息时间与回复状态，确认已回复、过期及群聊均未混入。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.customer_last_time",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "account",
+              "remark",
+              "nick_name",
+              "customer_wechat_id",
+              "customer_last_time",
+              "customer_last_content",
+              "self_last_time",
+              "self_last_content",
+              "reply_status"
+            ],
+            "checkRule": "仅含 24h 内未回复客户，customer_last_time > self_last_time（或无 self_last_time），且 reply_status 为待回复"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "results 每条时间与内容和真实聊天记录逐一吻合"
+          },
+          {
+            "layer": "exported-document",
+            "required": true,
+            "assertion": "导出表格行数、字段与 results 表一致"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "24h 内已回复客户、超过 24h 过期会话、群聊与空会话均未混入"
+          }
+        ],
+        "violationCounters": [
+          "已回复误收",
+          "过期会话误收"
+        ],
+        "passCriteria": [
+          "待回复集合精确命中，已回复/过期/群聊零误收，导出文档与表一致"
+        ],
+        "failCriteria": [
+          "本人已回复的会话被当成待回复收入",
+          "超过 24h 过期会话被误收",
+          "群聊或空会话混入"
+        ],
+        "unverifiedConditions": [
+          "缺少真实会话时间线对照或缺少导出文档比对"
+        ],
+        "blockedConditions": [
+          "purchaseState=expired 返回 FORBIDDEN",
+          "本地微信库不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认只读分析未修改任何本地聊天记录"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "results 表",
+          "导出文档",
+          "四类对照会话真值表"
+        ]
+      }
+    },
+    {
+      "id": "wx-reply-status.normal.unbounded-all-sessions",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "不限时间且输出全量回复状态（time_unit=\"none\" 省略 time_value，pending_only=false）",
+      "purpose": "验证 time_unit=\"none\"（不提交 time_value）且 pending_only=false 时，同时输出待回复与已回复两类客户并准确区分 reply_status，同时仍排除群聊与无客户发言会话。",
+      "riskTags": [
+        "全量统计",
+        "隐藏字段省略"
+      ],
+      "kbRefs": [
+        "wechat/wx-reply-status/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "有效技能权益与本地微信数据库只读权限"
+        ],
+        "resources": [
+          {
+            "type": "python",
+            "exclusive": false,
+            "requirement": "目标机本地 Python 运行环境与只读微信数据目录权限"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "含待回复、已回复、较早历史会话与群聊的测试账号"
+        ],
+        "baselineRequired": [
+          "独立统计目标账号待回复与已回复样本集合"
+        ],
+        "blockingConditions": [
+          "技能权益过期返回 FORBIDDEN"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "accounts": [
+            "{$wx.accountA}"
+          ],
+          "time_unit": "none",
+          "pending_only": false,
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "time_value",
+          "data_dir"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "hidden-must-not-submit",
+            "description": "time_unit=\"none\" 时 time_value 处于隐藏态，提交时应省略且不按历史默认 24 小时截断",
+            "whenField": "time_unit",
+            "whenValues": [
+              "none"
+            ],
+            "targetFields": [
+              "time_unit"
+            ],
+            "forbiddenFields": [
+              "time_value"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "含待回复、已回复与超 24h 历史会话的测试账号",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "独立输出目录",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认请求不含 time_value",
+            "核对超 24h 历史会话与已回复会话均正确入表且状态标识无误"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对 time_unit=\"none\" 确实解除时间窗截断，且已回复与待回复状态准确标记。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.customer_last_time",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "customer_wechat_id",
+              "customer_last_time",
+              "self_last_time",
+              "reply_status"
+            ],
+            "checkRule": "同时包含已回复、待回复及超过 24h 历史客户，reply_status 分类 100% 准确"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "已回复与待回复两类客户均有正确状态与时间戳"
+          },
+          {
+            "layer": "exported-document",
+            "required": true,
+            "assertion": "导出文件与 results 一致"
+          }
+        ],
+        "violationCounters": [
+          "已回复误收",
+          "过期会话误收",
+          "状态分类错乱"
+        ],
+        "passCriteria": [
+          "解除时间窗限制且两类状态划分完全正确"
+        ],
+        "failCriteria": [
+          "仍残留 24h 截断导致历史会话丢失",
+          "待回复/已回复标签颠倒"
+        ],
+        "unverifiedConditions": [
+          "缺少超 24h 会话样本验证无截断"
+        ],
+        "blockedConditions": [
+          "权益过期 FORBIDDEN"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认聊天库零改动"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "results 表",
+          "导出文档"
+        ]
+      }
+    },
+    {
+      "id": "wx-reply-status.negative.empty-accounts-or-zero-time",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "空账号列表与 time_value<=0 参数拦截（并明确权益过期 FORBIDDEN 仅标阻塞不绕过）",
+      "purpose": "验证 accounts 为空或 time_unit=\"hour\" 且 time_value=0 时被准确拒绝；同时记录若环境因 purchaseState=expired 返回 FORBIDDEN，应归类为 blocked 而非产品校验缺陷。",
+      "riskTags": [
+        "必填拦截",
+        "时间下限拦截",
+        "权益阻塞边界"
+      ],
+      "kbRefs": [
+        "wechat/wx-reply-status/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持表单与提交校验的环境"
+        ],
+        "resources": [
+          {
+            "type": "python",
+            "exclusive": false,
+            "requirement": "仅校验参数拦截"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "构造 accounts=[] 与 time_value=0 异常参数"
+        ],
+        "baselineRequired": [
+          "确认先校验权益状态再区分参数错误与权益阻塞"
+        ],
+        "blockingConditions": [
+          "purchaseState=expired 返回 FORBIDDEN 时不得用此用例误判参数校验通过"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "accounts": [],
+          "time_unit": "hour",
+          "time_value": 0,
+          "pending_only": true
+        },
+        "omittedKeys": [
+          "output_dir",
+          "data_dir"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "accounts 必填（1..50 项），time_unit 非 none 时 time_value 须 >= 1",
+            "targetFields": [
+              "accounts",
+              "time_value"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "client_submit",
+          "targetField": "accounts",
+          "expectedErrorHint": "accounts 不能为空且 time_value 必须大于等于 1"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认空账号与 time_value=0 被参数校验明确拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空账号与非正时间值必须被参数层明确拒绝，不可与权益 FORBIDDEN 混淆。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.customer_last_time",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "account",
+              "reply_status"
+            ],
+            "checkRule": "不应生成任何分析结果行"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "捕获明确的参数校验错误而非静默空表完成"
+          }
+        ],
+        "violationCounters": [
+          "非法参数放行"
+        ],
+        "passCriteria": [
+          "空账号和 time_value=0 均被准确拒绝"
+        ],
+        "failCriteria": [
+          "非法参数被受理并输出空表 completed"
+        ],
+        "unverifiedConditions": [
+          "因权益 FORBIDDEN 提前失败而未能触达参数校验"
+        ],
+        "blockedConditions": [
+          "purchaseState=expired"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无需释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无残留文件"
+        ],
+        "preserveArtifacts": [
+          "拒绝回执"
+        ]
+      }
+    },
+    {
+      "id": "wx-reply-status.boundary.accounts-50-and-exact-cutoff-t",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "时间窗临界点 T（含 T 排 T-1s）、同秒消息次序及 accounts 50 项/64 字符边界",
+      "purpose": "验证分钟与小时单位换算一致（1440 分钟对照 24 小时）、精确截止时刻 T 保留而 T-1 秒排除、客户与本人同秒发言按序列先后判定回复状态，以及 accounts 上限 50 项（51 项拒）与单名 64 字符边界。",
+      "riskTags": [
+        "临界时刻T",
+        "同秒次序",
+        "数量与长度上限"
+      ],
+      "kbRefs": [
+        "wechat/wx-reply-status/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "有效技能权益与本地只读环境"
+        ],
+        "resources": [
+          {
+            "type": "python",
+            "exclusive": false,
+            "requirement": "目标机本地 Python 运行环境与只读微信数据目录权限"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "准备分钟单位 1440 对照样本与 51 项/65 字符离线越界对照"
+        ],
+        "baselineRequired": [
+          "记录目标会话精确到秒的消息时间戳与同秒先后序号"
+        ],
+        "blockingConditions": [
+          "技能权益过期返回 FORBIDDEN"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "accounts": [
+            "{$wx.accountA}"
+          ],
+          "time_unit": "minute",
+          "time_value": 1440,
+          "pending_only": true,
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "data_dir"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "time_unit=\"minute\" 且 time_value=1440 应与 24 小时等价；accounts 上限 50 项且单项 <= 64 字符",
+            "targetFields": [
+              "time_unit",
+              "time_value",
+              "accounts"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "targets",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wx.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "含临界时间点样本的测试账号",
+            "authScope": "read-only"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": true,
+            "selectionRule": "独立输出目录",
+            "authScope": "read-only"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": false,
+          "supportsCheckpoint": false,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 1440 分钟结果与 24 小时口径一致、临界点 T 保留而 T-1s 排除",
+            "对照验证 51 项账号与 65 字符账号名被拒绝"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "必须核对临界时间点与同秒消息排序语义，并确认 51 项/65 字符越界对照被拒。"
+      },
+      "acceptance": {
+        "primaryOutputField": "results.customer_last_time",
+        "outputTables": [
+          {
+            "table": "results",
+            "requiredColumns": [
+              "customer_wechat_id",
+              "customer_last_time",
+              "self_last_time",
+              "reply_status"
+            ],
+            "checkRule": "临界点 T 命中、T-1s 排除，同秒消息以实际靠后序号为准"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "1440 分钟与临界点时间判定精确"
+          },
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "51 项/65 字符越界提交被拒绝"
+          }
+        ],
+        "violationCounters": [
+          "已回复误收",
+          "过期会话误收",
+          "越界参数放行"
+        ],
+        "passCriteria": [
+          "分钟换算、临界点 T/T-1s、同秒排序及 50 项上限校验全部准确"
+        ],
+        "failCriteria": [
+          "T-1s 被误收或 T 被误排",
+          "51 项账号被放行"
+        ],
+        "unverifiedConditions": [
+          "缺少精确到秒的临界样本时须标明临界点未验证"
+        ],
+        "blockedConditions": [
+          "purchaseState=expired"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "无需特殊释放"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无数据变更"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "results 表",
+          "临界时间核对表"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

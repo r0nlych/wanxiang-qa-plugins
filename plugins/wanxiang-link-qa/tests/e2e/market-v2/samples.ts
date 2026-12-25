@@ -48,11 +48,9 @@ const named: Record<string, Values> = {
   },
   'wx-batch-timeline': {
     follows: [
-      { ...owner, 'input-tag': '', 'remind-tag': [] },
+      { wechat: account, 'input-tag': '', 'remind-tag': [] },
       {
-        ...owner,
         wechat: 'QA_OFFLINE_B',
-        shortcut: 'ctrl+alt+q',
         'input-tag': '',
         'remind-tag': [],
       },
@@ -71,7 +69,6 @@ const named: Record<string, Values> = {
     follows: [
       {
         field1: account,
-        field2: owner.shortcut,
         field3: friend,
         'input-tag': [],
         'remind-tag': [],
@@ -200,7 +197,8 @@ export function samples(slug: string, m: Entry, scenario: Scenario) {
     author_url: slug.startsWith('sph-') ? [author] : author,
     sourceMode: 'manual',
     content: message,
-    accounts: [{ wechat: account }],
+    accounts: m.inputs.some((f) => f.key === 'accounts' && f.type === 'wechat-name-shortcut')
+      ? [owner] : [{ wechat: account }],
     maxRounds: 2,
     targetCount: 1,
     end_num: 1,
@@ -284,12 +282,17 @@ export function samples(slug: string, m: Entry, scenario: Scenario) {
     if (
       f.min !== undefined ||
       f.max !== undefined ||
+      f.minItems !== undefined ||
       f.maxLength !== undefined ||
       f.maxItems !== undefined
     ) {
-      const lo = f.min ?? 0,
-        hi = f.max ?? f.maxLength ?? f.maxItems;
+      // 微信名单条数与每项字符数是两个边界。例如去重检测是 2–20 个账号、每个至多 64 字符。
+      const listLimit = m.manifest.includes('/wechat/') && f.maxItems !== undefined;
+      const lo = f.min ?? f.minItems ?? 0,
+        hi = f.max ?? (listLimit ? f.maxItems : (f.maxLength ?? f.maxItems));
       boundaries[f.key] = [lo - 1, lo, ...(hi === undefined ? [] : [hi, hi + 1])];
+      if (listLimit && f.maxLength !== undefined)
+        boundaries[f.key + '[].length'] = [f.maxLength - 1, f.maxLength, f.maxLength + 1];
     } else if (f.options) boundaries[f.key] = [...f.options, 'QA_INVALID'];
   }
   const required = m.inputs

@@ -1,0 +1,992 @@
+= 视频号新评速递 测试场景 · sph-monitor-qa
+
+唯一事实源：本文件定义 `com.wanfan.sph-monitor` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "sph-monitor",
+  "skillId": "com.wanfan.sph-monitor",
+  "qaSkillName": "sph-monitor-qa",
+  "name": "视频号新评速递",
+  "aliases": [],
+  "platform": "sph",
+  "driver": "video",
+  "businessCategory": "监控",
+  "knowledgeDoc": "sph/sph-monitor/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "sph-monitor.normal.two-round-delta-and-stop",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "bounded-multi-round",
+      "continuous-monitor",
+      "scheduled-trigger",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "sph-monitor.normal.two-round-delta-and-stop",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "受控两轮观察增量监控（首轮建基准→冷却挂起→次轮新评→主动停止）",
+      "purpose": "验证 sph-monitor（无 maxRounds 字段、按 request_duration 分钟周期执行，进度 total=0）：首轮建基准不重报旧评 C1，轮间进入 cooldown 挂起，次轮捕获与 C1 同文的 C6 新增评论，观测完成后由调度方显式停止；邮件接收须在获准收件箱独立核验。",
+      "riskTags": [
+        "监控",
+        "冷却挂起",
+        "无轮次上限需受控停止"
+      ],
+      "kbRefs": [
+        "sph/sph-monitor/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号设备就绪（禁止绑定浏览器）",
+          "支持 cooldown 冷却挂起与主动 stop"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "轮间冷却释放视频号设备会话"
+          }
+        ],
+        "authScopes": [
+          "read-only",
+          "email-notify"
+        ],
+        "dataPrerequisites": [
+          "受控视频号作品 P2（含旧评 C1 及次轮可观测新增评论 C6）",
+          "获准且可观测的测试通知邮箱（严禁向离线示例地址发送）"
+        ],
+        "baselineRequired": [
+          "启动前记录作品已有评论基准及收件箱已有邮件计数"
+        ],
+        "blockingConditions": [
+          "作品不可达或无获准可观测收件邮箱"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "url_origin": [
+            "{$target.sphWorkP2}"
+          ],
+          "kws_filter": [
+            "多少钱",
+            "求链接"
+          ],
+          "kws_no_type": "1",
+          "kws_no": [
+            "广告"
+          ],
+          "email": "{$notify.authorizedEmail}",
+          "is_repeat": true,
+          "request_duration": 3
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "kws_no_type=1 激活 kws_no；request_duration 单位为分钟(1..120)，因技能无 maxRounds，测试框架按观测 2 轮后主动停止",
+            "whenField": "kws_no_type",
+            "whenValues": [
+              "1"
+            ],
+            "targetFields": [
+              "kws_no",
+              "request_duration",
+              "email"
+            ],
+            "forbiddenFields": [
+              "kws_no_comment",
+              "kws_no_name"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "works",
+            "caseKey": "P2/C1/C6",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphWorkP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "可观测多轮新评的受控视频号作品链接",
+            "controlGroups": [
+              "旧评 C1",
+              "同文新评 C6"
+            ]
+          },
+          {
+            "slot": "{$notify.authorizedEmail}",
+            "kind": "email-address",
+            "required": true,
+            "selectionRule": "本轮明确获准且可查看收件记录的测试邮箱（不得填示例邮箱）",
+            "authScope": "email-notify"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "bounded-multi-round",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 2,
+          "intervalField": "request_duration"
+        },
+        "observation": {
+          "strategy": "observe-rounds-then-stop",
+          "checkpoints": [
+            "第 1 轮核对 rounds=1 且 progress.total=0，旧评 C1 建基线不误发通知",
+            "确认轮间进入 queued(waitReason=cooldown) 并等待 request_duration 分钟",
+            "第 2 轮捕获新评 C6（结合作者/来源/评论标识/时间消歧）并独立检查收件箱",
+            "观测完 2 轮后主动 stop 终止任务并确认不再续跑"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "stopped",
+          "cancelled"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "sph-monitor 无内置轮次上限且按分钟级冷却循环，不能把单轮退出或任务结束当监控通过，须跨轮核对旧评不重入、新评 C6 命中及收件箱唯一通知。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_time",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_time",
+              "comment",
+              "nick_name",
+              "video_url",
+              "is_send"
+            ],
+            "checkRule": "首轮旧评 C1 不重入次轮；同文 C6 结合多维标识准确识别新增；无重复通知"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "核对启动前旧评与次轮新评 C6 时间边界"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 custom.comment_time 与去重记录"
+          },
+          {
+            "layer": "receiver-side",
+            "required": true,
+            "assertion": "独立核对测试收件箱邮件到达时间、内容及数量（不以 is_send 替代收件证据）"
+          }
+        ],
+        "violationCounters": [
+          "旧评论重入",
+          "通知重复"
+        ],
+        "passCriteria": [
+          "两轮冷却衔接正常、旧评不重入、新评准确识别、收件箱仅收到预期唯一邮件且停止后静默"
+        ],
+        "failCriteria": [
+          "首轮旧评在次轮重入",
+          "同一评论触发重复邮件通知",
+          "停止后继续执行第 3 轮"
+        ],
+        "unverifiedConditions": [
+          "缺评论标识且 C1/C6 同秒无法消歧",
+          "未在收件侧独立核对邮件到达",
+          "次轮未出现新评"
+        ],
+        "blockedConditions": [
+          "无获准收件邮箱或视频号设备离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "explicit-stop-task",
+        "resourceRelease": [
+          "显式停止视频号监控任务",
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "停止后等待超过 1 个 request_duration 确认无新增轮次与邮件"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "两轮日志与 checkpoint",
+          "收件箱邮件证据"
+        ]
+      }
+    },
+    {
+      "id": "sph-monitor.normal.continuous-cooldown-explicit-stop",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "持续冷却轮询与多轮受控停止",
+      "purpose": "验证视频号监控持续跨多轮冷却挂起（running ↔ queued(waitReason=cooldown)），不会自然 completed，须主动停止收口。",
+      "riskTags": [
+        "持续监控",
+        "冷却挂起",
+        "主动停止"
+      ],
+      "kbRefs": [
+        "sph/sph-monitor/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "独立视频号设备支持 cooldown 与 stop"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only",
+          "email-notify"
+        ],
+        "dataPrerequisites": [
+          "受控作品与获准邮箱"
+        ],
+        "baselineRequired": [
+          "启动前评论基准"
+        ],
+        "blockingConditions": [
+          "无获准邮箱"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "url_origin": [
+            "{$target.sphWorkP2}"
+          ],
+          "kws_no_type": "1",
+          "email": "{$notify.authorizedEmail}",
+          "is_repeat": true,
+          "request_duration": 1
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "持续冷却循环以 request_duration 分钟为周期，须主动 stop",
+            "targetFields": [
+              "request_duration",
+              "url_origin",
+              "email"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphWorkP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "受控视频号作品"
+          },
+          {
+            "slot": "{$notify.authorizedEmail}",
+            "kind": "email-address",
+            "required": true,
+            "selectionRule": "获准测试邮箱",
+            "authScope": "email-notify"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "continuous-monitor",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "intervalField": "request_duration"
+        },
+        "observation": {
+          "strategy": "observe-rounds-then-stop",
+          "checkpoints": [
+            "连续观察 >= 2 次冷却切换",
+            "主动 stop 确认终态 stopped/cancelled"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "stopped",
+          "cancelled"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "持续冷却监控不会自然完成，擅自 completed 反属生命周期异常。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_time",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_time",
+              "comment"
+            ],
+            "checkRule": "跨轮无重复且停止后无新记录"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "多轮冷却日志与 stop 回执完整"
+          }
+        ],
+        "violationCounters": [
+          "旧评论重入",
+          "通知重复",
+          "停止后继续轮询"
+        ],
+        "passCriteria": [
+          "多轮冷却平稳衔接且主动停止彻底静默"
+        ],
+        "failCriteria": [
+          "提前异常结束为 completed 或停止后仍触发下一轮"
+        ],
+        "unverifiedConditions": [
+          "仅跑 1 轮即停止"
+        ],
+        "blockedConditions": [
+          "视频号设备离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "explicit-stop-task",
+        "resourceRelease": [
+          "显式停止任务",
+          "释放视频号设备会话"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认无后续轮次触发"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "stop 回执"
+        ]
+      }
+    },
+    {
+      "id": "sph-monitor.normal.scheduled-monitor-trigger",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "视频号新评速递定时调度触发",
+      "purpose": "验证 supportSchedule=true 支持经 schedule_create 定时触发监控并及时取消计划。",
+      "riskTags": [
+        "定时触发",
+        "监控"
+      ],
+      "kbRefs": [
+        "sph/sph-monitor/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "定时调度服务可用",
+          "视频号设备就绪"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "独立视频号执行设备（严禁绑定浏览器档案），登录态有效"
+          }
+        ],
+        "authScopes": [
+          "read-only",
+          "email-notify"
+        ],
+        "dataPrerequisites": [
+          "受控作品与获准邮箱"
+        ],
+        "baselineRequired": [
+          "定时计划快照"
+        ],
+        "blockingConditions": [
+          "调度不可用"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "url_origin": [
+            "{$target.sphWorkP2}"
+          ],
+          "kws_no_type": "1",
+          "email": "{$notify.authorizedEmail}",
+          "is_repeat": true,
+          "request_duration": 3
+        },
+        "omittedKeys": [
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "定时创建后须验证触发并及时取消定时计划及对应监控任务",
+            "targetFields": [
+              "url_origin",
+              "email",
+              "request_duration"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "shipinhao/targets.adoc",
+            "tag": "works",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphWorkP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "受控视频号作品"
+          },
+          {
+            "slot": "{$notify.authorizedEmail}",
+            "kind": "email-address",
+            "required": true,
+            "selectionRule": "获准测试邮箱",
+            "authScope": "email-notify"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "scheduled-trigger",
+        "entryMode": "schedule",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "schedule",
+          "scheduleRule": "单次未来时间点触发后立即取消计划并停止衍生任务"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认 scheduleId 返回",
+            "确认准时触发任务",
+            "取消计划并停止任务"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "scheduled",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "scheduled-active",
+          "stopped"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "定时建单成功不等于触发和监控数据有效，须核对触发任务并及时清理。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_time",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_time",
+              "video_url"
+            ],
+            "checkRule": "定时触发运行正常且清理后无新任务"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对 scheduleId 与衍生 taskUid"
+          }
+        ],
+        "violationCounters": [
+          "旧评论重入",
+          "通知重复"
+        ],
+        "passCriteria": [
+          "定时准时触发、取消后无残留"
+        ],
+        "failCriteria": [
+          "定时未触发或取消后仍派生任务"
+        ],
+        "unverifiedConditions": [
+          "未观察到定时窗口触发"
+        ],
+        "blockedConditions": [
+          "调度服务离线"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "cancel-schedule",
+        "resourceRelease": [
+          "取消定时计划",
+          "停止已触发监控任务",
+          "释放视频号设备"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认定时与衍生监控均已停止"
+        ],
+        "preserveArtifacts": [
+          "scheduleId",
+          "taskUid"
+        ]
+      }
+    },
+    {
+      "id": "sph-monitor.negative.missing-url-or-email",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填作品链接或通知邮箱被拦截",
+      "purpose": "验证 url_origin 或必填 email 缺失时提交前拒绝（且严禁把离线示例邮箱投入真实发送）。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "sph/sph-monitor/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 url_origin/email 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "kws_no_type": "1",
+          "request_duration": 3,
+          "is_repeat": true
+        },
+        "omittedKeys": [
+          "url_origin",
+          "email",
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "url_origin、email 与 request_duration 均为必填",
+            "targetFields": [
+              "url_origin",
+              "email",
+              "request_duration"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "url_origin",
+          "expectedErrorHint": "url_origin 与 email 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": []
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "核对预检拒绝 url_origin/email"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺失必填项必须拒绝。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_time",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_time"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝必填缺失"
+          }
+        ],
+        "violationCounters": [
+          "旧评论重入",
+          "通知重复",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空目标或空邮箱建单"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "sph-monitor.boundary.request-duration-1-120-and-split-block",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "监控间隔(1..120分钟)上下限与分列屏蔽边界",
+      "purpose": "验证 request_duration=1/120（单位分钟，0/121 越界拒绝）与 kws_no_type=2 分列屏蔽及 ip_list 组合边界。",
+      "riskTags": [
+        "边界",
+        "单位确认"
+      ],
+      "kbRefs": [
+        "sph/sph-monitor/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "video",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "间隔端点与分列屏蔽参数"
+        ],
+        "baselineRequired": [
+          "表单数值边界"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "url_origin": [
+            "{$target.sphWorkP2}"
+          ],
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ],
+          "kws_no_name": [
+            "旗舰店"
+          ],
+          "email": "qa@example.invalid",
+          "is_repeat": true,
+          "request_duration": 1
+        },
+        "omittedKeys": [
+          "kws_no"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "request_duration 范围 1..120（分钟），不得误作秒处理；kws_no_type=2 隐藏 kws_no",
+            "targetFields": [
+              "request_duration",
+              "kws_no_comment",
+              "kws_no_name"
+            ],
+            "forbiddenFields": [
+              "kws_no"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/edge.adoc",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$target.sphWorkP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "仅作离线预检的合成作品链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 request_duration=[0,1,120,121] 边界与隐藏 kws_no 未提交"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证分钟边界端点合法、越界拒绝且严禁向示例邮箱发信。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.comment_time",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "comment_time"
+            ],
+            "checkRule": "仅离线边界预检"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界矩阵通过"
+          }
+        ],
+        "violationCounters": [
+          "旧评论重入",
+          "通知重复"
+        ],
+        "passCriteria": [
+          "1/120 通过、0/121 拒绝、隐藏字段隔离"
+        ],
+        "failCriteria": [
+          "越界值通过或向示例邮箱发信"
+        ],
+        "unverifiedConditions": [
+          "未实跑 120 分钟超长冷却周期"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认未发送邮件"
+        ],
+        "preserveArtifacts": [
+          "边界预检矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

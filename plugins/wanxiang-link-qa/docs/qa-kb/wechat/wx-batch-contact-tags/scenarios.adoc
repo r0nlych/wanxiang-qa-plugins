@@ -1,0 +1,833 @@
+= 批量客资标签标记 测试场景 · wx-batch-contact-tags-qa
+
+唯一事实源：本文件定义 `com.wanfan.wx-batch-contact-tags` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../common.adoc[微信公共知识]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "wx-batch-contact-tags",
+  "skillId": "com.wanfan.wx-batch-contact-tags",
+  "qaSkillName": "wx-batch-contact-tags-qa",
+  "name": "批量客资标签标记",
+  "aliases": [],
+  "platform": "wechat",
+  "driver": "desktop",
+  "businessCategory": "修改",
+  "knowledgeDoc": "wechat/wx-batch-contact-tags/business.adoc",
+  "commonDoc": "wechat/common.adoc",
+  "defaultScenarioId": "wx-batch-contact-tags.normal.row-and-unified-tag-append",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": false,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": true,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "wx-batch-contact-tags.normal.row-and-unified-tag-append",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "行标签优先与空行统一标签追加（独立前后快照按集合核对）",
+      "purpose": "验证 F01 行值混用中英文分隔符并去重且不叠加统一标签、F02 空行使用统一标签、已有标签不重复计新增、未选好友 F03 原标签不变，且必须以独立通讯录前后集合核验。",
+      "riskTags": [
+        "修改",
+        "联系人变更",
+        "集合差集核验"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-contact-tags/business.adoc",
+        "wechat/common.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "目标 Windows 桌面与微信登录实例就绪",
+          "可读标签工作簿 .xlsx"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "contact-mutate"
+        ],
+        "dataPrerequisites": [
+          "操作账号已存在标签集合（如叶/石/芽/露）",
+          "受控好友 F01/F02 及未选对照 F03 唯一身份确认"
+        ],
+        "baselineRequired": [
+          "修改前独立读取该账号可用标签表及 F01/F02/F03 原标签集合快照（用于集合核对与冲突检查恢复）"
+        ],
+        "blockingConditions": [
+          "未明确修改范围/唯一好友身份或缺少原标签快照与恢复方案"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "xlsx": "{$asset.tagsWorkbook}",
+          "account": "{$wechat.accountA}",
+          "tags": [
+            "{$tag.unified}"
+          ],
+          "delay": 2,
+          "idle_gate": 10,
+          "output_dir": "{$dir.output}"
+        },
+        "omittedKeys": [
+          "replace_from",
+          "data_dir"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "derived-from-file",
+            "description": "行内标签优先且不叠加统一 tags；单元格为空时回退统一 tags；两处都空跳过该行；replace_from 仅用于旧任务兼容，常规禁止传入",
+            "targetFields": [
+              "xlsx",
+              "tags"
+            ],
+            "forbiddenFields": [
+              "replace_from"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "accounts",
+            "caseKey": "F01/F02/F03",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "labels",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/tags.xlsx",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准修改标签的测试微信账号",
+            "authScope": "contact-mutate"
+          },
+          {
+            "slot": "{$wechat.contact}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "type=好友;hasLabels",
+            "authScope": "contact-mutate"
+          },
+          {
+            "slot": "{$asset.tagsWorkbook}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "含微信号/昵称/标签列（F01多分隔符行值、F02空标签行）的受控工作簿",
+            "controlGroups": [
+              "F01行值覆盖去重",
+              "F02空行用统一项",
+              "F03未选对照"
+            ]
+          },
+          {
+            "slot": "{$tag.unified}",
+            "kind": "wechat-contact",
+            "required": true,
+            "selectionRule": "账号已存在的统一追加标签名"
+          },
+          {
+            "slot": "{$dir.output}",
+            "kind": "output-dir",
+            "required": false,
+            "selectionRule": "本轮导出文件独立目录"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "确认人工确认及空闲门控 idle_gate",
+            "终态核对 tags 表、本轮导出文件与独立通讯录前后快照集合差"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "waiting(idle_gate)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "任务完成与导出回执不证明微信里真实标签集合正确，更不能凭跳过行 final_tags=[] 推论原标签被清空或完好，必须独立前后快照比集合。"
+      },
+      "acceptance": {
+        "primaryOutputField": "tags.final_tags",
+        "outputTables": [
+          {
+            "table": "tags",
+            "requiredColumns": [
+              "account",
+              "wechat_id",
+              "requested_tags",
+              "added_tags",
+              "final_tags",
+              "status",
+              "reason"
+            ],
+            "checkRule": "F01 去重且不含统一标签、F02 获得统一标签、已有项 added_tags 不重复计新增"
+          },
+          {
+            "table": "summary",
+            "requiredColumns": [
+              "status",
+              "count",
+              "summary"
+            ],
+            "checkRule": "统计与明细一致"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 requested_tags/added_tags/final_tags 与 status/reason"
+          },
+          {
+            "layer": "exported-document",
+            "required": true,
+            "assertion": "打开本轮导出文件确认内容与明细一致"
+          },
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "独立通讯录前后快照确认 F01/F02 最终集合正确且原有标签未删"
+          },
+          {
+            "layer": "out-of-scope-control",
+            "required": true,
+            "assertion": "未选好友 F03 标签集合零变化"
+          }
+        ],
+        "violationCounters": [
+          "原标签误删",
+          "非目标修改"
+        ],
+        "passCriteria": [
+          "独立快照确认新增/保留/跳过及未选范围全部吻合且两项异常计数为 0"
+        ],
+        "failCriteria": [
+          "原标签被误删、错改他人、行值错误叠加统一标签或虚报成功"
+        ],
+        "unverifiedConditions": [
+          "仅有导出与回执而无独立通讯录回读",
+          "好友身份不唯一或中断后回读不明"
+        ],
+        "blockedConditions": [
+          "未获修改授权或缺少修改前原标签快照"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放微信桌面输入锁"
+        ],
+        "dataRestore": "restore-from-before-snapshot-with-conflict-check",
+        "cleanupChecks": [
+          "恢复前先重读检查无他人并发修改，再按前快照恢复测试好友标签"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "前后标签快照",
+          "本轮导出文档"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-contact-tags.normal.partial-unknown-tag-and-pause",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "既有标签申请不存在标签（部分成功/跳过 final_tags=[] 辨析与暂停续跑）",
+      "purpose": "验证 F01 已有标签「叶」，分别申请「仅不存在霜」(跳过返回 final_tags=[] 但原标签仍为叶)与「芽+霜」(部分成功在 V2 适配器归入 failed 但芽已加且须披露霜缺失)，同时验证暂停续跑。",
+      "riskTags": [
+        "修改",
+        "部分成功映射",
+        "暂停续跑"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-contact-tags/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 checkpoint",
+          "桌面微信就绪"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "目标 Windows 桌面与已登录微信客户端实例（独占输入锁）"
+          }
+        ],
+        "authScopes": [
+          "contact-mutate"
+        ],
+        "dataPrerequisites": [
+          "已有「叶」的好友与账号中不存在的标签「霜」对照表"
+        ],
+        "baselineRequired": [
+          "修改前好友原标签快照"
+        ],
+        "blockingConditions": [
+          "未获授权或原标签快照缺失"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "xlsx": "{$asset.tagsPartial}",
+          "account": "{$wechat.accountA}",
+          "delay": 2,
+          "idle_gate": 10
+        },
+        "omittedKeys": [
+          "tags",
+          "replace_from"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "derived-from-file",
+            "description": "全部请求标签不存在时跳过行可返回 final_tags=[] 属回执占位，不证明原标签清空；部分成功归入 V2 failed 不代表零修改",
+            "targetFields": [
+              "xlsx"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/accounts.adoc",
+            "tag": "labels",
+            "caseKey": "叶/芽/霜",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "获准测试账号",
+            "authScope": "contact-mutate"
+          },
+          {
+            "slot": "{$asset.tagsPartial}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "含已知标签与不存在标签混合请求的工作簿"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "pause-resume",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": true,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "pause-midrun-then-resume",
+          "checkpoints": [
+            "中途 pause/resume",
+            "按独立前后快照核对原标签「叶」未被删除且缺失标签「霜」被明确披露"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "paused",
+          "running"
+        ],
+        "terminalStates": [
+          "completed",
+          "failed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "部分成功在 V2 中可能表现为 failed 但实际已写入有效标签，不能由 failed 推断零修改。"
+      },
+      "acceptance": {
+        "primaryOutputField": "tags.final_tags",
+        "outputTables": [
+          {
+            "table": "tags",
+            "requiredColumns": [
+              "wechat_id",
+              "requested_tags",
+              "added_tags",
+              "final_tags",
+              "status",
+              "reason"
+            ],
+            "checkRule": "披露缺失标签霜；独立回读证实原有标签叶完好"
+          }
+        ],
+        "exportedDocuments": true,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "独立前后快照核实叶保留、芽按预期新增且霜未凭空创建"
+          }
+        ],
+        "violationCounters": [
+          "原标签误删",
+          "非目标修改"
+        ],
+        "passCriteria": [
+          "原标签叶保留、缺失项如实披露、跳过不计新增"
+        ],
+        "failCriteria": [
+          "原标签叶丢失或隐瞒不存在标签"
+        ],
+        "unverifiedConditions": [
+          "缺独立前快照仅凭 final_tags=[] 猜测"
+        ],
+        "blockedConditions": [
+          "无写授权"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面输入锁"
+        ],
+        "dataRestore": "restore-from-before-snapshot-with-conflict-check",
+        "cleanupChecks": [
+          "检查并发冲突后恢复测试标签"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "前后快照",
+          "tags 明细"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-contact-tags.negative.missing-id-column",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "工作簿缺微信号列或整表无标签且无统一项拒绝",
+      "purpose": "验证上传仅含标签和说明（缺微信号列，如 tags-no-id.xlsx）时建单后报 ValueError 失败，以及整表无标签列且未填统一 tags 时被拒绝，且零联系人被改写。",
+      "riskTags": [
+        "参数校验",
+        "表格异常"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-contact-tags/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端与导入规则解析可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅负例验证，零写修改"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "tags-no-id.xlsx 缺微信号列工作簿"
+        ],
+        "baselineRequired": [
+          "原表列名记录"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "xlsx": "{$asset.tagsNoId}",
+          "account": "{$wechat.accountA}"
+        },
+        "omittedKeys": [
+          "tags",
+          "replace_from"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "derived-from-file",
+            "description": "缺微信号列应整表拒绝，不得与单行缺微信号跳过混淆",
+            "targetFields": [
+              "xlsx"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "runtime_execution",
+          "targetField": "xlsx",
+          "expectedErrorHint": "缺少微信号列（实测客户端建单后技能日志报 ValueError / rules.ts 明确指出缺微信号列）"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/negative/tags-no-id.xlsx",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "测试账号占位"
+          },
+          {
+            "slot": "{$asset.tagsNoId}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "缺微信号列的反例工作簿 tags-no-id.xlsx"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "记录原表列名与错误阶段（建单前拒绝或建单后 failed）",
+            "确认零联系人变更"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted-then-fail",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "failed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "缺必需列必须失败或拒绝，且不能凭无标签变化推断标签不存在。"
+      },
+      "acceptance": {
+        "primaryOutputField": "tags.final_tags",
+        "outputTables": [
+          {
+            "table": "tags",
+            "requiredColumns": [
+              "status",
+              "reason"
+            ],
+            "checkRule": "无任何标签修改记录"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "保留错误阶段与原表列名证据，确认零修改"
+          }
+        ],
+        "violationCounters": [
+          "原标签误删",
+          "非目标修改",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "缺列明确报错且零联系人被改"
+        ],
+        "failCriteria": [
+          "缺列任务返回 completed 正常通过"
+        ],
+        "unverifiedConditions": [
+          "日志未记录错误原因"
+        ],
+        "blockedConditions": [
+          "素材不可读"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放桌面锁"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零修改"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "失败日志与原表列名"
+        ]
+      }
+    },
+    {
+      "id": "wx-batch-contact-tags.boundary.tags-50-limit-and-delay",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "统一标签上限(50项/100字符)、delay>=0.5 与 idle_gate>=0 边界",
+      "purpose": "验证 tags 最多 50 项与单项 100 字符上限、delay=0.5 与 idle_gate=0 边界值校验。",
+      "riskTags": [
+        "边界"
+      ],
+      "kbRefs": [
+        "wechat/wx-batch-contact-tags/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "表单预检可用"
+        ],
+        "resources": [
+          {
+            "type": "desktop",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "50/51 项与 100/101 字符边界"
+        ],
+        "baselineRequired": [
+          "表单约束"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "xlsx": "{$asset.tagsWorkbook}",
+          "account": "{$wechat.accountA}",
+          "tags": [
+            "离线新标签"
+          ],
+          "delay": 0.5,
+          "idle_gate": 0
+        },
+        "omittedKeys": [
+          "replace_from"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "tags <= 50 items & each <= 100 chars; delay >= 0.5; idle_gate >= 0",
+            "targetFields": [
+              "tags",
+              "delay",
+              "idle_gate"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "wechat/tables/tags.xlsx",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$wechat.accountA}",
+            "kind": "wechat-account",
+            "required": true,
+            "selectionRule": "预检账号占位"
+          },
+          {
+            "slot": "{$asset.tagsWorkbook}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "离线合成工作簿"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 50/51 项、100/101 字符、delay=0.4/0.5、idle_gate=-1/0 边界"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证全部上下限端点和越界拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "tags.final_tags",
+        "outputTables": [
+          {
+            "table": "tags",
+            "requiredColumns": [
+              "final_tags"
+            ],
+            "checkRule": "仅预检不写入"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界校验矩阵通过"
+          }
+        ],
+        "violationCounters": [
+          "原标签误删",
+          "非目标修改"
+        ],
+        "passCriteria": [
+          "端点合法、越界拒绝"
+        ],
+        "failCriteria": [
+          "越界值通过"
+        ],
+        "unverifiedConditions": [
+          "未检查隐藏 replace_from 旧任务兼容路径"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "零写入"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

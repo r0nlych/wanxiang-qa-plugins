@@ -7,13 +7,29 @@ export const validVersion = (v: unknown): v is string =>
 export const evidenceVersion = (v: unknown): v is string =>
   validVersion(v) && !/^(?:\d+|unknown|undefined|null|latest)$/i.test(v.trim());
 export class SchemaError extends Error {}
+// 预检不解析本地 Excel。以下只提醒 Agent 复核，不改请求、MCP 回执或业务结论。
+export function preflightNote(skillId: string, params: unknown, ignored: string[]) {
+  if (!params || typeof params !== 'object' || Array.isArray(params)) return;
+  const p = params as Record<string, unknown>;
+  const filled = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
+  if (skillId === 'com.wanfan.wechat-friend-check' && ignored.includes('text') &&
+      (p.action ?? 'remark') === 'remark' && filled(p.text))
+    return 'text 虽被预检标记为忽略，客户端仍可能保存统一备注。核对备注名列和任务实际参数。';
+  if (skillId === 'com.wanfan.wechat-msg-sender' && ignored.includes('custom_messages') &&
+      ![true, 'true'].includes(p.single_mode as boolean | string) &&
+      Array.isArray(p.custom_messages) && p.custom_messages.some(row =>
+        filled(row) || filled(row?.text) || filled(row?.file)))
+    return 'custom_messages 虽被预检标记为忽略，客户端仍可能保留兜底消息。核对表格消息列和任务实际参数。';
+  if (skillId === 'com.wanfan.wx-invite-to-group' && filled(p.rosterFile) === (p.plan != null))
+    return '名单 rosterFile 与邀请计划 plan 需二选一。即使表单未拒绝，也先核实实际选择范围。';
+}
 export function timing(value: number | undefined, fallback: number) {
   const n = value ?? fallback;
   if (!Number.isSafeInteger(n) || n < 1 || n > 2147483647)
     throw new SchemaError('等待时间或轮询间隔不合法');
   return n;
 }
-export function schema(profile: Profile, m: any, pin?: string) {
+export function schema(profile: Pick<Profile, 'skillId'>, m: any, pin?: string) {
   if (m?.skillId !== profile.skillId || !validVersion(m.version))
     throw new SchemaError('目标机技能身份或实际版本不可确认');
   if (pin !== undefined && pin !== m.version) throw new SchemaError('指定版本与目标机版本不一致');
@@ -25,13 +41,20 @@ export function schema(profile: Profile, m: any, pin?: string) {
   const tables = [
     ...new Set<string>(
       (Array.isArray(outputs) ? outputs : [])
-        .filter((t: any) => t?.type !== 'DOC')
-        .map((t: any) => (typeof t === 'string' ? t : (t?.key ?? t?.table)))
+        .filter((t: any) => String(t?.type).toUpperCase() !== 'DOC')
+        .map((t: any) => (typeof t === 'string' ? t : (t?.kind ?? t?.key ?? t?.table)))
         .filter((k: any) => typeof k === 'string' && /^[a-zA-Z0-9_.-]+$/.test(k)),
     ),
   ];
-  // 结果声明决定实际读取范围；业务判据缺少必要数据时在复核阶段标记未验证。
-  return { version: m.version as string, tables, form: Array.isArray(form) ? form : [] };
+  // tables 沿用取证所需的表名列表，另保留原始列、文档和执行声明供调用方读取。
+  return {
+    skillId: profile.skillId, version: m.version as string,
+    name: m.name, platform: m.platform, category: m.category, tags: m.tags, description: m.description,
+    form: Array.isArray(form) ? form : [], form_schema: m.form_schema, input_schema: m.input_schema,
+    tables, tableDefinitions: m.tables, output_schema: m.output_schema, documents: m.documents,
+    execution: m.execution, supportsPause: m.supportsPause, requiresExecutor: m.requiresExecutor,
+    requiresConfiguration: m.requiresConfiguration, requiresConfirmation: m.requiresConfirmation,
+  };
 }
 
 // 只翻译结构化错误，不推断平台登录或任务完成。

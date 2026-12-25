@@ -1,0 +1,634 @@
+= 小红书精准作品意向匹配 测试场景 · xhs-video-qa
+
+唯一事实源：本文件定义 `com.worker3.xhs-video` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "xhs-video",
+  "skillId": "com.worker3.xhs-video",
+  "qaSkillName": "xhs-video-qa",
+  "name": "小红书精准作品意向匹配",
+  "aliases": [],
+  "platform": "xhs",
+  "driver": "browser",
+  "businessCategory": "采集",
+  "knowledgeDoc": "xhs/xhs-video/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "xhs-video.normal.manual-notes-intent-match",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": false,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "one-shot",
+      "pause-resume",
+      "scheduled-trigger",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "xhs-video.normal.manual-notes-intent-match",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "手填笔记链接精准意向匹配与无评笔记对照",
+      "purpose": "验证 sourceMode=manual 指定 P2、P3 笔记，按 triggerWords、屏蔽词与 ip_list 核对 xhs_video_comments.content、去重及 P3 无评对照。",
+      "riskTags": [
+        "采集",
+        "去重"
+      ],
+      "kbRefs": [
+        "xhs/xhs-video/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪",
+          "小红书登录态正常"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "含命中与屏蔽评论的笔记 P2、零评论对照笔记 P3"
+        ],
+        "baselineRequired": [
+          "P2 评论样本与 P3 零评论证明"
+        ],
+        "blockingConditions": [
+          "P2 不可达或零命中"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "video_urls": [
+            "{$target.xhsNoteP2}",
+            "{$target.xhsNoteP3}"
+          ],
+          "triggerWords": [
+            "多少钱",
+            "求链接"
+          ],
+          "targetCount": 10,
+          "kws_no_type": "1",
+          "kws_no": [
+            "广告"
+          ],
+          "is_repeat": true
+        },
+        "omittedKeys": [
+          "sourceFile",
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 激活 video_urls，隐藏 sourceFile；kws_no_type=1 激活 kws_no",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "video_urls"
+            ],
+            "forbiddenFields": [
+              "sourceFile"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "caseKey": "P2/P3/C1/C2",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "common/filters.adoc",
+            "tag": "intent",
+            "usage": "filters"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsNoteP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "含命中与屏蔽评论的小红书笔记链接"
+          },
+          {
+            "slot": "{$target.xhsNoteP3}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "零评论对照笔记链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "one-shot",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 xhs_video_notes 与 xhs_video_comments 关联、触发词和屏蔽词"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "完成态必须核对每条评论归属原笔记、触发词命中、屏蔽词未误收且区分 P3 无评与失效链接。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_video_comments.content",
+        "outputTables": [
+          {
+            "table": "xhs_video_notes",
+            "requiredColumns": [
+              "note_id",
+              "url",
+              "comments_count"
+            ],
+            "checkRule": "仅包含指定笔记 P2、P3"
+          },
+          {
+            "table": "xhs_video_comments",
+            "requiredColumns": [
+              "created_at",
+              "nickname",
+              "content",
+              "matched_word",
+              "ip_location"
+            ],
+            "checkRule": "仅来自 P2、命中 triggerWords、不含屏蔽词；C1/C2 共用客户与不同评论分开说明。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对笔记与评论归属及屏蔽过滤"
+          }
+        ],
+        "violationCounters": [
+          "笔记不符",
+          "屏蔽词误收"
+        ],
+        "passCriteria": [
+          "P2 命中与屏蔽准确、P3 零评准确区分、无跨笔记串入"
+        ],
+        "failCriteria": [
+          "收录非指定笔记评论或屏蔽词评论漏网"
+        ],
+        "unverifiedConditions": [
+          "P2 零命中评论"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "两表完整输出"
+        ]
+      }
+    },
+    {
+      "id": "xhs-video.negative.missing-video-urls",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "手填模式缺笔记链接拦截",
+      "purpose": "验证 sourceMode=manual 缺少 video_urls 时提交前被拦截。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "xhs/xhs-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 video_urls 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "manual",
+          "targetCount": 5,
+          "kws_no_type": "1"
+        },
+        "omittedKeys": [
+          "video_urls",
+          "sourceFile",
+          "kws_no_comment",
+          "kws_no_name"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=manual 必填 video_urls",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "manual"
+            ],
+            "targetFields": [
+              "video_urls"
+            ],
+            "forbiddenFields": [
+              "sourceFile"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "video_urls",
+          "expectedErrorHint": "manual 模式下 video_urls 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "abnormal",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝 video_urls"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空笔记列表必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_video_comments.content",
+        "outputTables": [
+          {
+            "table": "xhs_video_comments",
+            "requiredColumns": [
+              "content"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 video_urls"
+          }
+        ],
+        "violationCounters": [
+          "笔记不符",
+          "屏蔽词误收",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空列表建单"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-video.boundary.target-count-and-import-split-block",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "目标数边界(1..5000)、文件导入与去重开关切换",
+      "purpose": "验证 targetCount=1/5000（0/5001 拒绝）、sourceMode=import、kws_no_type=2 分列屏蔽与 is_repeat=false 对照。",
+      "riskTags": [
+        "边界",
+        "分列屏蔽"
+      ],
+      "kbRefs": [
+        "xhs/xhs-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "导入链接表与边界值"
+        ],
+        "baselineRequired": [
+          "表单约束"
+        ],
+        "blockingConditions": [
+          "素材缺失"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "sourceMode": "import",
+          "sourceFile": "{$asset.xhsNotes}",
+          "targetCount": 1,
+          "kws_no_type": "2",
+          "kws_no_comment": [
+            "广告"
+          ],
+          "kws_no_name": [
+            "旗舰店"
+          ],
+          "user_activity_time": {
+            "active": "1",
+            "active_num": "7"
+          },
+          "is_repeat": false
+        },
+        "omittedKeys": [
+          "video_urls",
+          "kws_no"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "active-when",
+            "description": "sourceMode=import 激活 sourceFile；kws_no_type=2 激活分列屏蔽",
+            "whenField": "sourceMode",
+            "whenValues": [
+              "import"
+            ],
+            "targetFields": [
+              "sourceFile",
+              "kws_no_comment",
+              "kws_no_name"
+            ],
+            "forbiddenFields": [
+              "video_urls",
+              "kws_no"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "douyin/tables/links.csv",
+            "usage": "import-workbook"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检档案"
+          },
+          {
+            "slot": "{$asset.xhsNotes}",
+            "kind": "workbook-file",
+            "required": true,
+            "selectionRule": "离线合成链接 CSV"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": false,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "验证 targetCount=[0,1,5000,5001] 及隐藏字段未提交"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "preflight-only",
+        "intermediateStates": [],
+        "terminalStates": [
+          "completed",
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "needs_review"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须验证边界端点与 tab 隐藏字段清理。"
+      },
+      "acceptance": {
+        "primaryOutputField": "xhs_video_comments.content",
+        "outputTables": [
+          {
+            "table": "xhs_video_comments",
+            "requiredColumns": [
+              "content"
+            ],
+            "checkRule": "边界预检通过"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "边界矩阵完整"
+          }
+        ],
+        "violationCounters": [
+          "笔记不符",
+          "屏蔽词误收"
+        ],
+        "passCriteria": [
+          "端点合法、越界拒绝、隐藏字段隔离"
+        ],
+        "failCriteria": [
+          "越界值通过"
+        ],
+        "unverifiedConditions": [
+          "未线上核对 C1/C2 重复评论差异"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认零任务下发"
+        ],
+        "preserveArtifacts": [
+          "边界矩阵"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]

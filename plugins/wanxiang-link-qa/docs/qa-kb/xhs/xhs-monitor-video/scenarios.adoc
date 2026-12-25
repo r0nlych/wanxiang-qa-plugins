@@ -1,0 +1,792 @@
+= 小红书新评速递 测试场景 · xhs-monitor-video-qa
+
+唯一事实源：本文件定义 `com.worker3.xhs-monitor-video` 的程序可读取标准测试场景，业务规则见 link:business.adoc[业务档案]，公共口径见 link:../../common/social.adoc[社媒公共取证边界]。
+程序加载入口：`worker3-tests/tests/e2e/scenarios/loader.ts`；校验入口：`node tests/e2e/scenarios/cli.ts validate`。
+
+== 结构化场景定义
+
+// tag::scenario-spec[]
+[source,json]
+----
+{
+  "schemaVersion": "1.0",
+  "slug": "xhs-monitor-video",
+  "skillId": "com.worker3.xhs-monitor-video",
+  "qaSkillName": "xhs-monitor-video-qa",
+  "name": "小红书新评速递",
+  "aliases": [],
+  "platform": "xhs",
+  "driver": "browser",
+  "businessCategory": "监控",
+  "knowledgeDoc": "xhs/xhs-monitor-video/business.adoc",
+  "commonDoc": "common/social.adoc",
+  "defaultScenarioId": "xhs-monitor-video.normal.bounded-two-round-comments",
+  "runtimeProfile": {
+    "supportsPause": true,
+    "supportsCheckpoint": true,
+    "supportSchedule": true,
+    "supportsWatch": false,
+    "requiresConfirmation": true,
+    "exportedDocuments": false,
+    "supportedExecutionModes": [
+      "bounded-multi-round",
+      "continuous-monitor",
+      "scheduled-trigger",
+      "pause-resume",
+      "preflight-only"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "xhs-monitor-video.normal.bounded-two-round-comments",
+      "kind": "normal",
+      "isDefault": true,
+      "title": "有限多轮笔记评论监控（历史边界→冷却→新增增量→第三轮零增量）",
+      "purpose": "验证 video_url、is_first=false 与 maxRounds=3 下按 custom.round 区分首轮历史边界、次轮新增评论 C6 及第三轮零增量不重复提醒。",
+      "riskTags": [
+        "监控",
+        "冷却挂起",
+        "需确认"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-video/business.adoc",
+        "common/social.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 cooldown 冷却挂起与 checkpoint"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "轮间冷却释放浏览器租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控小红书笔记 P2（含历史评论与第 2 轮可观测新增评论 C6）"
+        ],
+        "baselineRequired": [
+          "启动前记录笔记评论基准及历史评论时间边界"
+        ],
+        "blockingConditions": [
+          "笔记不可达或未出现新增样本"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "video_url": "{$target.xhsNoteP2}",
+          "intervalSec": 60,
+          "maxRounds": 3,
+          "max_comment_pages": 20,
+          "is_first": false
+        },
+        "omittedKeys": [
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "is_first=false 时首轮建基准不把历史评论误收为新增；显式设 maxRounds=3 防止默认 0 无限轮询",
+            "targetFields": [
+              "is_first",
+              "maxRounds",
+              "intervalSec"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "caseKey": "P2/C6",
+            "usage": "offline-prototype"
+          },
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsNoteP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "受控小红书笔记链接",
+            "controlGroups": [
+              "历史评论基准",
+              "次轮新评 C6",
+              "第三轮零增量"
+            ]
+          }
+        ]
+      },
+      "execution": {
+        "mode": "bounded-multi-round",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 3,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "首轮确认历史评论不误报新增",
+            "轮间确认进入 cooldown",
+            "次轮确认 C6 记入 round=2",
+            "第三轮无新评确认零重复"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "三轮完成不代表历史边界与增量准确；无新增样本时绝不能判新增链路通过，邮件通知须独立核收件侧。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.round",
+        "outputTables": [
+          {
+            "table": "video",
+            "requiredColumns": [
+              "round",
+              "video_url",
+              "comment"
+            ],
+            "checkRule": "按轮次记录笔记评论计数"
+          },
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "round",
+              "comment",
+              "comment_time",
+              "author_url"
+            ],
+            "checkRule": "按评论身份与 round 区分历史、次轮 C6 与第三轮零增量。未导出的标识、发布时间或顺序须查独立明细，缺证记未验证。"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "before-after-snapshot",
+            "required": true,
+            "assertion": "核对启动前评论时间边界与次轮新增"
+          },
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 custom.round 增量与零重复"
+          }
+        ],
+        "violationCounters": [
+          "历史评论误收",
+          "重复提醒"
+        ],
+        "passCriteria": [
+          "is_first=false 历史未误收、次轮增量命中、第三轮零重复"
+        ],
+        "failCriteria": [
+          "历史评论在 is_first=false 时误报新增",
+          "同一评论跨轮重复提醒"
+        ],
+        "unverifiedConditions": [
+          "次轮无新评产生",
+          "配置 email 却缺少独立收件侧时间戳与唯一内容核验"
+        ],
+        "blockedConditions": [
+          "笔记不可达或登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "确认达到 maxRounds 结束"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "三轮 custom 分页"
+        ]
+      }
+    },
+    {
+      "id": "xhs-monitor-video.normal.continuous-monitor-explicit-stop",
+      "kind": "normal",
+      "isDefault": false,
+      "title": "持续笔记评论监控（maxRounds=0 冷却挂起与主动停止）",
+      "purpose": "验证 maxRounds=0 持续冷却轮询不会自然 completed，须显式停止并验证资源释放。",
+      "riskTags": [
+        "持续监控",
+        "冷却挂起",
+        "主动停止"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "支持 cooldown 与 stop"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "受控小红书笔记"
+        ],
+        "baselineRequired": [
+          "评论基准"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "normal",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "video_url": "{$target.xhsNoteP2}",
+          "intervalSec": 60,
+          "maxRounds": 0,
+          "max_comment_pages": 10,
+          "is_first": false
+        },
+        "omittedKeys": [
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "maxRounds=0 持续运行，须主动停止",
+            "targetFields": [
+              "maxRounds",
+              "intervalSec"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsNoteP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "受控笔记链接"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "continuous-monitor",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 0,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "observe-rounds-then-stop",
+          "checkpoints": [
+            "观察第 1 轮→cooldown→第 2 轮",
+            "主动 stop 验证终态 stopped/cancelled"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "queued(waitReason=cooldown)",
+          "running"
+        ],
+        "terminalStates": [
+          "stopped",
+          "cancelled"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "持续监控不得自然完成，必须通过受控停止结束并确认无后续轮询。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.round",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "round",
+              "comment"
+            ],
+            "checkRule": "跨轮去重且停止后无新记录"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "核对多轮冷却与 stop 回执"
+          }
+        ],
+        "violationCounters": [
+          "历史评论误收",
+          "重复提醒",
+          "停止后继续轮询"
+        ],
+        "passCriteria": [
+          "冷却自动衔接且主动停止后彻底静默"
+        ],
+        "failCriteria": [
+          "maxRounds=0 自然 completed 或停止后仍继续轮询"
+        ],
+        "unverifiedConditions": [
+          "未等到次轮即停止"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "explicit-stop-task",
+        "resourceRelease": [
+          "显式停止任务",
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "停止后观察 1 个间隔确认静默"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "stop 回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-monitor-video.negative.missing-video-url",
+      "kind": "negative",
+      "isDefault": false,
+      "title": "缺少必填笔记链接被拦截",
+      "purpose": "验证 video_url 缺失或为空时提交前被拦截。",
+      "riskTags": [
+        "参数校验"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "预检可用"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "仅预检"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "缺 video_url 负例"
+        ],
+        "baselineRequired": [
+          "表单 schema"
+        ],
+        "blockingConditions": [
+          "预检不可用"
+        ]
+      },
+      "params": {
+        "intent": "negative",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "intervalSec": 60,
+          "maxRounds": 2,
+          "is_first": false
+        },
+        "omittedKeys": [
+          "video_url",
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "video_url 必填",
+            "targetFields": [
+              "video_url"
+            ]
+          }
+        ],
+        "expectedValidation": {
+          "rejectStage": "form_preflight",
+          "targetField": "video_url",
+          "expectedErrorHint": "video_url 为必填字段"
+        }
+      },
+      "testData": {
+        "offlineOnly": true,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "abnormal",
+            "usage": "edge-cases"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "预检占位档案"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "preflight-only",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": false,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "preflight"
+        },
+        "observation": {
+          "strategy": "submit-reject-only",
+          "checkpoints": [
+            "确认拒绝 video_url"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "rejected",
+        "intermediateStates": [],
+        "terminalStates": [
+          "rejected"
+        ],
+        "forbiddenStates": [
+          "completed"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "空链接必须拦截。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.round",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "round"
+            ],
+            "checkRule": "无产出"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "submission-receipt",
+            "required": true,
+            "assertion": "预检拒绝 video_url"
+          }
+        ],
+        "violationCounters": [
+          "历史评论误收",
+          "重复提醒",
+          "异常入参被放行"
+        ],
+        "passCriteria": [
+          "提交前拒绝"
+        ],
+        "failCriteria": [
+          "空链接建单"
+        ],
+        "unverifiedConditions": [
+          "预检超时"
+        ],
+        "blockedConditions": [
+          "预检不可用"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "none-rejected",
+        "resourceRelease": [
+          "无"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "无新任务"
+        ],
+        "preserveArtifacts": [
+          "预检回执"
+        ]
+      }
+    },
+    {
+      "id": "xhs-monitor-video.boundary.is-first-and-pages-limits",
+      "kind": "boundary",
+      "isDefault": false,
+      "title": "is_first 开关切换与间隔/页数/轮次上下限边界",
+      "purpose": "验证 is_first=true（首轮纳入历史）与 false 对照，以及 intervalSec(60..3600)、max_comment_pages(1..200)、maxRounds(0..1000) 端点边界。",
+      "riskTags": [
+        "边界",
+        "首轮历史开关"
+      ],
+      "kbRefs": [
+        "xhs/xhs-monitor-video/business.adoc"
+      ],
+      "preconditions": {
+        "environment": [
+          "客户端就绪"
+        ],
+        "resources": [
+          {
+            "type": "browser",
+            "exclusive": true,
+            "requirement": "已登录对应平台账号的受控浏览器档案，同机独占租约"
+          }
+        ],
+        "authScopes": [
+          "read-only"
+        ],
+        "dataPrerequisites": [
+          "有历史评论的笔记 P2"
+        ],
+        "baselineRequired": [
+          "历史评论条数"
+        ],
+        "blockingConditions": [
+          "登录失效"
+        ]
+      },
+      "params": {
+        "intent": "boundary",
+        "assignments": {
+          "browser": "{$browser.primary}",
+          "video_url": "{$target.xhsNoteP2}",
+          "intervalSec": 60,
+          "maxRounds": 1,
+          "max_comment_pages": 1,
+          "is_first": true
+        },
+        "omittedKeys": [
+          "email"
+        ],
+        "linkageRules": [
+          {
+            "ruleType": "type-constraint",
+            "description": "is_first=true 首轮采集历史评论；校验 intervalSec 60..3600, max_comment_pages 1..200, maxRounds 0..1000",
+            "targetFields": [
+              "is_first",
+              "intervalSec",
+              "max_comment_pages",
+              "maxRounds"
+            ]
+          }
+        ]
+      },
+      "testData": {
+        "offlineOnly": false,
+        "assetRefs": [
+          {
+            "repo": "wanxiang-qa-assets",
+            "path": "xiaohongshu/targets.adoc",
+            "tag": "notes",
+            "usage": "offline-prototype"
+          }
+        ],
+        "dynamicBindings": [
+          {
+            "slot": "{$browser.primary}",
+            "kind": "browser-profile",
+            "required": true,
+            "selectionRule": "已登录小红书浏览器档案"
+          },
+          {
+            "slot": "{$target.xhsNoteP2}",
+            "kind": "social-work-url",
+            "required": true,
+            "selectionRule": "含历史评论的受控笔记"
+          }
+        ]
+      },
+      "execution": {
+        "mode": "bounded-multi-round",
+        "entryMode": "market",
+        "interaction": {
+          "requiresConfirmation": true,
+          "supportsPause": true,
+          "supportsCheckpoint": true,
+          "desktopInputLock": false,
+          "hostCooldownBetweenRounds": true,
+          "watchProtocol": false
+        },
+        "trigger": {
+          "type": "manual",
+          "maxRounds": 1,
+          "intervalField": "intervalSec"
+        },
+        "observation": {
+          "strategy": "wait-terminal",
+          "checkpoints": [
+            "核对 is_first=true 首轮返回历史评论且页数受 max_comment_pages=1 约束"
+          ]
+        },
+        "noAutoRetryOnUnknown": true
+      },
+      "expectedTaskStatus": {
+        "submission": "accepted",
+        "intermediateStates": [
+          "queued",
+          "awaiting-human-action",
+          "running",
+          "queued(waitReason=cooldown)"
+        ],
+        "terminalStates": [
+          "completed"
+        ],
+        "forbiddenStates": [
+          "rejected"
+        ],
+        "completionIsNotPass": true,
+        "completionIsNotPassReason": "须对照 is_first=true 与 false 差异，并核对越界参数被拒。"
+      },
+      "acceptance": {
+        "primaryOutputField": "custom.round",
+        "outputTables": [
+          {
+            "table": "custom",
+            "requiredColumns": [
+              "round",
+              "comment"
+            ],
+            "checkRule": "is_first=true 时首轮按页上限读取历史评论"
+          }
+        ],
+        "exportedDocuments": false,
+        "evidenceLayers": [
+          {
+            "layer": "task-output-table",
+            "required": true,
+            "assertion": "核对 is_first 行为与边界预检"
+          }
+        ],
+        "violationCounters": [
+          "历史评论误收",
+          "重复提醒"
+        ],
+        "passCriteria": [
+          "is_first=true/false 差异明确、端点校验准确"
+        ],
+        "failCriteria": [
+          "开关无差异或越界值被放行"
+        ],
+        "unverifiedConditions": [
+          "笔记总评论不足 1 页时无法区分 max_comment_pages 截断"
+        ],
+        "blockedConditions": [
+          "登录失效"
+        ]
+      },
+      "cleanup": {
+        "stopAction": "natural-exit",
+        "resourceRelease": [
+          "释放浏览器租约"
+        ],
+        "dataRestore": "none",
+        "cleanupChecks": [
+          "租约释放"
+        ],
+        "preserveArtifacts": [
+          "taskUid",
+          "边界输出"
+        ]
+      }
+    }
+  ]
+}
+----
+// end::scenario-spec[]
