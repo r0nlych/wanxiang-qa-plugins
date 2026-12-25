@@ -1,0 +1,11 @@
+= 视频号行业词作品意向匹配 · sph-keyword-qa
+
+2026-12-20 静态基线 · `com.wanfan.sph-keyword` 2.0.1。技能仓 09064cb0 的 `skills/python/sph/keyword/skill.json` 第 37 行起为输入，第 299 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:20`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search、social-comments。以 kw 搜索，先看 video 作品，再按 kws_filter、kws_no 及属地过滤评论，最后切换 is_repeat。
+
+表单边界：end_num 1–5000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `custom.video_url` 和同轮关联明细。对照 P2 同作者多评、P3 无评，核 customer 来源时用 custom.video_url。按客户去重与作品统计分开，未知属地不能当指定属地正例。
+
+本项判据：对照关键词、作品和评论，核对去重后客户数。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

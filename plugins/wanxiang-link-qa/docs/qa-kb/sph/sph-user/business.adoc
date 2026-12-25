@@ -1,0 +1,11 @@
+= 视频号行业词用户集 · sph-user-qa
+
+2026-12-20 静态基线 · `com.wanfan.sph-user` 2.0.1。技能仓 09064cb0 的 `skills/python/sph/user/skill.json` 第 37 行起为输入，第 67 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:23`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search。按 kw 取得用户候选，比较 end_num 内外边界及 is_repeat 开关。先取同名不同身份，再加入同一身份重复项。
+
+表单边界：end_num 1–60。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `custom.nick_name` 和同轮关联明细。用独立用户主页或稳定标识区分 U1、U2，不能只按昵称去重，也不能把作品曝光数计入。身份信息不足时重复判断未验证。
+
+本项判据：检查目标用户与行业词的对应关系，区分用户和作品。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

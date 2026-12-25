@@ -1,0 +1,11 @@
+= 视频号精准作品意向匹配 · sph-video-qa
+
+2026-12-20 静态基线 · `com.wanfan.sph-video` 2.0.1。技能仓 09064cb0 的 `skills/python/sph/video/skill.json` 第 37 行起为输入，第 348 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:24`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-comments。指定 video_url=P2，只改变 kws_filter、kws_no_type、ip_list、active 和 is_repeat 中一项。P3 作为独立无评组。
+
+表单边界：end_num 1–5000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `custom.video_url` 和同轮关联明细。C3 与 C4 分别改变屏蔽字段，核来源作品与评论客户。P4 的同文记录不应串入；来源不可达与无评分开判定。
+
+本项判据：检查指定作品范围和命中评论，逐项核对结果去重。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

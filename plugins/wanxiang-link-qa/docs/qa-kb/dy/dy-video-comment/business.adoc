@@ -1,0 +1,11 @@
+= 抖音行业词作品评论助手 · dy-video-comment-qa
+
+2026-12-20 静态基线 · `com.douyin.video-comment` 2.0.6。技能仓 09064cb0 的 `skills/browser/douyin/dy-video-comment/skill.json` 第 50 行起为输入，第 437 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:9`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-action、social-search。按 sourceMode 分别用 keywords 和 sourceFile 选作品。限定 content、pressType、筛选条件和获准数量，目标与文案分开确认。
+
+表单边界：targetCount 1–5000，maxPages 1–100，minIntervalSec 2–60，maxIntervalSec 5–120。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `videos.status` 和同轮关联明细。先核筛选后的作品，再按作品身份核评论内容、账号及出现次数。未选 P4 无动作，审核中或仅有本地发送回执时外部展示未验证。
+
+本项判据：分别核对筛选与发送状态，只处理获准作品。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

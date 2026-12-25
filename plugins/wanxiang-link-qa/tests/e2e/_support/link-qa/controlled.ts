@@ -40,6 +40,7 @@ export type Options = {
   intent: Intent;
   resourceId?: string;
   browserIds?: string[];
+  resultFilter?: 'kept' | 'duplicates' | 'all';
   pollMs?: number;
   operationId?: string;
   source: 'live' | 'simulation';
@@ -404,11 +405,26 @@ export class Controlled implements Transport {
       if (validGeneration(generation)) previous = generation;
       const finished = d.progress?.finished ?? d.finished,
         total = d.progress?.total ?? d.total;
+      let tableStats:
+        | Record<string, { count?: number; duplicates?: number; collected?: number }>
+        | undefined;
+      if (Array.isArray(d.tables)) {
+        for (const t of d.tables) {
+          if (!safeId(t?.kind)) continue;
+          if (t?.duplicates === undefined && t?.collected === undefined) continue;
+          const stat: { count?: number; duplicates?: number; collected?: number } = {};
+          if (validGeneration(t.count)) stat.count = t.count;
+          if (validGeneration(t.duplicates)) stat.duplicates = t.duplicates;
+          if (validGeneration(t.collected)) stat.collected = t.collected;
+          if (Object.keys(stat).length) (tableStats ??= Object.create(null))[t.kind] = stat;
+        }
+      }
       const detail = {
         ...req,
         tables: Array.isArray(d.tables)
           ? [...new Set<string>(d.tables.map((t: any) => t?.kind).filter(safeId))]
           : undefined,
+        ...(tableStats ? { tableStats } : {}),
         state: r.outcome ?? 'unknown',
         rawStatus: d.status,
         waitReason: d.waitReason,
@@ -430,7 +446,7 @@ export class Controlled implements Transport {
       await delay(timing(this.opt.pollMs, 5000), undefined, { signal });
     }
   }
-  private async pages(taskUid: string, kind: string, signal: AbortSignal) {
+  private async pages(taskUid: string, kind: string, generation: number | undefined, signal: AbortSignal) {
     const rows: unknown[] = [];
     let expectedTotal: number | undefined;
     for (let page = 1; ; page++) {
@@ -439,10 +455,15 @@ export class Controlled implements Transport {
         {
           taskUid,
           expectedSkillId: this.profile.skillId,
+          // 所有结果表从第一页就绑定本次终态；0 也是有效代次。
+          ...(generation === undefined ? {} : { expectedGeneration: generation }),
           kind,
           page,
           limit: 100,
           requireFinal: true,
+          ...(this.opt.resultFilter && this.opt.resultFilter !== 'kept'
+            ? { filter: this.opt.resultFilter }
+            : {}),
           ...(page > 1 ? { expectedTotal } : {}),
         },
         signal,
@@ -452,7 +473,8 @@ export class Controlled implements Transport {
       const d = r.data,
         p = r.page;
       if (
-        (d?.generation != null && d.generation !== this.final?.generation) ||
+        d?.generation !== generation ||
+        (p?.generation !== undefined && p.generation !== generation) ||
         (d?.skillId != null && d.skillId !== this.profile.skillId) ||
         (d?.taskUid != null && d.taskUid !== taskUid)
       )
@@ -498,7 +520,7 @@ export class Controlled implements Transport {
     {
       const rows: Record<string, unknown[]> = Object.create(null);
       for (const kind of kinds) {
-        const part = await this.pages(req.taskUid, kind, signal);
+        const part = await this.pages(req.taskUid, kind, end.generation, signal);
         if (!part) throw Error('分页已变化');
         rows[kind] = part;
       }

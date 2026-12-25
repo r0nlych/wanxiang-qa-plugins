@@ -1,0 +1,20 @@
+= 私域客资盘点 · wxcontacts-db-qa
+
+2026-12-19 静态基线 · `com.wanfan.wechat-contacts-export` 4.6.8。来源为技能仓 09064cb0 的 `skills/python/wechat/wxcontacts-db/` 及测试仓 `tests/e2e/market-v2/catalog.json:4793`、`scenarios.json:40`。下述集合按源码推演，未核实现场包及需求。
+
+== 先确定盘点范围
+
+取素材仓 `wechat/examples.adoc` 的 `wx-people`。先用独立维护的通讯录基准锁定甲、四名个人好友和分界时间 T。现场需核对目标机、桌面、账号归属、通讯录可读性、导出目录权限。一次表单要求一个 `account`，多账号按账号分开核对，不把不同账号的同一好友合并计数。
+
+按账号读取 → 限定联系人类型 → 备注或标签过滤 → 可选最后对话时间过滤 → 输出明细和 Excel。默认 `include_wework`、`include_chatrooms` 都关。单独开启一项时分别比较 E、G，企业客服号不能充当企微好友。用 `output_dir`、`file_name` 区分本轮文件。见 `skill.json:40–238,348–398`、`executor/adapter.py:9–23`。
+
+== 能区分规则的数据
+
+* 不限时间和类型扩展时，空词组基准为 F01–F04。`filter_mode=include` 用 `remark_filters`「蓝组」与 `label_filters`「叶」，分别单独命中 01/02 与 01/03，合用取并集 01/02/03，01 只算一次。换 `exclude` 及两组 `exclude_*` 字段则只留 04。另给 04 加「叶片」单测「叶」，当前 Python 为忽略大小写的子串匹配，是否要求完整标签待确认。
+* 清掉词条件再测 `chat_time=T`。`chat_time_direction=after` 只留 01，`before` 且 `include_empty_chat=false` 只留 03，改为默认 true 加入 04。等于 T 的 02 两边都不选。时间无效若到 Python，可能提示并忽略过滤，不能据全量结果判时间筛选通过。见 `python/main.py:562–596,807–815,849–852`。
+
+== 判断
+
+受理只记任务号。终态后按账号对齐 `contact.wechat_id`、本轮 Excel 明细与 `summary.count`，再与独立基准逐人比对。字段和集合一致、无跨账号或排除项混入才通过相应目标；已确认原始范围且出现漏选、误选或文件差异则该项不通过。微信号缺失或无法唯一关联时不靠昵称补齐。
+
+联系人查询本身可能复用同一盘点技能和缓存（客户端 `packages/worker3-harness/mcp/src/v2/qa-wechat.ts:490–524,600–636`）。同源结果只能检查一致性。无独立原始名单、时间精度不明或仅有缓存时，相关业务效果未验证；文件缺失原因未明时不能用汇总替代文件核验。

@@ -1,0 +1,11 @@
+= 抖音Agent互动助手 · dy-action-qa
+
+2026-12-20 静态基线 · `com.wanfan.dy-action` 2.0.4。技能仓 09064cb0 的 `skills/browser/douyin/dy-action/skill.json` 第 28 行起为输入，第 183 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:2`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-action。sourceMode 按已授权来源选 sourceTask、sourceFile 或 targetUrls，分别只开 isFollow、isDigg、isComment、isMsg；评论与私信素材分开，核对最小和最大间隔的顺序。
+
+表单边界：minIntervalSec 1–60，maxIntervalSec 1–120。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `interactions.target_url` 和同轮关联明细。只选 R1 甲，R2 丁不得因同名入选。乙已关注时区分跳过和新增；对照互动前后关系、作品点赞、实际评论及接收端消息，单项失败不覆盖其他回执。
+
+本项判据：分开核对点赞、关注、评论及私信回执，未勾选动作不得执行。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

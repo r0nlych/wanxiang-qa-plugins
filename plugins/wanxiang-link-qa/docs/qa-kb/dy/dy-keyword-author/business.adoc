@@ -1,0 +1,11 @@
+= 抖音行业词作者集 · dy-keyword-author-qa
+
+2026-12-20 静态基线 · `com.wanfan.dy-keyword-author` 2.0.4。技能仓 09064cb0 的 `skills/browser/douyin/dy-keyword-author/skill.json` 第 30 行起为输入，第 184 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:4`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search。keywords 取 K1、K2，固定 sortOrder、filterDays 和 maxPages。比较 average 与 dedupCustomer 开关，目标数分别低于和高于候选量。
+
+表单边界：targetCount 1–5000，maxPages 最小 0。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `authors.author_url` 和同轮关联明细。基础集有四个命中位置、三篇作品、两个作者。按主页核 A 的 P1/P2 和 B 的 P3；同名不能合并。均分一侧不足时记录实际结转，不凭总数认定均分。
+
+本项判据：核对作品与作者关联，按作者去重后核对目标数量。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

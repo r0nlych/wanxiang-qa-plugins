@@ -66,7 +66,7 @@ const named: Record<string, Values> = {
     kw_b: '持续沟通但未确认购买',
     kw_c: '仅简单咨询',
   },
-  'wx-delete-moments': { accounts: [{ ...owner, date_range: ['2026-11-10', '2026-11-11'] }] },
+  'wx-delete-moments': { accounts: [{ wechat: account, date_range: ['2026-11-10', '2026-11-11'] }] },
   'wx-follow-timeline': {
     follows: [
       {
@@ -126,7 +126,7 @@ const named: Record<string, Values> = {
 };
 const books: Record<string, string[][]> = {
   'wx-batch-contact-tags': [
-    ['好友微信号', '标签'],
+    ['微信号', '标签'],
     [friend, '原标签,离线新标签'],
   ],
   'wx-batch-remark-edit': [
@@ -134,18 +134,19 @@ const books: Record<string, string[][]> = {
     [friend, '离线备注'],
   ],
   'wx-friend-check': [
-    ['好友微信号', '备注名', '好友状态'],
-    [friend, '离线甲', 'deleted'],
-    [friend + 'B', '离线乙', 'blocked'],
-    [friend + 'C', '离线丙', 'normal'],
+    ['微信号', '备注名', '好友状态'],
+    [friend, '离线甲', '已被删除'],
+    [friend + 'B', '离线乙', '已被拉黑'],
+    [friend + 'C', '离线丙', '正常'],
   ],
   'wx-invite-to-group': [
-    ['群名称', '好友微信号'],
-    ...['A', 'B', 'C', 'A'].map((c) => ['QA_OFFLINE_GROUP', friend + c]),
+    ['操作账号', '群名', '好友微信号'],
+    [account, 'QA_OFFLINE_GROUP', friend + 'A'],
+    ...['B', 'C'].map((c) => ['', '', friend + c]),
   ],
   'wxcontacts-db-msg': [
-    ['微信号', '消息一', '消息二'],
-    [friend, message, '第二条离线消息'],
+    ['昵称', '微信号', '备注', '消息一', '消息二'],
+    ['', friend, '', message, '第二条离线消息'],
   ],
 };
 const datasets: Record<string, unknown> = {
@@ -199,7 +200,7 @@ export function samples(slug: string, m: Entry, scenario: Scenario) {
     author_url: slug.startsWith('sph-') ? [author] : author,
     sourceMode: 'manual',
     content: message,
-    accounts: [owner],
+    accounts: [{ wechat: account }],
     maxRounds: 2,
     targetCount: 1,
     end_num: 1,

@@ -1,0 +1,11 @@
+= 抖音精准作品意向匹配 · dy-video-qa
+
+2026-12-20 静态基线 · `com.wanfan.dy-video` 2.0.4。技能仓 09064cb0 的 `skills/browser/douyin/dy-video/skill.json` 第 30 行起为输入，第 423 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:10`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-comments。videoUrls 仅选 P2、P3，按当版模板另组导入；分别加重复链接、失效目标与属地条件，记录 maxCommentLoops。
+
+表单边界：targetCount 1–5000，maxCommentLoops 最小 0。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `comments.video_url` 和同轮关联明细。P3 无评与不可读分别报告。按作品、评论标识和用户核 P2 的 C1–C5；同作品不同链接表示与不同作品同文分别对照，不能接受 P4 串入。
+
+本项判据：核对作品链接、触发词及去重。没有匹配评论时记录空结果，不能判定意向筛选已通过。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

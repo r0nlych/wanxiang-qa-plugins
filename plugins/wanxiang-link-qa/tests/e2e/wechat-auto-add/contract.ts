@@ -2,8 +2,8 @@ import { validVersion } from '../_support/link-qa/runtime.ts';
 // 仅核对市场技能的 V2 清单和脱敏报告。填写的微信名称不能证明实际唤醒的是该账号。
 import type { Check } from '../_support/link-qa/report.ts';
 export const skillId = 'com.wanfan.wxauto-add';
-export const version = '4.6.1';
-export const versions = [version];
+export const version = '4.6.3';
+export const versions = ['4.6.1', version];
 export const fields = [
   'sourceFile',
   'wechat',

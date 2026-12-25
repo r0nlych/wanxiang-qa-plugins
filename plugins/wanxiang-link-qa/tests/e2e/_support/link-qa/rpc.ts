@@ -166,7 +166,7 @@ export class Client {
       {
         protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: 'wanxiang-link-qa', version: '0.14.1' },
+        clientInfo: { name: 'wanxiang-link-qa', version: '0.15.1' },
       },
       signal,
     );

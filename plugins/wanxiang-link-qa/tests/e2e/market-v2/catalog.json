@@ -2,10 +2,10 @@
   "dy-action": {
     "id": "com.wanfan.dy-action",
     "name": "抖音Agent互动助手",
-    "version": "2.0.0",
+    "version": "2.0.4",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-action/skill.json",
-    "hash": "960b7f9a07f145e7a1d5bbdb646a26cdf8cf1b9d36cf5b4dd7e9b9d3fb579334",
+    "hash": "4a238f9e8cc475af0500c92f453e45c5d0604a27e7285e07a03e3cf7c30ebdfe",
     "inputs": [
       {
         "type": "browser-picker",
@@ -135,10 +135,10 @@
   "dy-author": {
     "id": "com.wanfan.dy-author",
     "name": "抖音作者作品意向匹配",
-    "version": "2.0.0",
+    "version": "2.0.6",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-author/skill.json",
-    "hash": "519d48403a38da67161686be97eb0b6ed64398e5c00cef3c94618f1a0ef39950",
+    "hash": "7079abfcb31e6e1d9a498747fdae054007000c052de6f0e1a8e2a5433fe1094a",
     "inputs": [
       {
         "type": "browser-picker",
@@ -181,6 +181,14 @@
             "value": "manual"
           }
         ]
+      },
+      {
+        "type": "kb-picker",
+        "key": "refKnowledgeBaseId"
+      },
+      {
+        "type": "kb-document-picker",
+        "key": "refKnowledgeDocIds"
       },
       {
         "type": "keywords",
@@ -319,10 +327,10 @@
   "dy-keyword-author": {
     "id": "com.wanfan.dy-keyword-author",
     "name": "抖音行业词作者集",
-    "version": "2.0.0",
+    "version": "2.0.4",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-keyword-author/skill.json",
-    "hash": "0fb23bf8a7b9f25bce777f41adeb196710e2a56616a07e72ff0044fc2cddbb37",
+    "hash": "ca40821515e5444b4455cede8fad50cc4a6009195c24806f21ea39bbf4230e9f",
     "inputs": [
       {
         "type": "browser-picker",
@@ -340,6 +348,14 @@
         "max": 5000,
         "key": "targetCount",
         "defaultValue": 20
+      },
+      {
+        "type": "kb-picker",
+        "key": "refKnowledgeBaseId"
+      },
+      {
+        "type": "kb-document-picker",
+        "key": "refKnowledgeDocIds"
       },
       {
         "type": "keywords",
@@ -426,10 +442,10 @@
   "dy-keyword-user": {
     "id": "com.wanfan.dy-keyword-user",
     "name": "抖音行业词用户集",
-    "version": "2.0.0",
+    "version": "2.0.6",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-keyword-user/skill.json",
-    "hash": "5b6d90cae999085213778ddc6d9ca5606c0203ef6cc00b903e89f59079faac15",
+    "hash": "538a1e5d1cda443262527e40f8627ac0b9718e4cb2589d15713f5b1bb52acfdd",
     "inputs": [
       {
         "type": "browser-picker",
@@ -447,6 +463,14 @@
         "max": 5000,
         "key": "targetCount",
         "defaultValue": 20
+      },
+      {
+        "type": "kb-picker",
+        "key": "refKnowledgeBaseId"
+      },
+      {
+        "type": "kb-document-picker",
+        "key": "refKnowledgeDocIds"
       },
       {
         "type": "keywords",
@@ -517,10 +541,10 @@
   "dy-keyword": {
     "id": "com.wanfan.dy-keyword",
     "name": "抖音行业词作品意向匹配",
-    "version": "9.2.0",
+    "version": "9.2.6",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-keyword/skill.json",
-    "hash": "c4003f8017a18160b5a894b77a69cff3834a6853ea2501c49c85e58c45cda241",
+    "hash": "6445cf05196f9c4a294db1965756f7cef43b45139fb31403703111d786761faa",
     "inputs": [
       {
         "type": "browser-picker",
@@ -531,6 +555,14 @@
         "type": "keywords",
         "required": true,
         "key": "keywords"
+      },
+      {
+        "type": "kb-picker",
+        "key": "refKnowledgeBaseId"
+      },
+      {
+        "type": "kb-document-picker",
+        "key": "refKnowledgeDocIds"
       },
       {
         "type": "keywords",
@@ -650,7 +682,7 @@
       {
         "type": "switch",
         "key": "dedupCustomer",
-        "defaultValue": false
+        "defaultValue": true
       },
       {
         "type": "number",
@@ -709,10 +741,10 @@
   "dy-monitor-user": {
     "id": "com.wanfan.dy-monitor-user",
     "name": "抖音作者新评速递",
-    "version": "2.0.0",
+    "version": "2.0.5",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-monitor-user/skill.json",
-    "hash": "960e28b45cd660db46b6e166dd8e452ed9f59a05b195b862f1c3cd6b0f7b6140",
+    "hash": "9d80f0630f84142badb82e00c54b0247babc8822d83fe5ad26df63870ab061f8",
     "inputs": [
       {
         "type": "browser-picker",
@@ -730,6 +762,14 @@
         "max": 20,
         "key": "tracedNum",
         "defaultValue": 3
+      },
+      {
+        "type": "kb-picker",
+        "key": "refKnowledgeBaseId"
+      },
+      {
+        "type": "kb-document-picker",
+        "key": "refKnowledgeDocIds"
       },
       {
         "type": "keywords",
@@ -781,14 +821,14 @@
       {
         "type": "switch",
         "key": "dedupCustomer",
-        "defaultValue": false
+        "defaultValue": true
       },
       {
         "type": "slider",
         "min": 60,
         "max": 86400,
         "key": "intervalSec",
-        "defaultValue": 1800
+        "defaultValue": 180
       },
       {
         "type": "number",
@@ -808,7 +848,7 @@
         "min": 0,
         "max": 600,
         "key": "commentScrollSeconds",
-        "defaultValue": 60
+        "defaultValue": 300
       },
       {
         "type": "number",
@@ -865,6 +905,10 @@
         "comment_time",
         "video_url",
         "create_time"
+      ],
+      "results": [
+        "kind",
+        "video_id"
       ]
     },
     "documents": false
@@ -872,10 +916,10 @@
   "dy-monitor": {
     "id": "com.wanfan.dy-monitor",
     "name": "抖音新评速递",
-    "version": "0.5.11",
+    "version": "0.5.19",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-monitor/skill.json",
-    "hash": "e1459ff91222e7b0bb6a0a48623e0249a94ce8597b0478f84b8af271bf154c2c",
+    "hash": "2b708b52bbc947d80f2e86ba01da60af750f4d196373703b358cd26ff4e25ac1",
     "inputs": [
       {
         "type": "browser-picker",
@@ -886,6 +930,57 @@
         "type": "text",
         "required": true,
         "key": "videoUrl"
+      },
+      {
+        "type": "kb-picker",
+        "key": "refKnowledgeBaseId"
+      },
+      {
+        "type": "kb-document-picker",
+        "key": "refKnowledgeDocIds"
+      },
+      {
+        "type": "keywords",
+        "key": "triggerKeywords"
+      },
+      {
+        "type": "tabs",
+        "key": "kwsNoType",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNo",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNoComment",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "key": "kwsNoName",
+        "when": [
+          {
+            "key": "kwsNoType",
+            "value": "2"
+          }
+        ]
       },
       {
         "type": "text",
@@ -906,7 +1001,7 @@
         "min": 0,
         "max": 600,
         "key": "commentScrollSeconds",
-        "defaultValue": 60
+        "defaultValue": 300
       },
       {
         "type": "number",
@@ -920,7 +1015,7 @@
         "min": 60,
         "max": 3600,
         "key": "intervalSec",
-        "defaultValue": 600
+        "defaultValue": 180
       },
       {
         "type": "number",
@@ -972,10 +1067,10 @@
   "dy-video-comment": {
     "id": "com.douyin.video-comment",
     "name": "抖音行业词作品评论助手",
-    "version": "2.0.0",
+    "version": "2.0.6",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-video-comment/skill.json",
-    "hash": "9d44e8424184dda84aeee53c60b07fc3ab960972baf12d628fe38193531298ea",
+    "hash": "9f4eebde7a3183cf89b79f71c5c68bc47cd523800dab777102d5f6ca823e9967",
     "inputs": [
       {
         "type": "browser-picker",
@@ -1027,6 +1122,14 @@
         "max": 5000,
         "key": "targetCount",
         "defaultValue": 20
+      },
+      {
+        "type": "kb-picker",
+        "key": "refKnowledgeBaseId"
+      },
+      {
+        "type": "kb-document-picker",
+        "key": "refKnowledgeDocIds"
       },
       {
         "type": "tabs",
@@ -1221,10 +1324,10 @@
   "dy-video": {
     "id": "com.wanfan.dy-video",
     "name": "抖音精准作品意向匹配",
-    "version": "2.0.0",
+    "version": "2.0.4",
     "driver": "browser",
     "manifest": "skills/browser/douyin/dy-video/skill.json",
-    "hash": "365a4df61db6c45f276b07816658d80363701ef2a72e97b32729ecef1dd506b7",
+    "hash": "4110508ee23954402ad7ba1fc9e42b06e0ca694e76965c3b285469255a643da5",
     "inputs": [
       {
         "type": "browser-picker",
@@ -1267,6 +1370,14 @@
             "value": "manual"
           }
         ]
+      },
+      {
+        "type": "kb-picker",
+        "key": "refKnowledgeBaseId"
+      },
+      {
+        "type": "kb-document-picker",
+        "key": "refKnowledgeDocIds"
       },
       {
         "type": "keywords",
@@ -1527,7 +1638,7 @@
     "version": "2.0.1",
     "driver": "browser",
     "manifest": "skills/browser/xhs/xhs-author/skill.json",
-    "hash": "467c77f5848d8357b42aac3a6b26b306060e8200c969a2c20ac49b25e03f0809",
+    "hash": "63a75d4cc9d453f4c7b4306dc45f7a15b63bd8a2d8e9de3b5b3d26b1aa2566df",
     "inputs": [
       {
         "type": "browser-picker",
@@ -1686,10 +1797,6 @@
         "comment_count",
         "user_id",
         "create_time"
-      ],
-      "summary": [
-        "note_count",
-        "match_count"
       ]
     },
     "documents": false
@@ -1700,7 +1807,7 @@
     "version": "2.0.1",
     "driver": "browser",
     "manifest": "skills/browser/xhs/xhs-keyword-author/skill.json",
-    "hash": "6c84159fb749ddefc577423258955987bb9140f7f6671e8941d50e8b4ff1d940",
+    "hash": "a4bac571c356659fc03ef8798cb3855a27a202bbe85fced3091d5d1714c6613f",
     "inputs": [
       {
         "type": "browser-picker",
@@ -1829,10 +1936,6 @@
         "wechat",
         "video_url",
         "kw_text"
-      ],
-      "summary": [
-        "note_count",
-        "match_count"
       ]
     },
     "documents": false
@@ -1843,7 +1946,7 @@
     "version": "2.0.1",
     "driver": "browser",
     "manifest": "skills/browser/xhs/xhs-keyword-comment/skill.json",
-    "hash": "30f025059a2f22dda2d84541cb8be761feeb6baef6ac1ab06ac34f168c8675e4",
+    "hash": "483040cade33e4484d248e44887b4062ab3a67dd39c65fd6911604db79fe484b",
     "inputs": [
       {
         "type": "browser-picker",
@@ -1983,6 +2086,7 @@
         "content",
         "video_url",
         "status",
+        "remark",
         "created_at"
       ]
     },
@@ -1994,7 +2098,7 @@
     "version": "2.0.1",
     "driver": "browser",
     "manifest": "skills/browser/xhs/xhs-monitor-user/skill.json",
-    "hash": "172998e5a9aec318b2b074a62ebfc38e0fbcea8a6b5c9b5c9ea92f15ac6c5e2d",
+    "hash": "d92ae7dd3db2f8a3aefee12bf5b5ad504b5ce27443c0203855b3c372a7f3421b",
     "inputs": [
       {
         "type": "browser-picker",
@@ -2110,11 +2214,6 @@
         "author_url",
         "video_url",
         "create_time"
-      ],
-      "summary": [
-        "round",
-        "note_count",
-        "match_count"
       ]
     },
     "documents": false
@@ -2125,7 +2224,7 @@
     "version": "2.0.1",
     "driver": "browser",
     "manifest": "skills/browser/xhs/xhs-monitor-video/skill.json",
-    "hash": "e8dd9f8fc936e43e485e20bce65583438a4730563ba0edf48c958e21145ba00d",
+    "hash": "40ff23e17b03f3915b497a055176b91052fceb1d0de37fcb18133d188f9b550a",
     "inputs": [
       {
         "type": "browser-picker",
@@ -2195,11 +2294,6 @@
         "ip_label",
         "author_url",
         "create_time"
-      ],
-      "summary": [
-        "round",
-        "note_count",
-        "match_count"
       ]
     },
     "documents": false
@@ -2210,7 +2304,7 @@
     "version": "2.0.1",
     "driver": "browser",
     "manifest": "skills/browser/xhs/xhs-video/skill.json",
-    "hash": "36be61e4b8853ca3d7819eccb902d5eecaf545259b8f4fb7571675b0c0576c91",
+    "hash": "67880097e350c47b0e6771eee30f52381e63bda9e32b0c2937ab46256cbe7fef",
     "inputs": [
       {
         "type": "browser-picker",
@@ -2351,10 +2445,6 @@
         "wechat",
         "is_intent",
         "created_at"
-      ],
-      "summary": [
-        "note_count",
-        "match_count"
       ]
     },
     "documents": false
@@ -2362,10 +2452,10 @@
   "sph-action": {
     "id": "com.wanfan.sph-action",
     "name": "视频号批量互动助手",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "driver": "video",
     "manifest": "skills/python/sph/action/skill.json",
-    "hash": "1c7370ed34cbb1b152d17f08b98f6cd8e8687c504557df64b813d901c120dec7",
+    "hash": "c0701fd403a65845476a2f0eb14b2a226393c59a0f2d4e53860af4f1cb664766",
     "inputs": [
       {
         "type": "checkbox",
@@ -2442,16 +2532,22 @@
   "sph-author": {
     "id": "com.wanfan.sph-author",
     "name": "视频号作者作品意向匹配",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "driver": "video",
     "manifest": "skills/python/sph/author/skill.json",
-    "hash": "8c6d9daeb6b146915bbb9326bdc14bcbd1ba370d119d8a4252fb4165d913cbf2",
+    "hash": "ae7f1d7ac2622ae6665ac999e006bc7ab56286a5c02a47617793a5e083ce344a",
     "inputs": [
       {
         "type": "input-list",
         "maxLength": 500,
         "required": true,
         "key": "author_url"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_filter"
       },
       {
         "type": "number",
@@ -2462,10 +2558,54 @@
         "defaultValue": 20
       },
       {
+        "type": "radio",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
         "type": "keywords",
         "maxLength": 50,
         "maxItems": 10000,
-        "key": "kws_filter"
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
       },
       {
         "type": "select-area",
@@ -2522,56 +2662,6 @@
         "type": "hidden",
         "key": "active_num",
         "defaultValue": 1
-      },
-      {
-        "type": "switch",
-        "key": "is_repeat",
-        "defaultValue": true
-      },
-      {
-        "type": "radio",
-        "key": "kws_no_type",
-        "options": [
-          "1",
-          "2"
-        ],
-        "defaultValue": "1"
-      },
-      {
-        "type": "keywords",
-        "maxLength": 50,
-        "maxItems": 10000,
-        "key": "kws_no",
-        "when": [
-          {
-            "key": "kws_no_type",
-            "value": "1"
-          }
-        ]
-      },
-      {
-        "type": "keywords",
-        "maxLength": 50,
-        "maxItems": 10000,
-        "key": "kws_no_comment",
-        "when": [
-          {
-            "key": "kws_no_type",
-            "value": "2"
-          }
-        ]
-      },
-      {
-        "type": "keywords",
-        "maxLength": 50,
-        "maxItems": 10000,
-        "key": "kws_no_name",
-        "when": [
-          {
-            "key": "kws_no_type",
-            "value": "2"
-          }
-        ]
       }
     ],
     "tables": {
@@ -2590,10 +2680,6 @@
         "author_url",
         "digg",
         "create_time"
-      ],
-      "summary": [
-        "collected",
-        "works"
       ]
     },
     "documents": false
@@ -2601,10 +2687,10 @@
   "sph-keyword": {
     "id": "com.wanfan.sph-keyword",
     "name": "视频号行业词作品意向匹配",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "driver": "video",
     "manifest": "skills/python/sph/keyword/skill.json",
-    "hash": "c8f45e3991deb71e409cfac466e9e32477c287e75322e01bb910aacd08840a33",
+    "hash": "028fea3f360e7602a1dbdc909728542fd9446a6af7261d1dc0a5f1dd374c2369",
     "inputs": [
       {
         "type": "keywords",
@@ -2626,6 +2712,12 @@
         "required": true,
         "key": "end_num",
         "defaultValue": 20
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no"
       },
       {
         "type": "switch",
@@ -2685,12 +2777,6 @@
           "active": "0",
           "active_num": 1
         }
-      },
-      {
-        "type": "keywords",
-        "maxLength": 50,
-        "maxItems": 10000,
-        "key": "kws_no"
       }
     ],
     "tables": {
@@ -2716,10 +2802,6 @@
         "video_url",
         "author_url",
         "create_time"
-      ],
-      "summary": [
-        "collected",
-        "works"
       ]
     },
     "documents": false
@@ -2727,10 +2809,10 @@
   "sph-monitor": {
     "id": "com.wanfan.sph-monitor",
     "name": "视频号新评速递",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "driver": "video",
     "manifest": "skills/python/sph/monitor/skill.json",
-    "hash": "fc7437c188649049fb6d80827cc020951121c9b214b72e47acf4910e9e99cac2",
+    "hash": "e8f4b6fee4cd7248a62c14a232b244b05563f805f4471cee0e2dd2e0bd629f4f",
     "inputs": [
       {
         "type": "input-list",
@@ -2745,9 +2827,59 @@
         "key": "kws_filter"
       },
       {
+        "type": "radio",
+        "key": "kws_no_type",
+        "options": [
+          "1",
+          "2"
+        ],
+        "defaultValue": "1"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "1"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_comment",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_no_name",
+        "when": [
+          {
+            "key": "kws_no_type",
+            "value": "2"
+          }
+        ]
+      },
+      {
         "type": "text",
         "required": true,
         "key": "email"
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
       },
       {
         "type": "number",
@@ -2796,6 +2928,140 @@
           "香港",
           "澳门"
         ]
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "avatar_url",
+        "nick_name",
+        "video_url",
+        "author_url",
+        "trigger_text",
+        "is_follow",
+        "is_digg",
+        "is_comment",
+        "comment",
+        "comment_count",
+        "comment_time",
+        "is_send"
+      ]
+    },
+    "documents": false
+  },
+  "sph-post": {
+    "id": "com.wanfan.sph-post",
+    "name": "视频号行业词作者集",
+    "version": "2.0.1",
+    "driver": "video",
+    "manifest": "skills/python/sph/post/skill.json",
+    "hash": "334cb338c75a1ee160be3bc6538e07d64148c86a31e0f74b34691fcfe6742ab7",
+    "inputs": [
+      {
+        "type": "keywords",
+        "maxLength": 250,
+        "maxItems": 250,
+        "required": true,
+        "key": "kw"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "kw_text",
+        "avatar_url",
+        "nick_name",
+        "signature",
+        "ip_label",
+        "author_url",
+        "create_time"
+      ]
+    },
+    "documents": false
+  },
+  "sph-user": {
+    "id": "com.wanfan.sph-user",
+    "name": "视频号行业词用户集",
+    "version": "2.0.1",
+    "driver": "video",
+    "manifest": "skills/python/sph/user/skill.json",
+    "hash": "fc657ead22287288041726b3b5ae35bfdf99328199ce3de1ddede09241d2a028",
+    "inputs": [
+      {
+        "type": "keywords",
+        "maxLength": 250,
+        "maxItems": 250,
+        "required": true,
+        "key": "kw"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 60,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
+      },
+      {
+        "type": "switch",
+        "key": "is_repeat",
+        "defaultValue": true
+      }
+    ],
+    "tables": {
+      "custom": [
+        "id",
+        "kw_text",
+        "avatar_url",
+        "nick_name",
+        "signature",
+        "ip_label",
+        "author_url",
+        "create_time"
+      ]
+    },
+    "documents": false
+  },
+  "sph-video": {
+    "id": "com.wanfan.sph-video",
+    "name": "视频号精准作品意向匹配",
+    "version": "2.0.1",
+    "driver": "video",
+    "manifest": "skills/python/sph/video/skill.json",
+    "hash": "bcde594d3b03581da78bbaf503e6f4f512d7b62b21f21ee14b64c30392efb350",
+    "inputs": [
+      {
+        "type": "input-list",
+        "maxLength": 500,
+        "required": true,
+        "key": "video_url"
+      },
+      {
+        "type": "keywords",
+        "maxLength": 50,
+        "maxItems": 10000,
+        "key": "kws_filter"
+      },
+      {
+        "type": "number",
+        "min": 1,
+        "max": 5000,
+        "required": true,
+        "key": "end_num",
+        "defaultValue": 20
       },
       {
         "type": "radio",
@@ -2846,152 +3112,6 @@
         "type": "switch",
         "key": "is_repeat",
         "defaultValue": true
-      }
-    ],
-    "tables": {
-      "custom": [
-        "id",
-        "avatar_url",
-        "nick_name",
-        "video_url",
-        "author_url",
-        "trigger_text",
-        "is_follow",
-        "is_digg",
-        "is_comment",
-        "comment",
-        "comment_count",
-        "comment_time",
-        "is_send"
-      ],
-      "summary": [
-        "collected",
-        "works"
-      ]
-    },
-    "documents": false
-  },
-  "sph-post": {
-    "id": "com.wanfan.sph-post",
-    "name": "视频号行业词作者集",
-    "version": "2.0.0",
-    "driver": "video",
-    "manifest": "skills/python/sph/post/skill.json",
-    "hash": "9b7684659454c60e08a2424f2a7d839b38bc6c7bb04953fc0fedeb01453d8503",
-    "inputs": [
-      {
-        "type": "keywords",
-        "maxLength": 250,
-        "maxItems": 250,
-        "required": true,
-        "key": "kw"
-      },
-      {
-        "type": "number",
-        "min": 1,
-        "max": 5000,
-        "required": true,
-        "key": "end_num",
-        "defaultValue": 20
-      },
-      {
-        "type": "switch",
-        "key": "is_repeat",
-        "defaultValue": true
-      }
-    ],
-    "tables": {
-      "custom": [
-        "id",
-        "kw_text",
-        "avatar_url",
-        "nick_name",
-        "signature",
-        "ip_label",
-        "author_url",
-        "create_time"
-      ],
-      "summary": [
-        "collected",
-        "works"
-      ]
-    },
-    "documents": false
-  },
-  "sph-user": {
-    "id": "com.wanfan.sph-user",
-    "name": "视频号行业词用户集",
-    "version": "2.0.0",
-    "driver": "video",
-    "manifest": "skills/python/sph/user/skill.json",
-    "hash": "242e920db303dae780adad133e3459397cd8931c6e42481809f658a7e76af841",
-    "inputs": [
-      {
-        "type": "keywords",
-        "maxLength": 250,
-        "maxItems": 250,
-        "required": true,
-        "key": "kw"
-      },
-      {
-        "type": "number",
-        "min": 1,
-        "max": 60,
-        "required": true,
-        "key": "end_num",
-        "defaultValue": 20
-      },
-      {
-        "type": "switch",
-        "key": "is_repeat",
-        "defaultValue": true
-      }
-    ],
-    "tables": {
-      "custom": [
-        "id",
-        "kw_text",
-        "avatar_url",
-        "nick_name",
-        "signature",
-        "ip_label",
-        "author_url",
-        "create_time"
-      ],
-      "summary": [
-        "collected",
-        "works"
-      ]
-    },
-    "documents": false
-  },
-  "sph-video": {
-    "id": "com.wanfan.sph-video",
-    "name": "视频号精准作品意向匹配",
-    "version": "2.0.0",
-    "driver": "video",
-    "manifest": "skills/python/sph/video/skill.json",
-    "hash": "2db17fcd659a736567900e30632bbe4edede8044231f3d0b59e4e57af7b58902",
-    "inputs": [
-      {
-        "type": "input-list",
-        "maxLength": 500,
-        "required": true,
-        "key": "video_url"
-      },
-      {
-        "type": "number",
-        "min": 1,
-        "max": 5000,
-        "required": true,
-        "key": "end_num",
-        "defaultValue": 20
-      },
-      {
-        "type": "keywords",
-        "maxLength": 50,
-        "maxItems": 10000,
-        "key": "kws_filter"
       },
       {
         "type": "select-area",
@@ -3046,56 +3166,6 @@
           "active": "0",
           "active_num": 1
         }
-      },
-      {
-        "type": "switch",
-        "key": "is_repeat",
-        "defaultValue": true
-      },
-      {
-        "type": "radio",
-        "key": "kws_no_type",
-        "options": [
-          "1",
-          "2"
-        ],
-        "defaultValue": "1"
-      },
-      {
-        "type": "keywords",
-        "maxLength": 50,
-        "maxItems": 10000,
-        "key": "kws_no",
-        "when": [
-          {
-            "key": "kws_no_type",
-            "value": "1"
-          }
-        ]
-      },
-      {
-        "type": "keywords",
-        "maxLength": 50,
-        "maxItems": 10000,
-        "key": "kws_no_comment",
-        "when": [
-          {
-            "key": "kws_no_type",
-            "value": "2"
-          }
-        ]
-      },
-      {
-        "type": "keywords",
-        "maxLength": 50,
-        "maxItems": 10000,
-        "key": "kws_no_name",
-        "when": [
-          {
-            "key": "kws_no_type",
-            "value": "2"
-          }
-        ]
       }
     ],
     "tables": {
@@ -3113,10 +3183,6 @@
         "video_url",
         "author_url",
         "create_time"
-      ],
-      "summary": [
-        "collected",
-        "works"
       ]
     },
     "documents": false
@@ -3124,10 +3190,10 @@
   "wechat-multi-launch": {
     "id": "com.wanfan.wechat-multi-launch",
     "name": "微信多开助手",
-    "version": "0.1.16",
+    "version": "0.1.17",
     "driver": "node",
     "manifest": "skills/python/wechat/wechat-multi-launch/skill.json",
-    "hash": "dbcc6eadf7f50c3635ced065189558a0afbb3ae6961d0cccccc95d8698e67054",
+    "hash": "9a189647c59be28883d28a9753324f2f4b3f19714007ee911a54ef157740fe08",
     "inputs": [
       {
         "type": "folder-picker",
@@ -3158,10 +3224,10 @@
   "wx-batch-contact-tags": {
     "id": "com.wanfan.wx-batch-contact-tags",
     "name": "批量客资标签标记",
-    "version": "4.6.1",
+    "version": "4.6.3",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-batch-contact-tags/skill.json",
-    "hash": "1efed7acb8507e8a961ed2f1fd2ebb44e93bc27fc078cc1768a7caa57a308400",
+    "hash": "3129a5e3d4d4bc0345310a76ffe72eb51065cc718d60137085e147fdc2d4e702",
     "inputs": [
       {
         "type": "file-picker",
@@ -3175,10 +3241,6 @@
         "type": "wechat-account",
         "required": true,
         "key": "account"
-      },
-      {
-        "type": "hotkey",
-        "key": "hotkey"
       },
       {
         "type": "keywords",
@@ -3245,10 +3307,10 @@
   "wx-batch-remark-edit": {
     "id": "com.wanfan.wx-batch-remark-edit",
     "name": "批量客资备注修改",
-    "version": "4.6.1",
+    "version": "4.6.4",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-batch-remark-edit/skill.json",
-    "hash": "a796eb2878052248b2090e7eac0d5ca3457dbc336aa9bb9a9f4184eb69ab47d1",
+    "hash": "22279c23bd8e5ca6dc198a7d3404ea8b511e87fee1d36047b649d85a3261581e",
     "inputs": [
       {
         "type": "radio",
@@ -3329,7 +3391,7 @@
         ]
       },
       {
-        "type": "wechat-name-shortcut",
+        "type": "form-group",
         "maxItems": 1,
         "required": true,
         "key": "accounts"
@@ -3378,10 +3440,10 @@
   "wx-batch-timeline": {
     "id": "com.wanfan.wx-batch-timeline",
     "name": "矩阵朋友圈分发",
-    "version": "4.6.2",
+    "version": "4.6.7",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-batch-timeline/skill.json",
-    "hash": "2feb8a09e120ec4d532296875fcf807f253678b49ae45a52611278b75c15d6a9",
+    "hash": "d457112455efdecbda83652eab34563a515d4a3f219a24a1b1d2d13f7aef99aa",
     "inputs": [
       {
         "type": "form-group",
@@ -3420,22 +3482,15 @@
   "wx-customer-intent": {
     "id": "com.wanfan.wx-customer-intent",
     "name": "微信客户意向智能分级",
-    "version": "4.7.1",
+    "version": "4.7.4",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-customer-intent/skill.json",
-    "hash": "efd839b9df02d4741f4a82009ac38f2acda550fc58edf25de21958be1914506d",
+    "hash": "665d0b556c523da7d90af2f1d56cb11ed354e3c709ec4eb83f46762e6a72bf5d",
     "inputs": [
       {
         "type": "wechat-account",
         "required": true,
         "key": "account"
-      },
-      {
-        "type": "keywords",
-        "maxLength": 64,
-        "maxItems": 20,
-        "required": false,
-        "key": "additional_accounts"
       },
       {
         "type": "text",
@@ -3553,13 +3608,13 @@
   "wx-delete-moments": {
     "id": "com.wanfan.wx-delete-moments",
     "name": "朋友圈周期清理",
-    "version": "4.6.1",
+    "version": "4.6.3",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-delete-moments/skill.json",
-    "hash": "0cf33070c05f337176be31d93609a0acf48cea71a95d20d8ec60db5626f6a2ee",
+    "hash": "c5a65b4ab0247741885fb9266227b59959dcd3657b25ec51c2d7132ec78ab8cb",
     "inputs": [
       {
-        "type": "wechat-name-shortcut",
+        "type": "form-group",
         "required": true,
         "key": "accounts"
       }
@@ -3595,10 +3650,10 @@
   "wx-follow-timeline": {
     "id": "com.wanfan.wx-follow-timeline",
     "name": "朋友圈智能跟发",
-    "version": "4.6.1",
+    "version": "4.6.7",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-follow-timeline/skill.json",
-    "hash": "d991e88eeff0ec7a007f9d25c11aa52cb1e7015abe5948eec378b9a27280a0c6",
+    "hash": "2f5e9f27cb2792117fd8212a12393fcfc5b93404e59030b8f84bc949bc990e58",
     "inputs": [
       {
         "type": "form-group",
@@ -3657,10 +3712,10 @@
   "wx-friend-check": {
     "id": "com.wanfan.wechat-friend-check",
     "name": "导出异常好友",
-    "version": "4.6.1",
+    "version": "4.6.2",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-friend-check/skill.json",
-    "hash": "de9017eb1e0d41d0daeebf3f7479240787616b43e2a732b4e67217b7f7c6c9f8",
+    "hash": "391da8caf0d15ff578ee17f24ef8e01ab402c4accd75b5bed73a1b7b41247be8",
     "inputs": [
       {
         "type": "file-picker",
@@ -3769,10 +3824,10 @@
   "wx-invite-to-group": {
     "id": "com.wanfan.wx-invite-to-group",
     "name": "客群批量拉新助手",
-    "version": "4.6.1",
+    "version": "4.6.4",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-invite-to-group/skill.json",
-    "hash": "ecfe56a79cc070eb6c6534d8c6fa63dd1d78fccb15ad9b429bb87a784a9da268",
+    "hash": "a5ff97d392e4198010e1a1879d3e5dfe802bb472cb060d30ff4bdb42f421ee9e",
     "inputs": [
       {
         "type": "file-picker",
@@ -3839,13 +3894,13 @@
   "wx-kefu": {
     "id": "com.wanfan.wx-kefu",
     "name": "AI客服助手",
-    "version": "4.6.1",
+    "version": "4.6.6",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-kefu/skill.json",
-    "hash": "977f966a30f089f95d1244584bd95deb8bc3aa815027e17d13c255a6d28c2c6f",
+    "hash": "79bf921337b01e8bd3019bcf500af10275407f2543711def2e481bfe022b4e22",
     "inputs": [
       {
-        "type": "wechat-name-shortcut",
+        "type": "form-group",
         "required": true,
         "key": "accounts"
       },
@@ -3853,6 +3908,16 @@
         "type": "number",
         "required": false,
         "key": "since"
+      },
+      {
+        "type": "switch",
+        "key": "watch_mode",
+        "defaultValue": false
+      },
+      {
+        "type": "switch",
+        "key": "watch_paid",
+        "defaultValue": false
       },
       {
         "type": "number",
@@ -4089,13 +4154,13 @@
   "wx-moments-activate-new": {
     "id": "com.wanfan.wx-activate",
     "name": "微信朋友圈客资激活",
-    "version": "4.6.1",
+    "version": "4.6.10",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-moments-activate-new/skill.json",
-    "hash": "4ec84272c89fc239a84182a0b1ae0f5f726528f79abb2e36b09b198532248499",
+    "hash": "870ba419c6809c872df593fb5f80d5a06856036ed00d6a9cbe0be59e7f0bb509",
     "inputs": [
       {
-        "type": "wechat-name-shortcut",
+        "type": "form-group",
         "required": true,
         "key": "accounts"
       },
@@ -4274,10 +4339,10 @@
   "wx-moments-activate": {
     "id": "com.wanfan.wx-moments-activate",
     "name": "朋友圈客资智能激活",
-    "version": "1.1.24",
+    "version": "1.1.26",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-moments-activate/skill.json",
-    "hash": "8ebd8a8b21276d2bc0e52ffc2627f4add4f1088734fe5071c207fbb195f372e0",
+    "hash": "f647544614d31b320d94a508285db15220b42ce5390ab693f7dfdcf2634584a7",
     "inputs": [
       {
         "type": "wechat-name-shortcut",
@@ -4440,10 +4505,10 @@
   "wx-overlap-detect": {
     "id": "com.wanfan.wx-overlap-detect",
     "name": "多账号客资去重检测",
-    "version": "4.6.1",
+    "version": "4.6.2",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wx-overlap-detect/skill.json",
-    "hash": "4f01b9cbfd71f10ccd44f2e91c0d57d262bd98cd3d8b48db9390d8256118d3d3",
+    "hash": "7496ad1ddce77e85158af56c636bb4a07a8d63461560323802b4806e9ec70106",
     "inputs": [
       {
         "type": "keywords",
@@ -4484,10 +4549,10 @@
   "wx-reply-status": {
     "id": "com.wanfan.wechat-reply-status",
     "name": "微信客户回复状态",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "driver": "python",
     "manifest": "skills/python/wechat/wx-reply-status/skill.json",
-    "hash": "5daa750a2798cb607e0db61aee1da2486fbeb6ca86f999940d4c236c054217a5",
+    "hash": "eb7a74e9e1083b167094c6759f1eaf46d7257c95853d51bdb93c8438f5605ccb",
     "inputs": [
       {
         "type": "keywords",
@@ -4554,10 +4619,10 @@
   "wxcontacts-db-msg": {
     "id": "com.wanfan.wechat-msg-sender",
     "name": "存量客户激活",
-    "version": "4.6.9",
+    "version": "4.0.8",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wxcontacts-db-msg/skill.json",
-    "hash": "11eefdbbba9dee1e3f9d627c2ea2e160aaef925bbfd811ec8f6260411f47dcc7",
+    "hash": "49e87b2d89dbffb5a1b6d3eb3a177ad3e8bb8ac9002431820c8513695be24b00",
     "inputs": [
       {
         "type": "file-picker-message",
@@ -4650,7 +4715,7 @@
         ]
       },
       {
-        "type": "wechat-name-shortcut",
+        "type": "form-group",
         "maxItems": 1,
         "required": true,
         "key": "accounts"
@@ -4728,22 +4793,15 @@
   "wxcontacts-db": {
     "id": "com.wanfan.wechat-contacts-export",
     "name": "私域客资盘点",
-    "version": "4.6.1",
+    "version": "4.6.8",
     "driver": "desktop",
     "manifest": "skills/python/wechat/wxcontacts-db/skill.json",
-    "hash": "ad084feafd57e518c81257942b22eb6aa4dd4737710576979c01e68010f9a160",
+    "hash": "78cae5c0170bb8cf34734a230e9ba382ea009405a21432ee634d70d27fc217fc",
     "inputs": [
       {
         "type": "wechat-account",
         "required": true,
         "key": "account"
-      },
-      {
-        "type": "keywords",
-        "maxLength": 64,
-        "maxItems": 20,
-        "required": false,
-        "key": "additional_accounts"
       },
       {
         "type": "switch",
@@ -4898,10 +4956,10 @@
   "wxsubmit": {
     "id": "com.wanfan.wxsubmit",
     "name": "微信聊天记录生成钉钉工单",
-    "version": "1.0.82",
+    "version": "1.0.83",
     "driver": "python",
     "manifest": "skills/python/wechat/wxsubmit/skill.json",
-    "hash": "1fc7259607a218ff1c9f78fd88dba8ff15312d003c3f4c566b7c8d3694014217",
+    "hash": "5a6471fa71a4824ac946b76e6f1f1a6171702db4bc86bf8dd9ffb1126d411deb",
     "inputs": [
       {
         "type": "tabs",

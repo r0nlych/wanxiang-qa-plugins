@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "wanxiang-link-qa",
-  "version": "0.14.1",
+  "version": "0.15.1",
   "description": "万象 Link 自动化测试。覆盖小红书、抖音、微信和视频号共 42 个业务技能，支持按技能备数、离线检查和脱敏结果核对。",
   "extensions": {
     "com.openai": {

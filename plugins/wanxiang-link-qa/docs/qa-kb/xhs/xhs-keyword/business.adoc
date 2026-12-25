@@ -1,0 +1,11 @@
+= 小红书行业作品意向匹配 · xhs-keyword-qa
+
+2026-12-20 静态基线 · `com.worker3.xhs-keyword` 2.0.6。技能仓 09064cb0 的 `skills/browser/xhs/xhs-keyword/skill.json` 第 25 行起为输入，第 423 行起为输出。测试仓 `tests/e2e/xhs-keyword/contract.ts:3–10`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search、social-comments。keywords 与 triggerWords 分开，分别用 kws_no 或 kws_no_comment、kws_no_name，核目标数、均分及 isRepeat。
+
+表单边界：targetCount 1–5000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `custom.comment_count` 和同轮关联明细。P2 的 C1/C2 可能合并为一名客户，不能用评论数替代人数。按 video_id 关联笔记，核屏蔽反例与进度。2.0.6 的 video、custom 两表不要求虚构 summary；旧 2.0.0/2.0.1 另核 note_count、match_count。恢复任务先减去可确认的继承量，缺基准不能报告本轮新增。
+
+交叉组 C8、C9：统一屏蔽两词应排除；仅评论屏蔽「广告」、昵称屏蔽「旗舰店」时两者均不命中对应屏蔽列，满足其他条件应保留。确认分列仍按并集误排判该项不通过，缺原始候选时未验证。

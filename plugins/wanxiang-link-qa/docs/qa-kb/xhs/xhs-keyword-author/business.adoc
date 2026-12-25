@@ -1,0 +1,11 @@
+= 小红书行业词作者集 · xhs-keyword-author-qa
+
+2026-12-20 静态基线 · `com.worker3.xhs-keyword-author` 2.0.1。技能仓 09064cb0 的 `skills/browser/xhs/xhs-keyword-author/skill.json` 第 34 行起为输入，第 232 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:13`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search。按 kw、video_type、filter_days、sort_order 搜索，比较 is_repeat 和昵称屏蔽。记录 end_num 对应的是作者目标。
+
+表单边界：end_num 1–5000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `author.author_url` 和同轮关联明细。P1/P2 同属 A，P3 属 B，按主页确认两个独立作者。比较图文和视频的来源笔记集合，不能把笔记数当作者数量。
+
+本项判据：核对关键词、作者主页和来源笔记，区分笔记数与作者数。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

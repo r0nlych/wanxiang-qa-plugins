@@ -1,0 +1,11 @@
+= 小红书作者动态速递 · xhs-monitor-user-qa
+
+2026-12-20 静态基线 · `com.worker3.xhs-monitor-user` 2.0.1。技能仓 09064cb0 的 `skills/browser/xhs/xhs-monitor-user/skill.json` 第 43 行起为输入，第 318 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:15`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-rounds。指定 author_url=A，首轮分别用不同 traced_num，固定有限 maxRounds，核对触发词、昵称及评论屏蔽。
+
+表单边界：traced_num 0–20，intervalSec 60–86400，maxRounds 0–1000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `video.round` 和同轮关联明细。按 video.round 和笔记身份区分旧作更新与 P5 新作，按客户来源查 P2 的新增评论。其他作者 P6 不应出现，第三轮复核重复。
+
+本项判据：核对首轮追溯与次轮新增，旧作变化不能当新作。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

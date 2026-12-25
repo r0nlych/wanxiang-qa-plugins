@@ -1,9 +1,13 @@
 import { validVersion } from '../_support/link-qa/runtime.ts';
 // 测试只依据指定包和任务身份。结果顺序固定为作品、客户、汇总，不保存原始账号或评论。
 export const skillId = 'com.worker3.xhs-keyword';
-export const version = '2.0.1';
-export const versions = ['2.0.0', version];
+export const version = '2.0.6';
+export const versions = ['2.0.0', '2.0.1', version];
 export const kinds = ['video', 'custom', 'summary'];
+// 仅已核对的两表版本免查汇总；未知版本不能因缺表直接获得通过。
+export function resultKinds(v: unknown) {
+  return v === '2.0.6' ? kinds.slice(0, 2) : kinds;
+}
 export const keys = [
   'browser',
   'keywords',
@@ -63,7 +67,7 @@ export function contract(m: any) {
   if (target?.min !== 1 || target?.max !== 5000 || target?.defaultValue !== 20)
     problems.push('目标人数范围变化');
   const cols = [['video_id'], ['comment_count'], ['note_count', 'match_count']];
-  kinds.forEach((k, i) => {
+  resultKinds(m?.version).forEach((k, i) => {
     const t = m?.output_schema?.find((x: any) => x.key === k);
     if (!cols[i].every((col) => t?.columns?.some((c: any) => c.key === col)))
       problems.push('缺少结果字段 ' + k);

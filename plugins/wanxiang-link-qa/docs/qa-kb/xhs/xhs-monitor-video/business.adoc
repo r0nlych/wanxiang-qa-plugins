@@ -1,0 +1,11 @@
+= 小红书新评速递 · xhs-monitor-video-qa
+
+2026-12-20 静态基线 · `com.worker3.xhs-monitor-video` 2.0.1。技能仓 09064cb0 的 `skills/browser/xhs/xhs-monitor-video/skill.json` 第 46 行起为输入，第 129 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:16`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-rounds。指定 video_url=P2，单独改变 is_first，记录 max_comment_pages 和每轮实际可读范围。
+
+表单边界：intervalSec 60–3600，maxRounds 0–1000，max_comment_pages 1–200。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `custom.round` 和同轮关联明细。按评论身份和 custom.round 区分首轮历史、次轮 C6 和第三轮零增量。没有新增样本不能判定新增链路。邮件另核收件侧时间和唯一内容。
+
+本项判据：核对历史时间边界、评论增量与轮次，通知单独取证。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

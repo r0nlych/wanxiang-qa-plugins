@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { contract, fields, version } from './contract.ts';
+import { contract, fields, resultKinds } from './contract.ts';
 import { sample, comments, filters } from './samples.ts';
 const [root, revision, dir] = process.argv.slice(2);
 const skill = resolve(root, 'skills/browser/xhs/xhs-keyword');
@@ -39,7 +39,7 @@ function build(extra: any = {}) {
   });
   return { raw: built.params, browsers: built.browserIds, params: parseParams(built.params) };
 }
-await check('契约', '版本、输入字段、三张输出表', () => eq(contract(meta), []));
+await check('契约', '版本、输入字段和对应输出表', () => eq(contract(meta), []));
 await check('契约', 'V2、浏览器、暂停、断点及客户进度', () => {
   const x = meta.execution;
   eq(
@@ -209,7 +209,7 @@ await check('结果', '断点负值拦截', () =>
 await check('结果', '无档案拒绝执行', () =>
   assert.rejects(executor({ profile: null, params: {} }), /档案/),
 );
-await check('模拟执行器', '已达标时恢复，汇总只写一次，禁止重新采集', async () => {
+await check('模拟执行器', '已达标时恢复，按版本核对汇总，禁止重新采集', async () => {
   const progress: any[] = [],
     summary: any[] = [],
     checkpoints: any[] = [];
@@ -238,7 +238,7 @@ await check('模拟执行器', '已达标时恢复，汇总只写一次，禁止
       return {};
     },
   });
-  eq(summary, [{ note_count: 1, match_count: 1 }]);
+  eq(summary, resultKinds(meta.version).includes('summary') ? [{ note_count: 1, match_count: 1 }] : []);
   eq(progress.at(-1).metrics, { videos: 1, customers: 1 });
   eq(progress.at(-1).done, true);
   eq(checkpoints.length, 1);

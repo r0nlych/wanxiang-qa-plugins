@@ -1,0 +1,11 @@
+= 抖音行业词用户集 · dy-keyword-user-qa
+
+2026-12-20 静态基线 · `com.wanfan.dy-keyword-user` 2.0.6。技能仓 09064cb0 的 `skills/browser/douyin/dy-keyword-user/skill.json` 第 30 行起为输入，第 196 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:5`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search。固定 keywords，按 followerRange 和 userType 切分，另用 kwsNo 排除一个已知昵称。比较单词与多词均分。
+
+表单边界：targetCount 1–5000，maxPages 最小 0。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `users.uid` 和同轮关联明细。用户搜索按用户 ID 核对 U1/U2，不把未知粉丝写成零；用 U3–U5 观察区间边界，区分认证类型缺失和明确不匹配，不能用作品作者替代用户基准。
+
+本项判据：核对关键词、目标数与用户去重，指定筛选区间时区分空资料和零粉丝。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

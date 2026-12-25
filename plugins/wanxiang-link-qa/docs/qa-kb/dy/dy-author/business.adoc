@@ -1,0 +1,11 @@
+= 抖音作者作品意向匹配 · dy-author-qa
+
+2026-12-20 静态基线 · `com.wanfan.dy-author` 2.0.6。技能仓 09064cb0 的 `skills/browser/douyin/dy-author/skill.json` 第 30 行起为输入，第 456 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:3`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search、social-comments。固定 authorUrls 为 A，另用同一作者的导入表对照。publishDate 与 includeTopVideos 分开变，检查旧置顶 P1 与新视频 P2。
+
+表单边界：targetCount 1–5000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `comments.video_url` 和同轮关联明细。按作者主页及作品 ID 检查 B 的 P3 不应串入。filterAuthorComment 用作者自评变体，比较开关前后；评论挂错作品或作者范围越界判失败。置顶跨月优先级未确认时单列。
+
+本项判据：采集作品应来自指定作者，意向评论须能关联作品。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

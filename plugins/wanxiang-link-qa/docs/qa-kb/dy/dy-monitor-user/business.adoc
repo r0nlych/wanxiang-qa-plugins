@@ -1,0 +1,11 @@
+= 抖音作者新评速递 · dy-monitor-user-qa
+
+2026-12-20 静态基线 · `com.wanfan.dy-monitor-user` 2.0.5。技能仓 09064cb0 的 `skills/browser/douyin/dy-monitor-user/skill.json` 第 31 行起为输入，第 432 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:7`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-rounds。固定 authorUrl=A，比较 tracedNum、maxTrackedVideos 与 maxRounds，先定位追溯作品再观察后续评论。评论滚动预算与监控间隔分开记录。
+
+表单边界：tracedNum 0–20，intervalSec 60–86400，maxRounds 最小 0，maxTrackedVideos 1–50，commentScrollSeconds 0–600，maxCommentPages 10–1000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `monitor_comments.round` 和同轮关联明细。第二轮 P5 属新作、P2 的 C6 属旧作新增评论，P6 属其他作者。以作品、评论和轮次联合核对。第三轮无变化不应重复计新增；通知须有获准收件侧证据。
+
+本项判据：区分历史作品和新作，跨轮不重复通知旧评论。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

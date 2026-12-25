@@ -1,0 +1,11 @@
+= 小红书笔记评论助手 · xhs-keyword-comment-qa
+
+2026-12-20 静态基线 · `com.worker3.xhs-keyword-comment` 2.0.1。技能仓 09064cb0 的 `skills/browser/xhs/xhs-keyword-comment/skill.json` 第 34 行起为输入，第 261 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:14`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search、social-action。核 kw、content 和筛选分支，明确 end_num、min_rand_time 和 max_rand_time。先推演范围，只有明确批准的笔记才可互动。
+
+表单边界：end_num 1–30，min_rand_time 5–300，max_rand_time 10–600。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `video.status` 和同轮关联明细。对照命中、屏蔽及范围外笔记；逐笔记确认实际评论内容和唯一标记。提交成功与平台审核后展示分开判定，未知时禁止补发。
+
+本项判据：只对符合筛选条件的笔记评论，核对评论内容与实际状态。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

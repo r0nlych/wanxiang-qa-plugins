@@ -30,6 +30,16 @@ export const profiles: Record<string, Profile> = {
     expectations: ['空名单不产生好友申请', '核对已有好友跳过、申请记录和汇总数量'],
     tests: ['contract'],
     workspaceData: true,
+    selfCheck(this: Profile) {
+      // 只检查内置的空验证语反例，不创建名单或读取现场绑定。
+      const bad = this.negative?.sample();
+      const keys = bad?.wakeupHotkey;
+      return bad?.mode === 'friend' && Array.isArray(bad.hello) && bad.hello.length === 0 &&
+        Array.isArray(keys) && keys.length === 1 && keys[0]?.wechat === 'QA-EMPTY' &&
+        keys[0]?.shortcut === 'ctrl+alt+w' && !('sourceFile' in bad)
+        ? { status: 'PASS', reason: '仅核对空验证语和合成账号占位，未检查真实名单' }
+        : { status: 'BLOCKED', reason: '需复核自动添加的离线反例' };
+    },
     prepare: local.prepare,
     offline: local.offline,
   },
@@ -47,8 +57,19 @@ export const profiles: Record<string, Profile> = {
     skillId: xhs.skillId,
     versions: xhs.versions,
     resource: 'browser',
-    tables: [...xhs.kinds],
-    expectations: ['按意向客户数核对进度', '核对作品、意向客户关联、屏蔽词和汇总数量'],
+    tables: xhs.resultKinds(xhs.version),
+    expectations: ['按意向客户数核对进度', '核对作品、意向客户关联与屏蔽词，仅三表版检查汇总数量'],
+    selfCheck(this: Profile) {
+      const normal = this.quick;
+      const split = sample(true);
+      return normal?.targetCount === 1 && this.negative?.sample().targetCount === 0 &&
+        normal.kws_no_type === '1' && Array.isArray(normal.kws_no) && normal.kws_no.length > 0 &&
+        !('kws_no_name' in normal) && !('kws_no_comment' in normal) &&
+        split.kws_no_type === '2' && split.kws_no_name?.length && split.kws_no_comment?.length &&
+        !('kws_no' in split)
+        ? { status: 'PASS', reason: '仅核对目标数边界和两组屏蔽字段互斥' }
+        : { status: 'BLOCKED', reason: '需复核关键词样本和屏蔽分组' };
+    },
     tests: ['contract'],
     revision: true,
     offline,

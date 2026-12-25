@@ -1,0 +1,11 @@
+= 视频号新评速递 · sph-monitor-qa
+
+2026-12-20 静态基线 · `com.wanfan.sph-monitor` 2.0.1。技能仓 09064cb0 的 `skills/python/sph/monitor/skill.json` 第 38 行起为输入，第 328 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:21`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-rounds、social-comments。固定 url_origin=P2，request_duration 的单位是分钟。先核首轮，按实际时间取次轮，再加屏蔽与地域对照。
+
+表单边界：request_duration 1–120。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `custom.comment_time` 和同轮关联明细。C1 和 C6 同文，需结合作者、来源、评论标识和时间判新增，缺编号时同秒冲突不猜。通知以独立收件侧核实；不得向样本地址发送。
+
+本项判据：跨轮检查新评论及过滤条件，邮件接收独立核验。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

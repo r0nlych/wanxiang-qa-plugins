@@ -1,0 +1,11 @@
+= 视频号行业词作者集 · sph-post-qa
+
+2026-12-20 静态基线 · `com.wanfan.sph-post` 2.0.1。技能仓 09064cb0 的 `skills/python/sph/post/skill.json` 第 37 行起为输入，第 67 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:22`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search。以 kw 检索作品作者，单独切换 is_repeat，先固定单词，再让同一作者跨词命中。此入口采集作者，不发布作品。
+
+表单边界：end_num 1–5000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `custom.author_url` 和同轮关联明细。K1 的 P1、P2 均属 A；两词合并按独立作者仅 A、B。主页链接确认归属，去重按清单第 72、139 行的 custom.user_key；分开记录 is_repeat 两组的原始命中、独立作者、保留与重复集合。不能把评论者或重复卡片当新增作者，缺稳定键时不凭昵称判重。
+
+本项判据：仅统计作品作者，检查主页链接和去重结果。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

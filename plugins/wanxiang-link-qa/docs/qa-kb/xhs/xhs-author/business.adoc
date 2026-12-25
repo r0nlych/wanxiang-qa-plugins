@@ -1,0 +1,11 @@
+= 小红书作者作品意向匹配 · xhs-author-qa
+
+2026-12-20 静态基线 · `com.worker3.xhs-author` 2.0.1。技能仓 09064cb0 的 `skills/browser/xhs/xhs-author/skill.json` 第 35 行起为输入，第 357 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:12`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-search、social-comments。targetUrls 指向 A，比较文件导入及手填。固定 filter_date、ip_list 与活动时间条件，再切换 is_repeat。
+
+表单边界：end_num 1–5000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `xhs_author_comments.video_url` 和同轮关联明细。按月份和作者集合核 P1/P2，区分置顶与实际发布时间；核评论对本轮笔记的关联，不能用 B 的同名资料。时间边界、无评与读取失败分别说明。
+
+本项判据：按作者与月份核对笔记，意向评论须关联本批笔记。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

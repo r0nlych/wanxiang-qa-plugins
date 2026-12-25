@@ -1,0 +1,11 @@
+= 小红书Agent互动助手 · xhs-action-qa
+
+2026-12-20 静态基线 · `com.worker3.xhs-action` 2.0.1。技能仓 09064cb0 的 `skills/browser/xhs/xhs-action/skill.json` 第 39 行起为输入，第 218 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:11`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-action。按 sourceMode 选择来源任务、文件或 targetUrls，分别核 enableLike、enableComment、enableFollow、enableMsg 及对应模板。
+
+表单边界：minDelaySec 5–180，maxDelaySec 5–180，restEveryN 0–50，restDurationSec 0–300。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `xhs_actions.target_url` 和同轮关联明细。按目标链接、用户与获准动作逐项查验；同文不同目标不可串用。休息或限流与完成分开记，私信以接收端为准，不依据一个成功状态推断其他动作。
+
+本项判据：按目标与动作开关核对实际回执，确认未执行额外动作。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

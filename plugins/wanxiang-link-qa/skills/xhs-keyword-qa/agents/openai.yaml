@@ -1,6 +1,6 @@
 interface:
   display_name: "小红书行业作品意向匹配回归"
-  short_description: "准备关键词和评论样本，核对屏蔽逻辑、客户人数进度以及作品、客户和汇总三张表"
+  short_description: "准备关键词和评论样本，核对屏蔽逻辑、客户人数进度、作品和客户，仅三表版核对汇总"
   default_prompt: "使用 $xhs-keyword-qa 为小红书行业作品意向匹配准备两套测试数据，不提交任务。"
 policy:
   allow_implicit_invocation: true

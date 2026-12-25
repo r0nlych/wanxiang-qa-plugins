@@ -1,0 +1,11 @@
+= 小红书精准作品意向匹配 · xhs-video-qa
+
+2026-12-20 静态基线 · `com.worker3.xhs-video` 2.0.1。技能仓 09064cb0 的 `skills/browser/xhs/xhs-video/skill.json` 第 35 行起为输入，第 349 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:17`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-comments。按 sourceMode 分开准备 video_urls 和导入文件。P2、P3 对照，分别改变 triggerWords、ip_list、user_activity_time 和 is_repeat。
+
+表单边界：targetCount 1–5000。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `xhs_video_comments.content` 和同轮关联明细。以原笔记与原始评论核 xhs_video_comments.content 和来源；C1/C2 共用客户不等于同一评论。分别核对 P3 无评和失效链接。
+
+本项判据：按目标笔记、意向词和地区核对评论与汇总。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

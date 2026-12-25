@@ -5,6 +5,8 @@ description: "万象 Link「抖音Agent互动助手」专用回归。授权互�
 
 # 抖音Agent互动助手回归
 
+备数、选场景或判定效果时，按需读[本技能业务档案](../../docs/qa-kb/dy/dy-action/business.adoc)和[公共规则](../../docs/qa-kb/common/social.adoc)。仅查参数或进度时跳过。
+
 市场技能 com.wanfan.dy-action，互动场景。版本和可用输入以目标 MCP 为准。Agent 选择数据并判断业务结果，插件导出执行事实。
 
 先读[公共执行规范](../../tests/e2e/_support/link-qa/execution.md)和[素材指南](../../tests/e2e/_support/link-qa/materials.md)。从外部资产 index.adoc 选取适用分组。格式参考 douyin/examples.adoc，真实目标与语料由私有授权范围提供。普通采集目标不得自动升级为互动目标。

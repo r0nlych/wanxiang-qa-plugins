@@ -40,6 +40,7 @@ type Spec = {
   pollMs?: number;
   resourceId?: string;
   browserIds?: string[];
+  resultFilter?: 'kept' | 'duplicates' | 'all';
   params?: unknown;
   operationId?: string;
   scenario?: string;
@@ -87,7 +88,12 @@ function verify(p: Profile, host: string, spec?: Spec) {
 export async function dispatch(
   root: string,
   plan: Plan,
-  opts: { id?: string; input?: Input; submitted?: boolean } = {},
+  opts: {
+    id?: string;
+    input?: Input;
+    submitted?: boolean;
+    resultFilter?: 'kept' | 'duplicates' | 'all';
+  } = {},
   runtime: Runtime = {},
 ) {
   const { id } = opts;
@@ -205,6 +211,11 @@ export async function dispatch(
     // 报告只导出参数指纹。原文留在私有请求文件，禁止把账号或原始参数写进批次。
     item.paramsSha256 = createHash('sha256').update(JSON.stringify(params)).digest('hex');
     checkpoint(dir, b);
+    if (
+      opts.resultFilter !== undefined &&
+      !['kept', 'duplicates', 'all'].includes(opts.resultFilter)
+    )
+      throw Error('结果过滤仅支持 kept、duplicates 或 all');
     const options = {
       ...runtime.hooks,
       device: b.target,
@@ -213,6 +224,7 @@ export async function dispatch(
       pollMs: spec.pollMs,
       resourceId: spec.resourceId,
       browserIds: spec.browserIds,
+      resultFilter: opts.resultFilter ?? spec.resultFilter,
       scenarioName: pre ? undefined : spec.scenarioName,
       operationId: item.operationId,
       backend: backends[b.environment],
@@ -247,7 +259,7 @@ export async function dispatch(
     item.tasks ??= [];
     for (const taskUid of ids) {
       const old = item.tasks.find((t) => t.taskUid === taskUid);
-      if (plan.action === 'report' && old?.evidence && old.outcome === 'completed') continue;
+      if (plan.action === 'report' && !opts.resultFilter && old?.evidence && old.outcome === 'completed') continue;
       let r: Report;
       try {
         r = runtime.simulate
@@ -263,6 +275,7 @@ export async function dispatch(
                   accountContext: first.accountContext,
                   host: b.host,
                   version: first.version ?? '',
+                  resultFilter: opts.resultFilter,
                   backend: backends[b.environment],
                   intent: 'normal',
                   operationId: item.operationId,
@@ -432,6 +445,153 @@ export async function forms(root: string, plan: Plan, input?: Input, ensure = fa
     await conn.close();
   }
 }
+export type WechatQueryOptions = {
+  desktop?: 'host' | 'shadow';
+  status?: string;
+  contacts?: string;
+  chatrooms?: string;
+  query?: string;
+  label?: string;
+  refresh?: boolean;
+  all?: boolean;
+  limit?: number;
+};
+
+// 同一连接中连续读取筛选结果，只有首页可以要求重新盘点。
+export async function readWechatPages(
+  client: Pick<Connection['client'], 'call'>,
+  tool: 'wechat_contacts' | 'wechat_chatrooms',
+  args: Record<string, unknown>,
+  signal: AbortSignal,
+  wanted: number,
+) {
+  const { refresh, ...filters } = args;
+  if (wanted !== Infinity && (!Number.isSafeInteger(wanted) || wanted < 1))
+    throw Error('请指定正整数 --limit');
+  const items: unknown[] = [];
+  let first: { total: number; observedAt: string; taskUid?: string; cached?: boolean; inventoryScope?: string;
+    account: { accountId: string; wxid?: string; desktop?: string; sessionId?: number | null } } | undefined;
+  const incomplete = () => ({
+    ok: false, code: 'INCOMPLETE_INVENTORY', message: '盘点范围、时间或分页不一致，未返回拼接名单',
+  });
+  for (;;) {
+    const after = items.length;
+    const limit = Math.min(100, wanted - after);
+    const reply = await client.call(tool, {
+      ...filters, after, limit, ...(after === 0 && refresh ? { refresh: true } : {}),
+    }, signal);
+    if (!reply.ok) return reply;
+    const data = reply.data;
+    if (!Array.isArray(data?.items) || !Number.isSafeInteger(data.total) || data.total < 0 ||
+        data.items.length !== Math.min(limit, data.total - after)) return incomplete();
+    if (first && (data.total !== first.total || data.observedAt !== first.observedAt ||
+        data.taskUid !== first.taskUid || data.inventoryScope !== first.inventoryScope ||
+        data.account?.desktop !== first.account.desktop ||
+        data.account?.sessionId !== first.account.sessionId ||
+        data.account?.accountId !== first.account.accountId || data.account?.wxid !== first.account.wxid))
+      return incomplete();
+    items.push(...data.items);
+    const complete = items.length === data.total;
+    if (data.next !== (complete ? null : items.length)) return incomplete();
+    if (complete || items.length === wanted)
+      return { ...reply, data: { ...data, cached: first ? first.cached : data.cached, items, complete,
+        filtered: Boolean(filters.query || filters.label) } };
+    if (!data.account?.accountId || !data.observedAt) return incomplete();
+    first ??= data;
+  }
+}
+
+// 插件不生成报告；好友和群聊查询可能由目标端启动盘点任务。
+export async function inspectWechat(
+  root: string,
+  target: 'local' | 'test-pc',
+  env: 'dev' | 'test' = 'dev',
+  opts: WechatQueryOptions = {},
+) {
+  if (!['local', 'test-pc'].includes(target) || !['dev', 'test'].includes(env))
+    throw Error('目标设备或环境无效');
+  if (opts.desktop !== undefined && !['host', 'shadow'].includes(opts.desktop))
+    throw Error('desktop 仅支持 host 或 shadow');
+  const modes = [
+    opts.status !== undefined ? 'status' : '',
+    opts.contacts !== undefined ? 'contacts' : '',
+    opts.chatrooms !== undefined ? 'chatrooms' : '',
+  ].filter(Boolean);
+  if (modes.length > 1) throw Error('status、contacts、chatrooms 只能指定其一');
+  // 联系人快照只按账号查询，不能静默丢弃用户指定的桌面范围。
+  if (opts.desktop !== undefined && (modes[0] === 'contacts' || modes[0] === 'chatrooms'))
+    throw Error('--desktop 仅支持微信账号列表和 --status，好友或群聊查询无法限定桌面，未发起查询');
+  const list = modes[0] === 'contacts' || modes[0] === 'chatrooms';
+  if ([opts.query, opts.label].some(value => value !== undefined && !value.trim()))
+    throw Error('请指定非空检索词或标签');
+  if ((opts.all || opts.limit !== undefined) && !list)
+    throw Error('仅支持对好友或群聊使用 --all 或 --limit');
+  if (opts.limit !== undefined && (opts.all || !Number.isSafeInteger(opts.limit) || opts.limit < 1))
+    throw Error('请指定正整数 --limit 或 --all，不能同时使用');
+  if ((!list && (opts.query !== undefined || opts.refresh)) ||
+      (opts.label !== undefined && modes[0] !== 'contacts'))
+    throw Error('仅支持好友和群聊检索或刷新，标签仅支持好友，未发起查询');
+  const host = targetHost(root, target);
+  if (!host && target === 'test-pc')
+    throw Error('未找到测试机绑定，请检查数据目录的 config/local/test-pc.local.json 和 SSH 别名 test-pc');
+  if (!host) throw Error('请求目标不明确');
+  const tool =
+    modes[0] === 'status'
+      ? 'wechat_status'
+      : modes[0] === 'contacts'
+        ? 'wechat_contacts'
+        : modes[0] === 'chatrooms'
+          ? 'wechat_chatrooms'
+          : 'wechat_accounts';
+  const args: Record<string, unknown> = {};
+  if (tool === 'wechat_accounts') {
+    if (opts.desktop) args.desktop = opts.desktop;
+  } else if (tool === 'wechat_status') {
+    args.accountId = opts.status;
+    if (opts.desktop) args.desktop = opts.desktop;
+  } else {
+    args.accountId = tool === 'wechat_contacts' ? opts.contacts : opts.chatrooms;
+    if (opts.query) args.query = opts.query;
+    if (tool === 'wechat_contacts' && opts.label) args.label = opts.label;
+    if (opts.refresh) args.refresh = true;
+  }
+  const conn = openConnection(root, target, host, backends[env]);
+  try {
+    // 联系人查询包括目标端盘点（宿主上限 210 秒）以及后续分页。
+    const signal = AbortSignal.timeout(list ? 240000 : 60000);
+    await conn.client.init(signal);
+    const info = await conn.client.probe(signal);
+    if (info.target !== host || info.identifier !== identifier || info.backend !== conn.backend)
+      throw Error('请求目标环境不匹配');
+    if (!conn.client.has(tool))
+      return {
+        host,
+        environment: env,
+        tool,
+        ok: false,
+        code: 'TOOL_UNAVAILABLE',
+        message: '当前受控 MCP 未公布该微信只读工具',
+      };
+    const reply = tool === 'wechat_contacts' || tool === 'wechat_chatrooms'
+      ? await readWechatPages(conn.client, tool, args, signal, opts.all ? Infinity : opts.limit ?? 30)
+      : await conn.client.call(tool, args, signal);
+    if (!reply.ok) {
+      return {
+        host,
+        environment: env,
+        tool,
+        ok: false,
+        code: reply.code,
+        rejectedBy: reply.rejectedBy,
+        message: reply.message,
+      };
+    }
+    return { host, environment: env, tool, ok: true, data: reply.data };
+  } finally {
+    await conn.close();
+  }
+}
+
 export async function main(args: string[]) {
   const [phrase = '', ...flags] = args;
   if (phrase === '--assets') {
@@ -439,19 +599,86 @@ export async function main(args: string[]) {
     if (flags.length) throw Error('请单独使用 --assets');
     return assets(root, true);
   }
-  const opts: { id?: string; input?: Input; submitted?: boolean } = {
+  const opts: {
+    id?: string;
+    input?: Input;
+    submitted?: boolean;
+    resultFilter?: 'kept' | 'duplicates' | 'all';
+  } = {
     submitted: /下发|提交|进度/.test(phrase),
   };
-  let preview = false, readForms = false, ensure = false;
+  let preview = false,
+    readForms = false,
+    ensure = false,
+    wechat = false,
+    envSet = false,
+    env: 'dev' | 'test' = 'dev';
+  const wechatOpts: WechatQueryOptions = {};
   while (flags.length) {
     const flag = flags.shift();
     if (flag === '--preview') preview = true;
     else if (flag === '--forms') readForms = true;
     else if (flag === '--ensure-ready') ensure = true;
-    else if (flag === '--batch' && flags[0]) opts.id = flags.shift();
+    else if (flag === '--wechat') wechat = true;
+    else if (flag === '--all') wechatOpts.all = true;
+    else if (flag === '--limit') {
+      const value = flags.shift();
+      if (!value || !/^[1-9]\d*$/.test(value)) throw Error('请指定正整数 --limit');
+      wechatOpts.limit = Number(value);
+    }
+    else if (flag === '--refresh') wechatOpts.refresh = true;
+    else if (flag === '--desktop' && flags[0]) wechatOpts.desktop = flags.shift() as 'host' | 'shadow';
+    else if (flag === '--status' || flag === '--contacts' || flag === '--chatrooms') {
+      const value = flags.shift();
+      if (!value?.trim() || value.startsWith('--')) throw Error('请指定微信账号');
+      wechatOpts[flag === '--status' ? 'status' : flag === '--contacts' ? 'contacts' : 'chatrooms'] = value;
+    }
+    else if (flag === '--query' || flag === '--label') {
+      const value = flags.shift();
+      if (!value?.trim() || value.startsWith('--')) throw Error('请指定有效的检索词或标签');
+      wechatOpts[flag === '--query' ? 'query' : 'label'] = value;
+    }
+    else if (flag === '--env' && flags[0]) {
+      env = flags.shift() as 'dev' | 'test';
+      envSet = true;
+    }
+    else if (flag === '--filter' && flags[0]) {
+      const value = flags.shift()!;
+      if (!['kept', 'duplicates', 'all'].includes(value))
+        throw Error('结果过滤仅支持 kept、duplicates 或 all');
+      opts.resultFilter = value as 'kept' | 'duplicates' | 'all';
+    } else if (flag === '--batch' && flags[0]) opts.id = flags.shift();
     else if (flag === '--requests' && flags[0]) opts.input = read(flags.shift()!);
-    else throw Error('仅支持 --preview、--forms、--ensure-ready、--batch 和 --requests，--assets 单独使用');
+    else
+      throw Error(
+        '仅支持 --preview、--forms、--ensure-ready、--wechat、--filter、--batch 和 --requests，--assets 单独使用',
+      );
   }
+  if (wechat) {
+    if (preview || readForms || ensure || opts.id || opts.input || opts.resultFilter)
+      throw Error('--wechat 不能与预览、表单、准备、批次或请求文件混用');
+    const wantsLocal = /主力机|本机/.test(phrase);
+    const wantsTestPc = /测试机/.test(phrase);
+    if (wantsLocal && wantsTestPc) throw Error('请不要同时指定测试机和主力机');
+    const target = wantsLocal ? 'local' : 'test-pc';
+    const root = project();
+    const res = await inspectWechat(root, target, env, wechatOpts);
+    if (!res.ok) process.exitCode = 2;
+    return res;
+  }
+  if (
+    envSet ||
+    wechatOpts.all ||
+    wechatOpts.limit !== undefined ||
+    wechatOpts.desktop ||
+    wechatOpts.status !== undefined ||
+    wechatOpts.contacts !== undefined ||
+    wechatOpts.chatrooms !== undefined ||
+    wechatOpts.query !== undefined ||
+    wechatOpts.label !== undefined ||
+    wechatOpts.refresh
+  )
+    throw Error('微信只读选项仅能配合 --wechat 使用');
   const plan = route(phrase);
   if (ensure && (preview || readForms || opts.id)) throw Error('请指定独立的技能准备操作');
   if (preview || (!readForms && !ensure && plan.action === 'list'))

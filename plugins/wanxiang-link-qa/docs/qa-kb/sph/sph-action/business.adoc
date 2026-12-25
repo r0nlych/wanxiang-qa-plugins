@@ -1,0 +1,11 @@
+= 视频号批量互动助手 · sph-action-qa
+
+2026-12-20 静态基线 · `com.wanfan.sph-action` 2.0.1。技能仓 09064cb0 的 `skills/python/sph/action/skill.json` 第 37 行起为输入，第 128 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:18`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-action。从 task_source 指向已完成且获准使用的来源任务，复核实际选中范围。分开核 is_digg、is_follow、is_msg、content 与间隔设置。
+
+表单边界：zxjg 1–10。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `custom.status` 和同轮关联明细。只选 R1 甲，确认未选乙丙、R2 丁均无动作。检查点赞前后、关注关系及私信接收，不能以来源任务完成代替本次互动。
+
+本项判据：只对选中条目执行指定动作，私信与点赞分别核验。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

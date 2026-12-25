@@ -130,6 +130,11 @@ export async function runHosted(
     });
     const report = await execute(profile, host, params, adapter, timeoutMs, submitOnly);
     if (session.client.accountContext) report.accountContext = session.client.accountContext;
+    const lastStep = report.steps.at(-1);
+    if (lastStep && lastStep.status === 'BLOCKED' && lastStep.reason === '前置检查异常或超时，未提交') {
+      const stderrHint = (await session.readStderr?.()) || session.stderrSummary?.();
+      if (stderrHint) lastStep.reason = `前置检查异常或超时，未提交（${stderrHint}）`;
+    }
     return report;
   } finally {
     if (!shared) await session.close();
@@ -140,8 +145,28 @@ export type Connection = {
   backend: string;
   device: Device;
   client: Client;
+  stderrSummary?: () => string;
+  readStderr?: () => Promise<string>;
   close: () => void | Promise<void>;
 };
+export function sanitizeStderr(raw: string) {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!lines.length) return '';
+  const picked =
+    lines.find(
+      (line) =>
+        !/^\(node:\d+\)\s+/.test(line) &&
+        !/^\(Use `node --trace-/.test(line) &&
+        !/^(?:file:\/\/\/|at\s+)/.test(line),
+    ) ?? lines[0];
+  return picked
+    .replace(/(bearer\s+|(?:password|token|secret|cookie|api[_-]?key)\s*[:=]\s*)[^\s,;]+/gi, '$1***')
+    .replace(/https?:\/\/[^\s]+|[\w.+-]+@[\w.-]+\.\w+|wxid_[\w-]+|(?<!\d)1[3-9]\d{9}(?!\d)/gi, '[已脱敏]')
+    .slice(0, 160);
+}
 export function openConnection(
   root: string,
   device: Device,
@@ -153,7 +178,16 @@ export function openConnection(
   const proc = spawn(process.execPath, args, {
     cwd: root,
     windowsHide: true,
-    stdio: ['pipe', 'pipe', 'ignore'],
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let stderrBuf = '';
+  let notifyStderr: (() => void) | undefined;
+  proc.stderr?.on('data', (chunk: Buffer | string) => {
+    if (stderrBuf.length < 1024) stderrBuf += String(chunk);
+    if (stderrBuf.trim()) {
+      notifyStderr?.();
+      notifyStderr = undefined;
+    }
   });
   const rpc = stdio(proc.stdout, proc.stdin);
   proc.once('error', () => rpc.close?.());
@@ -164,6 +198,25 @@ export function openConnection(
     backend,
     device,
     client: new Client(rpc, host),
+    stderrSummary: () => sanitizeStderr(stderrBuf),
+    readStderr: async () => {
+      if (!stderrBuf.trim()) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            closed,
+            new Promise<void>((done) => {
+              notifyStderr = done;
+              timer = setTimeout(done, 150);
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+          notifyStderr = undefined;
+        }
+      }
+      return sanitizeStderr(stderrBuf);
+    },
     close: async () => {
       rpc.close?.();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -224,7 +277,13 @@ export async function queryHosted(
       run.identity.code = error.code;
       run.identity.rejectedBy = error.by;
     }
-    run.step('历史查询', { status: 'UNVERIFIED', reason: '未取得该任务的同机证据，未重试' });
+    const stderrHint = !(error instanceof ReadRefusal) ? connection.stderrSummary?.() : '';
+    run.step('历史查询', {
+      status: 'UNVERIFIED',
+      reason: stderrHint
+        ? `未取得该任务的同机证据，未重试（${stderrHint}）`
+        : '未取得该任务的同机证据，未重试',
+    });
     return run.result();
   }
 }

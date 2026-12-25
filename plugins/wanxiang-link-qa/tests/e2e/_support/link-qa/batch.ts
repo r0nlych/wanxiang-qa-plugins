@@ -168,6 +168,27 @@ export function summary(dir: string, b: Batch, failedOnly = false) {
   const totals = Object.fromEntries(
     Object.keys(labels).map((k) => [k, rows.filter((r) => r.status === k).length]),
   );
+  const kbCandidates = rows
+    .filter((r) => r.status === 'FAIL' || r.status === 'BLOCKED' || r.status === 'UNVERIFIED')
+    .map((r) => ({
+      type:
+        r.status === 'FAIL'
+          ? '待复核异常'
+          : r.status === 'BLOCKED'
+            ? '阻塞/前置条件缺口'
+            : r.submission === 'accepted'
+              ? '待补充验收证据'
+              : '受理不明/待核对',
+      skill: r.skill,
+      skillId: r.skillId,
+      status: r.status,
+      summary:
+        r.reason ||
+        r.code ||
+        r.waitReason ||
+        r.rejectedBy ||
+        '受理或证据未核齐，需按批次核对客户端',
+    }));
   const index = {
     batch: b.id,
     assetCommit: b.assetCommit,
@@ -187,6 +208,7 @@ export function summary(dir: string, b: Batch, failedOnly = false) {
       0,
     ),
     totals,
+    kbCandidates,
     rows,
   };
   write(dir, 'report.json', JSON.stringify(index, null, 2));

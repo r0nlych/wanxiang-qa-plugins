@@ -1,0 +1,11 @@
+= 抖音新评速递 · dy-monitor-qa
+
+2026-12-20 静态基线 · `com.wanfan.dy-monitor` 0.5.19。技能仓 09064cb0 的 `skills/browser/douyin/dy-monitor/skill.json` 第 12 行起为输入，第 245 行起为输出。测试仓 `tests/e2e/market-v2/scenarios.json:8`。未核实目标安装版本。
+
+结合 link:../../common/social.adoc[公共取证边界]，按需取素材仓 common/social.adoc 的 social-rounds。绑定 videoUrl=P2，固定 intervalSec 和有限 maxRounds，记录 commentScrollSeconds、maxCommentPages 与 videoNotFoundAction。
+
+表单边界：commentScrollSeconds 0–600，maxCommentPages 10–1000，intervalSec 60–3600，maxRounds 最小 0。以当前表单核对必填、单位、启用分支及零值语义，不自行扩大范围。
+
+核对 `monitor_comments.cid` 和同轮关联明细。无快照首轮先建基准，任务前旧评 C1 不计新增。次轮用任务开始后同文不同编号、不同用户的 C6 和 C7，核对评论总数变化和两个 cid，第三轮未变化不能重复通知。目标不可读时核对指定策略及等待原因，不能将抓取失败解释为没有新增。见本技能 src/monitor.ts:5、src/net.ts:155–156、src/executor.ts:388。
+
+本项判据：同一评论跨轮只记录一次，第二轮增量以现场为准。未出现新评时不判定新增链路已通过。独立对照成立才通过；已确认条件下与预期冲突判对应项不通过，证据不完整则标未验证。

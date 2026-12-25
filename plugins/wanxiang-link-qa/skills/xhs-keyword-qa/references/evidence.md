@@ -7,7 +7,7 @@
 ## 核对口径
 
 - 输入共 17 个字段，分别屏蔽和统一屏蔽只能选其一。统一用 kws_no，分别用 kws_no_comment 和 kws_no_name。不要将隐藏页值带入。浏览器只核对同一档案的绑定，其他参数按原类型逐一比对。
-- video 为作品，custom 为意向客户，summary 只有一行。用 video_id 关联作品。按去重后的客户行数核对 match_count，按作品行数核对 note_count。多条评论可能合在同一客户行，不能按评论条数统计。空结果标明未验证匹配效果，保留本轮证据后结束。
+- video 为作品，custom 为意向客户，用 video_id 关联。2.0.0/2.0.1 另有一行 summary，核对 match_count、note_count。2.0.6 清单无 summary，只查两表及客户进度，不伪造汇总。多条评论可能合在同一客户行，不能按评论条数统计。空结果标明未验证匹配效果。
 - 2.0.0 读取 metrics.customers。2.0.1 读取 finished 和 total，分别对照客户数和目标人数。完成状态和达到目标分开判断。目标未达时另报实际差额与停止原因。
 - 在本机核对触发词、昵称和评论屏蔽、地域与时效。仅保留布尔判定及差异字段名。不能从作品数、单一命中或没有失败日志推断全部条件生效。
 
@@ -19,10 +19,10 @@
 |---|---|
 | host、taskUid、skillId、version、status | 指定机、任务、市场技能和最终状态 |
 | submitted、progress | 本轮提交的完整表单值及当前版本的终态进度。档案 ID 可在核对后脱敏 |
-| kinds | 三项数组，每项含 kind、完整 count、可见列名数组 columns |
-| recordCount | 本任务三类记录总数，含汇总 |
+| kinds | 按版本两项或三项，每项含 kind、完整 count、可见列名数组 columns |
+| recordCount | 申明结果记录总数，仅三表版包含汇总行 |
 | proof.summary | generation、source 为 market、started、ended、status、logs 条数 |
-| proof.rollup | 同轮 summary 的 note_count、match_count |
+| proof.rollup | 仅三表版，同轮 summary 的 note_count、match_count |
 | proof.allLinked、proof.rowChecks、proof.mismatches | 所有结果是否属于本轮、逐值核对次数、差异项数组 |
 | proof.actualFields、proof.sameBrowser、proof.nonBrowserDiff | 快照字段名数组、档案是否一致、其余差异字段名数组 |
 | proof.hit、proof.excluded、proof.associated | 回读客户是否匹配、是否触发排除规则、能否关联本轮作品。多客户时分别按全部命中、任一被排除、全部关联汇总 |

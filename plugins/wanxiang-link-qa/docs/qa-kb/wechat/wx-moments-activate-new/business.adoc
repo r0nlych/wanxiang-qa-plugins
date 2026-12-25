@@ -1,0 +1,17 @@
+= 微信朋友圈客资激活（新版） · wx-moments-activate-new-qa
+
+2026-12-19 静态基线 · 市场 ID `com.wanfan.wx-activate` 4.6.10。技能仓 09064cb0 的 `skills/python/wechat/wx-moments-activate-new/`；测试仓 `tests/e2e/market-v2/catalog.json:4154`、`scenarios.json:35` 版本一致。不要套用旧版 wx-moments-activate 的 time_range_type 或 results 口径。
+
+== 先确认互动对象和动作范围
+
+取素材仓 `wechat/examples.adoc` 的 wx-people、wx-feed。**微信号模式空目标可能覆盖时间窗内可见的全部好友动态；点赞、评论和私信在当前清单均默认开启。** 明确目标机、桌面、操作账号、目标身份、可互动动态、动作和内容授权，逐个核对实际开关。缺范围、重名未消歧、标签成员未核全或只有查看许可时阻塞。单项对照显式关另两项；全关会触发校验，不能当预览。媒体识别和模型处理另核对许可与费用。
+
+* `accounts` 必填。`sourceMode=wechat` 用 target_wechats，按清单区分微信号、昵称、备注；显式目标均未解析时不能放宽到全部。manual 合并 target_nicknames、target_remarks、target_labels，import 用 excel_file。来源混填、空手工组、读表失败分别核对拒绝或中止。标签「叶」在甲簿覆盖 F01 和 F03，不能用单个 F01 的授权代替整组。见 `skill.json:45–155`、`executor/adapter.py:92–126,245–286`、`python/main.py:2985–3016,5464–5467`。
+* `time_range` 为 today、yesterday（默认）、before_yesterday。常规窗口从所选日期本地零点到本轮起点 N，已有固定窗口时核对所用边界。只选 F01 时，按时间资格 today 留 P6；yesterday 还包含 P1–P5；before_yesterday 再加 P0。F02 的 P7 同文同秒也应排除。时间候选不保证每条都应互动，另核实可见、适用和已处理状态。见 `python/main.py:198–210,5488–5499`。
+* `enable_like` 用 P3 已赞与未赞对照，已赞应跳过，不能取消或重复计新增。`enable_comment` 需 system_persona，`enable_dm` 需 dm_persona。私信按每位好友最新适用动态核对，非每帖一条；例如 P6 确为最新适用项才据其核对。图片或视频识别开关不授予互动权限。见 `skill.json:161–255`。
+
+== 按动作分别给结论
+
+受理后按同机、账号、代次核 `activations` 的 friend_wechat、post_uid、post_time、各动作结果、时间、内容及 fail_reason，与 summary 对照。动态键优先 tid，缺失时可能为作者加绝对时间，仍可能为空；不把同文或时间单独当唯一标识。见 `python/post_identity.py:441–449`、`executor/adapter.py:338–365`。
+
+逐项用获准的动态前后点赞状态、对应评论、指定私聊会话及接收侧记录核对。选中动作按规则生效且未选动作和范围外无变化才通过。确认错帖、错人、重复、关闭仍外发或越界则对应项不通过。只有生成文本、发送端摘要、弱身份冲突或中断回执时，相关效果未验证，不补发。模型生成质量、现场窗口与跨轮去重未实测。

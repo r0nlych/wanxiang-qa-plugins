@@ -31,6 +31,7 @@ export type Receipt = Context & {
 };
 export type Final = Context & {
   tables?: string[];
+  tableStats?: Record<string, { count?: number; duplicates?: number; collected?: number }>;
   taskUid: string;
   generation?: number;
   rawStatus?: string;
@@ -247,6 +248,14 @@ export async function assess(
     return done('UNVERIFIED', '任务身份不符，未关联结果');
   const { generation, rawStatus, waitReason, raw } = final;
   if (final.tables) run.identity.resultKinds = final.tables;
+  if (final.tableStats) {
+    for (const [kind, stat] of Object.entries(final.tableStats)) {
+      if (!safeId(kind) || !stat || typeof stat !== 'object') continue;
+      if (validGeneration(stat.count)) run.counts['dedupKept.' + kind] = stat.count;
+      if (validGeneration(stat.duplicates)) run.counts['dedupDuplicates.' + kind] = stat.duplicates;
+      if (validGeneration(stat.collected)) run.counts['dedupCollected.' + kind] = stat.collected;
+    }
+  }
   Object.assign(run.identity, {
     outcome: final.state,
     rawStatus,

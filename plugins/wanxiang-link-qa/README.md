@@ -48,6 +48,7 @@ codex plugin add wanxiang-link-qa@wanxiang-qa-plugins
 
 ## 适用范围
 - 如需测试源码差异或使用研发构建器，仍需要维护仓及相应依赖。独立安装的离线检查只验证分发样本，不代表客户端业务通过。
+- 插件自带 [42 项业务知识索引](docs/qa-kb/index.md)（从插件目录打开），无需下载产品源码。现场选材和受控执行仍需对应权限；微信快照工具见插件内 tests/e2e/_support/link-qa/materials.md。目标机独立部署 qa-host.mjs 时由管理员在其同目录放置 qa-channel，内容仅 dev 或 test，必须匹配实际环境。仍需兼容的开发客户端及扫描组件，不承诺正式版可用。
 - 更多用法见插件中的 `技能清单.md` 和 `tests/e2e/_support/link-qa/execution.md`。用户可直接使用自然语言。默认只下发，需要完整结果请明确说「等待执行完成」。
 
 ## 更新
