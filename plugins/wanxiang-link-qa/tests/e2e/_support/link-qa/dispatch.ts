@@ -55,6 +55,7 @@ import {
 } from './report.ts';
 import {
   checkReadTarget,
+  setupHost,
   targetHost,
   openConnection,
   runHosted,
@@ -2096,6 +2097,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
 
 export async function main(args: string[]) {
   const [phrase = '', ...flags] = args;
+  if (phrase === '--setup') return setupHost(project());
   // 场景运行与已有快捷下发隔离，禁止吞掉其他限制参数。
   if (phrase === '--sph' && flags.length === 4 && flags[2] === 'all' && flags[3] === '--run')
     return main(['--auto', flags[0], flags[1], '视频号', '--run']);

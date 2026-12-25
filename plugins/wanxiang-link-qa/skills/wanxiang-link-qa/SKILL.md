@@ -19,6 +19,7 @@ $run = Join-Path $skillDir 'scripts/run.mjs'
 
 | 场景 | 命令 |
 | :--- | :--- |
+| 安装或更新插件时配置本机 MCP | `node $run --setup`，已有启动器直接复用，首次连接也会自动配置 |
 | 自动跑（推荐） | `node $run --auto <local\|test-pc> <dev\|test> <技能名\|平台> [--plan\|--check\|--run] [--full] [--actions like,comment\|all] [--source-mode search\|manual\|import\|task] [--spec <拼料串>] [--shuffle] [--hide-tags a,b] [--remind-tags a,b] [--neg-case empty\|img10\|video2\|mix\|missing-file] [--browser <档案ID>] [--targets a,b] [--account <账号1,账号2\|auto>] [--account-count N] [--count N] [--negative]` |
 | 安全续跑 | `node $run --resume <批次号> [--apply]` |
 | 微信加好友直跑 | `node $run --wx-add <local\|test-pc> <dev\|test> <账号\|auto> <数量> <--check\|--send> [Excel或逗号目标]` |

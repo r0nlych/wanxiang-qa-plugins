@@ -1,6 +1,8 @@
 import { schema, validVersion } from './runtime.ts';
 // 仅通过部署环境或维护工作区选择受控启动器。业务请求和素材不能决定执行路径。
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { assetRepo } from './assets.ts';
+import { mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { hostname } from 'node:os';
 import { readFileSync, writeFileSync, mkdirSync, realpathSync, existsSync } from 'node:fs';
@@ -77,12 +79,53 @@ export function targetHost(root: string, device: Device) {
     return;
   return h as string;
 }
+// 私有仓 qa-runtime 独立提交。只取发布时配套的两个文件，素材分支更新不影响执行代码。
+const runtimeCommit = 'e8677f521f00ad1554265104e3dee7d1fc44d5d8';
+function launcher(root: string) {
+  if (process.env.WANXIANG_QA_HOST) return process.env.WANXIANG_QA_HOST;
+  if (isWorkspace(root)) return resolve(root, '../worker3-app/packages/worker3-harness/mcp/dist/controlled/qa-host.mjs');
+  const manual = resolve(root, 'bin/qa-host.mjs');
+  return existsSync(manual) ? manual : resolve(root, 'bin', runtimeCommit, 'qa-host.mjs');
+}
+
+export function setupHost(root: string) {
+  const entry = launcher(root);
+  if (existsSync(entry)) return { entry, installed: false };
+  if (process.env.WANXIANG_QA_HOST || isWorkspace(root)) throw Error('未找到已配置的启动器 ' + entry);
+  const bin = resolve(root, 'bin');
+  mkdirSync(bin, { recursive: true });
+  const tmp = mkdtempSync(resolve(bin, '.qa-'));
+  try {
+    const git = (...args: string[]) => {
+      const r = spawnSync('git', args, {
+        cwd: tmp, windowsHide: true, timeout: 60000, maxBuffer: 16 * 1024 * 1024,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
+      });
+      if (r.error) throw r.error;
+      if (r.status !== 0) throw Error('获取 MCP 启动器失败，请检查 Git 网络和 wanxiang-qa-assets 私有仓读取权限');
+      return r.stdout;
+    };
+    git('init', '--bare', '--quiet');
+    git('fetch', '--quiet', '--no-tags', '--depth=1', assetRepo, runtimeCommit);
+    const stage = resolve(tmp, 'runtime');
+    mkdirSync(stage);
+    for (const name of ['qa-host.mjs', 'qa-channel'])
+      writeFileSync(resolve(stage, name), git('cat-file', 'blob', runtimeCommit + ':' + name));
+    try {
+      renameSync(stage, resolve(bin, runtimeCommit));
+    } catch (err) {
+      if (!existsSync(entry)) throw err;
+    }
+    return { entry, installed: true };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
 export function launchArgs(root: string, device: Device, host: string, backend: string) {
   const channel = backend === backends.dev ? 'dev' : backend === backends.test ? 'test' : undefined;
   if (!channel || !host || targetHost(root, device) !== host) throw Error('目标或环境不匹配');
-  const entry = process.env.WANXIANG_QA_HOST || (isWorkspace(root)
-    ? resolve(root, '../worker3-app/packages/worker3-harness/mcp/dist/controlled/qa-host.mjs')
-    : resolve(root, 'bin/qa-host.mjs'));
+  const entry = launcher(root);
   if (!isAbsolute(entry) || !/[/\\]qa-host\.mjs$/i.test(entry))
     throw Error('请指定公司提供的 qa-host.mjs 绝对路径');
   return [entry, ...(device === 'test-pc' ? ['--ssh', 'test-pc'] : ['--local']), host, channel];
@@ -239,7 +282,7 @@ export function openConnection(
   backend: string,
 ): Connection {
   const args = launchArgs(root, device, host, backend);
-  if (!existsSync(args[0])) throw Error('缺少受控 MCP 启动器，请配置 WANXIANG_QA_HOST 指向公司提供的 qa-host.mjs');
+  if (!existsSync(args[0])) args[0] = setupHost(root).entry;
   const proc = spawn(process.execPath, args, {
     cwd: root,
     windowsHide: true,

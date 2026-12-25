@@ -1,8 +1,9 @@
 # 万象 Link 自动化测试
 
-给安装插件的 Agent：当用户要求安装时，按当前客户端选择下方一种方法。无需克隆 worker3-tests，也无需配置素材仓或连接 MCP。安装后只做离线预览，报告版本和预览结果。不要启动业务任务。
+当用户要求安装时，请按当前客户端选择下方一种方法。安装或更新后，在插件安装目录执行 `node skills/wanxiang-link-qa/scripts/run.mjs --setup`，然后做离线预览。分别报告插件版本和启动器配置结果，无需启动业务任务或克隆 worker3-tests。
 
-需要 Git 和 Node.js 24+。插件市场公开可读。使用[共享素材](https://github.com/r0nlych/wanxiang-qa-assets)时才需要相应仓库权限。个人凭据留在本机。
+需要 Git 和 Node.js 24+。插件市场公开可读。自动获取 MCP 启动器或共享素材时，使用本机 Git 已登录账号的[私有仓读取权限](https://github.com/r0nlych/wanxiang-qa-assets)。没有权限仍可安装插件和离线预览。
+
 ## 安装
 
 选择你使用的客户端，重复安装本地开发版与在线版会产生重名技能。已经使用本地市场的维护者继续使用原来来源即可。Orca 内按实际运行的 Agent 选择以下方法。
@@ -39,7 +40,7 @@ codex plugin add wanxiang-link-qa@wanxiang-qa-plugins
 
 - 默认将配置、请求与报告保存在用户主目录的 `.wanxiang-link-qa` 下。可以用进程变量 `WANXIANG_QA_ROOT` 指定其他绝对路径。升级插件不会覆盖数据。维护者在原测试仓运行时仍使用原目录。
 - 已有资产仓可把 `WANXIANG_QA_ASSETS` 指向该仓绝对路径。默认目录为数据目录下的 `data/private/wanxiang-qa-assets`。已有缓存按需手动快进，未提交内容请先自行保存。个人真实目标单独准备，合成链接不能实跑。
-- 真实业务需要公司授权的受控 MCP。让管理员提供已部署的 `qa-host.mjs` 完整路径，用 `WANXIANG_QA_HOST` 指向它，也可以使用数据目录下的 `bin/qa-host.mjs`。启动器自身的环境配置、权限及依赖由公司提供，不能只拷贝孤立脚本。插件不分发公司程序和账号。
+- `--setup` 只从私有仓 qa-runtime 的配套版本获取 qa-host.mjs 和 qa-channel，保存到数据目录的 bin 下。跳过安装配置时首次连接会自动获取，后续复用。当前配套开发环境 dev，使用兼容客户端的登录会话。已有 WANXIANG_QA_HOST 或 bin/qa-host.mjs 优先，保留手动部署的其他环境。
 - 默认目标为测试机。需要在本机执行时明确说「主力机」。远程执行需已授权的 SSH 别名 `test-pc`、已配套部署的目标端启动器和数据目录中的 `config/local/test-pc.local.json`。该文件填写 `sshHost` 为 `test-pc`，`expectedHostname` 为实际测试机名。配置不符时停止，不切机。
 
 远程测试机配置样例。把占位文字换成 SSH 登录后核对到的实际计算机名，不填地址或凭据。

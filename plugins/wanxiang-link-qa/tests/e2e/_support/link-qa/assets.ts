@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync, readFileSync, statSync, mkdirSync, lstatSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
+export const assetRepo = 'https://github.com/r0nlych/wanxiang-qa-assets.git';
 
 export function assets(root: string, acquire = false) {
   const config = resolve(root, 'config/local/qa-assets.local.json');
@@ -17,7 +18,7 @@ export function assets(root: string, acquire = false) {
     }
     if (lstatSync(path, { throwIfNoEntry: false })) throw Error('未找到测试资产，目标路径已占用');
     const result = spawnSync('git', ['clone','--quiet','--single-branch','--branch','main','--',
-      'https://github.com/r0nlych/wanxiang-qa-assets.git', path], {
+      assetRepo, path], {
       cwd: parent, timeout: 60000, windowsHide: true, stdio: 'ignore',
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
     });
