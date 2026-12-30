@@ -47,7 +47,7 @@ codex plugin add wanxiang-link-qa@wanxiang-qa-plugins
 
 运行需要 Node.js 24+ 和 Git。动态表格备数还需要 Python 与 openpyxl。先向 Agent 说「使用万象 Link 自动化测试插件，列出测试机抖音所有技能，只做离线预览，禁止提交」。应看到 9 个技能。预览不连接客户端。需要素材时说「查看测试资产目录」，插件首次调用 `--assets` 会把资产单独克隆到用户目录。安装插件不会自动启动业务。
 
-在 WorkBuddy / CodeBuddy / Claude Code 用 `/link-qa`，在 Codex 用 `$link-qa`。若客户端使用不同的显示名，以技能菜单中的「万象 Link 自动化测试」为准。
+在 WorkBuddy / CodeBuddy / Claude Code 用 `/link-qa`（独立业务技能与平台）和 `/link-role-qa`（角色对话与专家工作台），在 Codex 用 `$link-qa` / `$link-role-qa`。若客户端使用不同的显示名，以技能菜单中的「万象 Link 自动化测试」「万象 Link 角色测试」为准。
 
 如需命令行验证，在已安装插件的根目录运行以下命令，看到 skills 列表即表示入口可用。新版包含 --auto 和[测试卡片](docs/qa-kb/cards/)。
 

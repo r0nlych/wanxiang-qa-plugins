@@ -1,0 +1,6 @@
+interface:
+  display_name: "万象 Link 角色测试"
+  short_description: "直连万象 Link 客户端内真实角色，测试对话理解、工具选择、卡片流转与业务回执"
+  default_prompt: "使用 $link-role-qa 测试万象 Link 角色对话与工具调用。"
+policy:
+  allow_implicit_invocation: true
