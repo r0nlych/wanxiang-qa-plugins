@@ -19,7 +19,7 @@ https://github.com/r0nlych/wanxiang-qa-plugins
 
 ---
 
-当用户要求安装时，请按当前客户端选择下方一种方法。安装或更新后，在插件安装目录执行 `node skills/wanxiang-link-qa/scripts/run.mjs --setup`，然后做离线预览。分别报告插件版本和启动器配置结果，无需启动业务任务或克隆 worker3-tests。
+当用户要求安装时，请按当前客户端选择下方一种方法。安装或更新后，在插件安装目录执行 `node skills/link-qa/scripts/run.mjs --setup`，然后做离线预览。分别报告插件版本和启动器配置结果，无需启动业务任务或克隆 worker3-tests。
 
 需要 Git 和 Node.js 24+。插件市场公开可读。自动获取 MCP 启动器或共享素材时，使用本机 Git 已登录账号的[私有仓读取权限](https://github.com/r0nlych/wanxiang-qa-assets)。没有权限仍可安装插件和离线预览。
 
@@ -47,11 +47,11 @@ codex plugin add wanxiang-link-qa@wanxiang-qa-plugins
 
 运行需要 Node.js 24+ 和 Git。动态表格备数还需要 Python 与 openpyxl。先向 Agent 说「使用万象 Link 自动化测试插件，列出测试机抖音所有技能，只做离线预览，禁止提交」。应看到 9 个技能。预览不连接客户端。需要素材时说「查看测试资产目录」，插件首次调用 `--assets` 会把资产单独克隆到用户目录。安装插件不会自动启动业务。
 
-在 CodeBuddy 用 `/wanxiang-link-qa`，在 Claude Code 用 `/wanxiang-link-qa:wanxiang-link-qa`，在 Codex 用 `$wanxiang-link-qa:wanxiang-link-qa`。若客户端使用不同的显示名，以技能菜单中的「万象 Link 自动化测试」为准。
+在 WorkBuddy / CodeBuddy / Claude Code 用 `/link-qa`，在 Codex 用 `$link-qa`。若客户端使用不同的显示名，以技能菜单中的「万象 Link 自动化测试」为准。
 
 如需命令行验证，在已安装插件的根目录运行以下命令，看到 skills 列表即表示入口可用。新版包含 --auto 和[测试卡片](plugins/wanxiang-link-qa/docs/qa-kb/cards/)。
 
-    node skills/wanxiang-link-qa/scripts/run.mjs "列出测试机抖音所有技能" --preview
+    node skills/link-qa/scripts/run.mjs "列出测试机抖音所有技能" --preview
 
 ## 数据与执行
 
