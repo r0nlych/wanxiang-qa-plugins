@@ -1,7 +1,7 @@
 export { readWechatPages, sharedInventory, inspectWechat, type WechatQueryOptions } from './wechat-inspect.ts';
-import { inspectWechat } from './wechat-inspect.ts';
-export { replacePathsDeep, runAuto, type AutoDeps } from './auto.ts';
-import { extractEvidenceRows, runAuto } from './auto.ts';
+import { inspectWechat, inventoryDir } from './wechat-inspect.ts';
+export { replacePathsDeep, resumeAutoBatch, runAuto, type AutoDeps } from './auto.ts';
+import { extractEvidenceRows, resumeAutoBatch, runAuto } from './auto.ts';
 import { inspectEvidence, offlineCheck } from './report.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
@@ -69,6 +69,7 @@ import {
   setupHost,
   targetHost,
   openConnection,
+  readConnection,
   runHosted,
   queryHosted,
   searchSkills,
@@ -530,7 +531,7 @@ export async function dispatch(
   }
 }
 // 默认只读。单独的准备模式仅允许明确指定测试机和技能范围，不进入业务调度。
-export async function forms(root: string, plan: Plan, input?: Input, ensure = false) {
+export async function forms(root: string, plan: Plan, input?: Input, ensure = false, shared?: Connection) {
   if (ensure && (!plan.explicitTarget || plan.action !== 'list'))
     throw Error('请指定目标机器并使用列出技能的范围单独准备');
   const host = targetHost(root, plan.target);
@@ -553,21 +554,31 @@ export async function forms(root: string, plan: Plan, input?: Input, ensure = fa
       if (version !== undefined && !validVersion(version)) throw Error('请求目标版本无效');
     return { key, profile, skillId, versions };
   });
-  const conn = openConnection(root, plan.target, host, resolveBackend(env));
+  const conn = readConnection(root, plan.target, host, env, shared);
   try {
     await checkReadTarget(conn, AbortSignal.timeout(60000));
-    // 同一连接串行读多份表单，给每次读操作独立时限，避免后一项沿用第一项的剩余时间。
+    // 准备模式可能触发安装，沿用原 Client 和串行顺序。同一技能的版本也依次处理。
+    const width = ensure ? 1 : 4;
     const batchLimit = AbortSignal.timeout(240000);
-    const items = [];
-    for (const { key, profile, skillId, versions } of targets) {
+    async function readTarget({ key, profile, skillId, versions }: typeof targets[number]) {
+      const items = [];
       for (const version of versions) {
         let installation: Installation | undefined;
         const before = conn.client.readRetries;
-        const retries = () => conn.client.readRetries - before || undefined;
+        // Client 在补读时递增共享计数，只把本次调用产生的增量计入当前表单。
+        let localRetries = 0;
+        const client = ensure ? conn.client : new Proxy(conn.client, {
+          set(target, field, value) {
+            if (field === 'readRetries') localRetries += value - target.readRetries;
+            return Reflect.set(target, field, value);
+          },
+        });
+        const retries = () => (ensure ? client.readRetries - before : localRetries) || undefined;
         try {
-          const current = await loadSkill(conn.client, profile, version,
-            ensure ? AbortSignal.timeout(200000) : AbortSignal.any([batchLimit, AbortSignal.timeout(60000)]),
-            ensure ? { host, backend: conn.backend, record: i => { installation = i; } } : undefined);
+          const current = ensure
+            ? await loadSkill(client, profile, version, AbortSignal.timeout(200000),
+                { host, backend: conn.backend, record: i => { installation = i; } })
+            : await getSkill(client, skillId, AbortSignal.any([batchLimit, AbortSignal.timeout(60000)]), version);
           const changed = wechatFieldChanges(profile.slug, current.form);
           const baseline = profile.versions.at(-1);
           items.push({ key, skillId, ...current, installation, readRetries: retries(),
@@ -579,15 +590,26 @@ export async function forms(root: string, plan: Plan, input?: Input, ensure = fa
           if (!(error instanceof ReadRefusal)) throw error;
           items.push({ key, skillId, version, code: error.code, rejectedBy: error.by, installation, readRetries: retries() });
           if (['CLIENT_NETWORK_ERROR', 'LOGIN_REQUIRED', 'ACCOUNT_CHANGED', 'TARGET_MISMATCH'].includes(error.code))
-            return { host, environment: env, items, incomplete: true };
+            return { items, incomplete: true };
           if (['INSTALL_UNCONFIRMED', 'OUTCOME_UNKNOWN', 'SKILL_NOT_READY', 'NOT_PURCHASED', 'FORBIDDEN'].includes(error.code))
             break;
         }
       }
+      return { items, incomplete: false };
+    }
+    const items = [];
+    for (let i = 0; i < targets.length; i += width) {
+      // 等本组在途读取收尾，再按输入顺序处理错误和提前结束的位置。
+      const group = await Promise.allSettled(targets.slice(i, i + width).map(readTarget));
+      for (const result of group) {
+        if (result.status === 'rejected') throw result.reason;
+        items.push(...result.value.items);
+        if (result.value.incomplete) return { host, environment: env, items, incomplete: true };
+      }
     }
     return { host, environment: env, items, accountContext: plan.skills.every(k=>k.startsWith("sph-")) ? conn.client.accountContext : undefined };
   } finally {
-    await conn.close();
+    if (!shared) await conn.close();
   }
 }
 export async function discoverSkills(
@@ -595,16 +617,17 @@ export async function discoverSkills(
   target: 'local' | 'test-pc',
   env: string,
   filters: { query?: string; category?: string; source?: string } = {},
+  shared?: Connection,
 ) {
   const host = targetHost(root, target) ?? (target === 'local' ? hostname() : undefined);
   if (!host) throw Error('未找到目标主机绑定');
-  const conn = openConnection(root, target, host, resolveBackend(env));
+  const conn = readConnection(root, target, host, env, shared);
   try {
     await checkReadTarget(conn, AbortSignal.timeout(60000));
     const items = await searchSkills(conn.client, AbortSignal.timeout(60000), filters);
     return { host, environment: env, items };
   } finally {
-    await conn.close();
+    if (!shared) await conn.close();
   }
 }
 
@@ -927,7 +950,7 @@ export async function main(args: string[]) {
       process.exitCode = 2;
       return { status: 'BLOCKED', reason: '用法：--resume <批次号> [--apply]' };
     }
-    const result = await resumeMomentsBatch(project(), batchId, { apply });
+    const result = await resumeAutoBatch(project(), batchId, { apply });
     process.exitCode =
       result.status === 'PASS' || result.status === 'RECORDED' ? 0 : 2;
     return result;

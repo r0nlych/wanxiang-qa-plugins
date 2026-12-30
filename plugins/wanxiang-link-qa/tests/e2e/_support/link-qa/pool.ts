@@ -16,11 +16,28 @@ export type ComposeMomentsOptions = {
 export type ArtifactType =
   | 'keywords' | 'intent_keywords' | 'block_keywords' | 'copywriting' | 'notify_email'
   | 'wechat_account' | 'wechat_target' | 'wechat_contacts' | 'wechat_groups' | 'moments' | 'wx_published_moments'
+  | 'wx_abnormal_friends' | 'wx_activate_result'
   | 'douyin_author_url' | 'douyin_work_url' | 'xhs_author_url' | 'xhs_note_url'
   | 'sph_author_url' | 'sph_work_url' | 'task_result';
 
 export type TargetEntry = {
   id: string; remark?: string; prefix?: string; note?: string; kind?: 'account' | 'fake';
+};
+
+export type RuntimeArtifactEntry = {
+  artifactType: ArtifactType;
+  device: string;
+  environment: string;
+  accountId?: string;
+  taskUid?: string;
+  skillId?: string;
+  taskName?: string;
+  updatedAt: string;
+  expiresAt?: string;
+  schemaVersion?: number;
+  consumers?: string[];
+  meta?: Record<string, unknown>;
+  items: unknown[];
 };
 
 export type PoolState = {
@@ -32,10 +49,36 @@ export type PoolState = {
     xhsNotes: string[]; sphAuthors: string[]; sphWorks: string[];
   };
   defaultBrowsers?: Record<string, string>;
-  runtimeCache: Record<string, {
-    artifactType: ArtifactType; device: string; environment: string;
-    taskUid?: string; skillId?: string; taskName?: string; updatedAt: string; items: unknown[];
-  }>;
+  runtimeCache: Record<string, RuntimeArtifactEntry>;
+};
+
+export const ARTIFACT_TTL_HOURS: Partial<Record<ArtifactType, number>> = {
+  wechat_contacts: 24,
+  wechat_groups: 24,
+  wx_abnormal_friends: 24,
+  wx_activate_result: 48,
+  wx_published_moments: 72,
+  douyin_author_url: 72,
+  douyin_work_url: 72,
+  xhs_author_url: 72,
+  xhs_note_url: 72,
+  sph_author_url: 72,
+  sph_work_url: 72,
+  task_result: 168,
+};
+
+export const ARTIFACT_CONSUMERS: Partial<Record<ArtifactType, string[]>> = {
+  wechat_contacts: ['com.wanfan.wx-batch-remark-edit', 'com.wanfan.wx-batch-contact-tags', 'com.wanfan.wx-invite-to-group', 'com.wanfan.wechat-msg-sender'],
+  wechat_groups: ['com.wanfan.wx-invite-to-group'],
+  wx_abnormal_friends: ['com.wanfan.wx-batch-remark-edit'],
+  wx_activate_result: ['com.wanfan.wx-batch-remark-edit'],
+  wx_published_moments: ['com.wanfan.wx-follow-timeline', 'com.wanfan.wx-activate', 'com.wanfan.wx-delete-moments'],
+  douyin_work_url: ['com.wanfan.dy-video', 'com.wanfan.dy-action'],
+  douyin_author_url: ['com.wanfan.dy-author', 'com.wanfan.dy-action'],
+  xhs_note_url: ['com.worker3.xhs-video', 'com.worker3.xhs-action'],
+  xhs_author_url: ['com.worker3.xhs-author', 'com.worker3.xhs-action'],
+  sph_work_url: ['com.wanfan.sph-video', 'com.wanfan.sph-action'],
+  sph_author_url: ['com.wanfan.sph-author', 'com.wanfan.sph-action'],
 };
 
 export const ARTIFACT_PRODUCERS: Partial<Record<
@@ -177,7 +220,7 @@ export function loadImportCases(root: string, platform?: string): ImportCaseEntr
           expected: typeof row.expected === 'string' ? row.expected : undefined,
           skills: Array.isArray(row.skills) ? row.skills.map((s: unknown) => String(s).trim()).filter(Boolean) : [],
           offlineOnly: Boolean(row.offlineOnly),
-          negative: Boolean(row.negative),
+          negative: typeof row.negative === 'boolean' ? row.negative : undefined,
         });
       }
     } catch {
@@ -216,8 +259,11 @@ export function pickImportCaseFile(
     : all;
   const pool = byExt.length ? byExt : all;
 
-  const isEdgeOrNeg = (c: ImportCaseEntry) => Boolean(c.negative) || /^edge[/\\]/i.test(c.path) || /invalid|empty|missing|error|duplicate|cross-platform/i.test(c.path);
-  const candidates = opts.negative ? pool.filter(isEdgeOrNeg) : pool.filter((c) => !isEdgeOrNeg(c));
+  const isNegCase = (c: ImportCaseEntry) =>
+    typeof c.negative === 'boolean'
+      ? c.negative
+      : /^edge[/\\]/i.test(c.path) && /invalid|empty|missing|error|cross-platform/i.test(c.path);
+  const candidates = opts.negative ? pool.filter(isNegCase) : pool.filter((c) => !isNegCase(c));
   const list = candidates.length ? candidates : (opts.negative ? [] : pool);
   if (!list.length) return undefined;
 
@@ -592,12 +638,70 @@ export function savePool(root: string, pool: PoolState): string {
   return poolPath;
 }
 
+export function isArtifactExpired(entry: RuntimeArtifactEntry | undefined, now: Date = new Date()): boolean {
+  if (!entry?.expiresAt) return false;
+  const ts = Date.parse(entry.expiresAt);
+  if (!Number.isFinite(ts)) return false;
+  return ts <= now.getTime();
+}
+
 export function recordArtifact(
-  root: string, key: string, entry: PoolState['runtimeCache'][string],
+  root: string, key: string, entry: RuntimeArtifactEntry,
 ): void {
   const { privatePool } = loadPool(root);
-  privatePool.runtimeCache[key] = entry;
+  const ttlHours = ARTIFACT_TTL_HOURS[entry.artifactType] ?? 72;
+  const expiresAt = entry.expiresAt ?? new Date(Date.now() + ttlHours * 3600_000).toISOString();
+  const consumers = entry.consumers ?? ARTIFACT_CONSUMERS[entry.artifactType];
+  privatePool.runtimeCache[key] = {
+    ...entry,
+    schemaVersion: entry.schemaVersion ?? 1,
+    expiresAt,
+    ...(consumers?.length ? { consumers: [...consumers] } : {}),
+  };
   savePool(root, privatePool);
+}
+
+export function readValidArtifacts(
+  root: string,
+  opts: {
+    artifactType: ArtifactType;
+    device?: string;
+    environment?: string;
+    accountId?: string;
+    skillId?: string;
+    consumerSkillId?: string;
+    includeExpired?: boolean;
+    now?: Date;
+  },
+): Array<{ key: string; entry: RuntimeArtifactEntry }> {
+  const { privatePool } = loadPool(root);
+  const now = opts.now ?? new Date();
+  return Object.entries(privatePool.runtimeCache)
+    .filter(([, e]) => {
+      if (!e || e.artifactType !== opts.artifactType) return false;
+      if (opts.device && e.device !== opts.device) return false;
+      if (opts.environment && e.environment !== opts.environment) return false;
+      if (opts.accountId && e.accountId !== opts.accountId) return false;
+      if (opts.skillId && e.skillId !== opts.skillId) return false;
+      if (opts.consumerSkillId && e.consumers?.length && !e.consumers.includes(opts.consumerSkillId)) return false;
+      if (!opts.includeExpired && isArtifactExpired(e, now)) return false;
+      return true;
+    })
+    .sort(([, a], [, b]) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')))
+    .map(([key, entry]) => ({ key, entry }));
+}
+
+export function pruneExpiredArtifacts(root: string, now: Date = new Date()): number {
+  const { privatePool } = loadPool(root);
+  let removed = 0;
+  for (const [key, entry] of Object.entries(privatePool.runtimeCache)) {
+    if (isArtifactExpired(entry, now)) {
+      delete privatePool.runtimeCache[key];
+      removed++;
+    }
+  }
+  if (removed > 0) savePool(root, privatePool);
+  return removed;
 }
 
 export function pickWechatTargets(
@@ -1110,12 +1214,20 @@ export function stageFilesForDevice(
 
 export function pickCompletedTask(
   root: string,
-  opts: { device: string; environment: string; skillIds?: string[]; taskUid?: string },
+  opts: { device: string; environment: string; skillIds?: string[]; taskUid?: string; now?: Date },
 ): { taskUid: string; skillId?: string; taskName?: string } | undefined {
   const { privatePool } = loadPool(root);
+  const now = opts.now ?? new Date();
   const allow = opts.skillIds?.length ? new Set(opts.skillIds.map(String)) : null;
   const entries = Object.values(privatePool.runtimeCache)
-    .filter((e) => e && e.artifactType === 'task_result' && e.device === opts.device && e.environment === opts.environment)
+    .filter(
+      (e) =>
+        e &&
+        e.artifactType === 'task_result' &&
+        e.device === opts.device &&
+        e.environment === opts.environment &&
+        !isArtifactExpired(e, now),
+    )
     .sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')));
   for (const entry of entries) {
     const first = Array.isArray(entry.items) ? entry.items[0] : undefined;

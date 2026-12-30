@@ -222,6 +222,14 @@ export type Connection = {
   readStderr?: () => Promise<string>;
   close: () => void | Promise<void>;
 };
+// 借用的连接由批次关闭，仍按每次查询的设备绑定和环境核对目标。
+export function readConnection(root: string, device: Device, host: string, env: string, shared?: Connection) {
+  const backend = resolveBackend(env);
+  if (!shared) return openConnection(root, device, host, backend);
+  if (shared.device !== device || shared.host !== host || shared.backend !== backend)
+    throw Error('批次连接错配');
+  return shared;
+}
 export type LiveSkill = {
   skillId: string;
   name?: string;
@@ -317,16 +325,17 @@ export async function inspectBrowsers(
   root: string,
   target: Device,
   env: string,
+  shared?: Connection,
 ) {
   const host = targetHost(root, target) ?? (target === 'local' ? hostname() : undefined);
   if (!host) throw Error('未找到目标主机绑定');
-  const conn = openConnection(root, target, host, resolveBackend(env));
+  const conn = readConnection(root, target, host, env, shared);
   try {
     await checkReadTarget(conn, AbortSignal.timeout(60000));
     const items = await listBrowsers(conn.client, AbortSignal.timeout(60000));
     return { host, environment: env, ok: true as const, items };
   } finally {
-    await conn.close();
+    if (!shared) await conn.close();
   }
 }
 export async function searchSkills(

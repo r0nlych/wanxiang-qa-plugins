@@ -1,5 +1,24 @@
 # 万象 Link 自动化测试
 
+## 一键交给 Agent 安装（直接复制）
+
+新同事什么都没有时，直接复制下面这段话发给自己的 Agent（Codex / Claude Code / CodeBuddy / Orca）：
+
+```text
+请帮我安装并初始化万象 Link 自动化测试插件：
+https://github.com/r0nlych/wanxiang-qa-plugins
+
+按仓库 README 说明完成：
+1. 按当前客户端安装插件（不要克隆 worker3-tests，不要启动真实业务任务）；
+2. 运行 --setup 配置本机 MCP 启动器；
+3. 运行 --assets 确认我的工作目录 workspace 和共享素材目录 dir；
+4. 用离线预览列出抖音所有技能。
+
+如缺少 Node.js 24+、Git 或私有仓 wanxiang-qa-assets 读取权限，先完成可做的步骤并明确告诉我缺什么。最后简要汇报：插件版本、MCP 状态、workspace/dir 路径和预览结果。
+```
+
+---
+
 当用户要求安装时，请按当前客户端选择下方一种方法。安装或更新后，在插件安装目录执行 `node skills/wanxiang-link-qa/scripts/run.mjs --setup`，然后做离线预览。分别报告插件版本和启动器配置结果，无需启动业务任务或克隆 worker3-tests。
 
 需要 Git 和 Node.js 24+。插件市场公开可读。自动获取 MCP 启动器或共享素材时，使用本机 Git 已登录账号的[私有仓读取权限](https://github.com/r0nlych/wanxiang-qa-assets)。没有权限仍可安装插件和离线预览。

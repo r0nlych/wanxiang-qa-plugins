@@ -50,10 +50,10 @@ $run = Join-Path $skillDir 'scripts/run.mjs'
 - 日常测试直接下发，单技能加 `--no-wait`。按当次范围选择技能，例如 `--auto test-pc test xhs-keyword-author,xhs-keyword,xhs-video,xhs-author,xhs-monitor-user --run`。用户另查结果时按原批次取证，缺少回执先核对任务号和实际客户端环境，不重复提交。
 - `--auto <设备> <环境> <平台> --run` 和无附加参数的 `--sph <设备> <环境> all --run` 一次提交所有已备好参数的任务，返回同一个批次号；单技能或指定列表也可加 `--no-wait` 仅提交不等待。缺料项单列，不自动补发。已受理不代表通过，查进度只读原批次号。
 - 平台互动默认值：抖音互动默认四项动作（点赞、关注、评论、私信）全开；视频号互动默认仅点赞；监控类技能起跑后即返回。
-- 禁用技能：当前已按要求全部开放（`DISABLED_SKILLS` 为空）；详细微信 5 条主链路见 `docs/qa-kb/cards/wechat.md`。
+- 禁用技能：当前已按要求全部开放（`DISABLED_SKILLS` 为空）；详细微信 5 条主链路见 [微信测试卡片](../../docs/qa-kb/cards/wechat.md)。
 - 需要逐项验收和使用本轮上游结果时用 `--auto ... --run --wait`。单技能（不加 `--no-wait`）、全分支和负向测试保留原验收流程。`--check` 仅预检并显示实际解析的浏览器档案。
 - 受控 QA MCP 已独立位于 `worker3-tests/mcp/`，不再依赖 `worker3-app` 构建或发版。
-- 业务要点优先看 `../../docs/qa-kb/cards/`，字段定义以实时 `--forms` 为准。
+- 业务要点优先看 [测试卡片索引](../../docs/qa-kb/cards/README.md)，字段定义以实时 `--forms` 为准。
 
 ## 收尾口径
 

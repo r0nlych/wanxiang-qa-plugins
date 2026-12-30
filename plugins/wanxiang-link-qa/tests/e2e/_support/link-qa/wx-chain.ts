@@ -18,8 +18,11 @@ import { fillParamsFromPool, parseLiveForm, type AutoFillOverrides } from './liv
 import { targetHost } from './mcp.ts';
 import {
   buildRowsForTemplate,
+  composeMoments,
   loadPool,
   readTemplateHeaders,
+  readValidArtifacts,
+  recordArtifact,
   stageFileForDevice,
   writeTempWorkbook,
   type TargetEntry,
@@ -37,6 +40,17 @@ const CHAIN_SKILL_IDS = {
   remark: 'com.wanfan.wx-batch-remark-edit',
   tag: 'com.wanfan.wx-batch-contact-tags',
   invite: 'com.wanfan.wx-invite-to-group',
+  msgSender: 'com.wanfan.wechat-msg-sender',
+  kefu: 'com.wanfan.wx-kefu',
+  intent: 'com.wanfan.wx-customer-intent',
+  dingtalkSubmit: 'com.wanfan.wxsubmit',
+  momentsBatch: 'com.wanfan.wx-batch-timeline',
+  momentsFollow: 'com.wanfan.wx-follow-timeline',
+  momentsActivate: 'com.wanfan.wx-activate',
+  momentsClean: 'com.wanfan.wx-delete-moments',
+  multiLaunch: 'com.wanfan.wechat-multi-launch',
+  contactsExport: 'com.wanfan.wechat-contacts-export',
+  overlapDetect: 'com.wanfan.wx-overlap-detect',
 } as const;
 
 const FALLBACK_HEADERS = {
@@ -44,6 +58,7 @@ const FALLBACK_HEADERS = {
   remark: ['微信号', '备注'],
   tag: ['微信号', '昵称', '标签'],
   invite: ['微信号', '群名', '好友微信号'],
+  msgSender: ['昵称', '微信号', '备注', '消息1'],
 } as const;
 
 export type ContactRow = {
@@ -75,7 +90,7 @@ export type ChainStepResult = {
 
 export type ChainOptions = {
   device: 'local' | 'test-pc';
-  environment: 'dev' | 'test';
+  environment: string;
   chain: ChainName | 'all';
   mode: 'check' | 'run';
   accountArg?: string;
@@ -121,6 +136,7 @@ export type ChainContext = {
   options: ChainOptions;
   account: string;
   accountId: string;
+  loggedInAccounts: string[];
   selfIds: Set<string>;
   registry: Record<string, Profile>;
   steps: ChainStepResult[];
@@ -741,34 +757,356 @@ async function runCustomerChain(ctx: ChainContext): Promise<void> {
   }
 }
 
-const placeholder = (name: ChainName, label: string): ChainHandler => async (ctx) => {
-  ctx.steps.push({
-    chain: name,
-    step: 'pending',
-    status: 'BLOCKED',
-    brief: `${label}链路槽位已预留，尚未填入编排`,
+function extractExportedResultFile(tables?: Record<string, unknown[]>): string | undefined {
+  for (const rows of Object.values(tables ?? {})) {
+    if (!Array.isArray(rows)) continue;
+    for (const raw of rows) {
+      if (!raw || typeof raw !== 'object') continue;
+      const r = raw as Record<string, unknown>;
+      for (const k of ['result_file', 'resultFile', 'export_path', 'exportPath', 'file_path', 'filePath', 'path']) {
+        const v = typeof r[k] === 'string' ? r[k].trim() : '';
+        if (v && /\.(xlsx|xls|csv)$/i.test(v)) return v;
+      }
+    }
+  }
+  return undefined;
+}
+
+async function runActivateChain(ctx: ChainContext) {
+  const { options } = ctx;
+  const skip = options.skipSteps;
+  const pushSkip = (step: string, skillId: string, brief: string) =>
+    ctx.steps.push({ chain: 'activate', step, skillId, status: 'SKIPPED', brief });
+
+  const contacts = await ctx.getContacts(false);
+  const poolState = ctx.deps.loadPool(ctx.root).privatePool;
+  const pickedFriends = pickSafeTestFriends(contacts, ctx.selfIds, {
+    explicitIds: options.explicitTargets,
+    poolTargets: poolState.wechatTargets,
+    maxCount: Math.min(3, options.targetCount),
+    allowAll: options.device === 'test-pc',
+    reserveControl: true,
   });
-};
+
+  // 1) 存量客户激活：用实时表头给安全测试好友发激活消息，结果写入活水池供下游异常备注复用
+  let activateResultFile: string | undefined;
+  if (skip.has('msg') || skip.has('activate')) {
+    pushSkip('msg-sender', CHAIN_SKILL_IDS.msgSender, '已按 --skip 跳过');
+  } else if (!pickedFriends.picked.length) {
+    ctx.steps.push({
+      chain: 'activate',
+      step: 'msg-sender',
+      skillId: CHAIN_SKILL_IDS.msgSender,
+      status: 'BLOCKED',
+      brief: pickedFriends.reason ?? '无安全测试好友',
+    });
+  } else {
+    const targets = pickedFriends.picked.map((f) => ({
+      id: f.id,
+      remark: f.remark ?? '',
+    }));
+    const msgRes = await ctx.runSkill({
+      chain: 'activate',
+      step: 'msg-sender',
+      skillId: CHAIN_SKILL_IDS.msgSender,
+      fileHeadersFallback: FALLBACK_HEADERS.msgSender,
+      filename: 'wx-chain-activate-msg.xlsx',
+      buildRows: (headers) =>
+        buildRowsForTemplate(headers, {
+          account: ctx.account,
+          targets,
+          message: '你好，这是一条自动化激活测试消息，请忽略。',
+        }),
+    });
+    activateResultFile = extractExportedResultFile(msgRes.tables);
+    if (msgRes.taskUid && (activateResultFile || msgRes.terminal === 'completed')) {
+      try {
+        recordArtifact(ctx.root, `wx_activate_result:${options.device}:${options.environment}:${ctx.account}`, {
+          artifactType: 'wx_activate_result',
+          device: options.device,
+          environment: options.environment,
+          accountId: ctx.account,
+          taskUid: msgRes.taskUid,
+          skillId: CHAIN_SKILL_IDS.msgSender,
+          updatedAt: ctx.deps.now().toISOString(),
+          meta: activateResultFile ? { resultFile: activateResultFile } : undefined,
+          items: activateResultFile ? [activateResultFile] : targets.map((t) => t.id),
+        });
+      } catch {
+        // 私有活水池写入失败不阻断链路回报
+      }
+    }
+  }
+
+  // 2) 批量客资备注修改（异常名单分支）：严格吃上游真实发送结果表或活水池缓存，不凭空编造异常表
+  if (skip.has('abnormal-remark')) {
+    pushSkip('abnormal-remark', CHAIN_SKILL_IDS.remark, '已按 --skip 跳过');
+    return;
+  }
+  if (!activateResultFile) {
+    const cached = readValidArtifacts(ctx.root, {
+      artifactType: 'wx_activate_result',
+      device: options.device,
+      environment: options.environment,
+      accountId: ctx.account,
+      now: ctx.deps.now(),
+    });
+    const fromMeta = cached[0]?.entry.meta?.resultFile;
+    if (typeof fromMeta === 'string' && fromMeta.trim()) activateResultFile = fromMeta.trim();
+  }
+  if (!activateResultFile) {
+    ctx.steps.push({
+      chain: 'activate',
+      step: 'abnormal-remark',
+      skillId: CHAIN_SKILL_IDS.remark,
+      status: options.mode === 'check' ? 'RECORDED' : 'BLOCKED',
+      brief:
+        options.mode === 'check'
+          ? '异常好友备注分支需依赖「存量客户激活」实跑导出的发送结果表，预检阶段已跳过造表'
+          : '缺少「存量客户激活」导出的发送结果表，已拒绝伪造异常好友名单',
+    });
+    return;
+  }
+  await ctx.runSkill({
+    chain: 'activate',
+    step: 'abnormal-remark',
+    skillId: CHAIN_SKILL_IDS.remark,
+    overrides: { targetFile: activateResultFile },
+    paramPatch: (fields, params) => {
+      const modeField = fields.find((f) => /source|type|mode|branch/i.test(f.key) && f.options?.some((o) => /abnormal|error|fail|异常/i.test(String(o.value) + String(o.label ?? ''))));
+      if (modeField) {
+        const opt = modeField.options?.find((o) => /abnormal|error|fail|异常/i.test(String(o.value) + String(o.label ?? '')));
+        if (opt) params[modeField.key] = opt.value;
+      }
+    },
+  });
+}
+
+async function runServiceChain(ctx: ChainContext) {
+  const { options } = ctx;
+  const skip = options.skipSteps;
+  const pushSkip = (step: string, skillId: string, brief: string) =>
+    ctx.steps.push({ chain: 'service', step, skillId, status: 'SKIPPED', brief });
+
+  const contacts = await ctx.getContacts(false);
+  const liveLabels = [...new Set(contacts.flatMap((c) => c.labels))].filter(Boolean);
+  const safeLabel = options.explicitTag?.trim() || liveLabels[0];
+
+  // 1) AI 客服助手：强制安全收窄（单次轮询、关闭新好友打招呼、优先按标签收窄）
+  if (skip.has('kefu')) {
+    pushSkip('kefu', CHAIN_SKILL_IDS.kefu, '已按 --skip 跳过');
+  } else {
+    await ctx.runSkill({
+      chain: 'service',
+      step: 'kefu',
+      skillId: CHAIN_SKILL_IDS.kefu,
+      paramPatch: (fields, params) => {
+        for (const f of fields) {
+          if (/watch_?mode/i.test(f.key)) params[f.key] = false;
+          else if (/enable_?greeting|greeting/i.test(f.key) && ['switch', 'boolean'].includes(f.type)) params[f.key] = false;
+          else if (/enable_?reply|auto_?reply/i.test(f.key) && ['switch', 'boolean'].includes(f.type)) params[f.key] = true;
+          else if (/checks|max_?rounds|poll_?count/i.test(f.key)) params[f.key] = 1;
+          else if (safeLabel && /tag|label/i.test(f.key) && !params[f.key]) {
+            params[f.key] = f.type === 'text' ? safeLabel : [safeLabel];
+          }
+        }
+      },
+    });
+  }
+
+  // 2) 微信客户意向智能分级
+  if (skip.has('intent')) {
+    pushSkip('intent', CHAIN_SKILL_IDS.intent, '已按 --skip 跳过');
+  } else {
+    await ctx.runSkill({
+      chain: 'service',
+      step: 'intent',
+      skillId: CHAIN_SKILL_IDS.intent,
+    });
+  }
+
+  // 3) 微信聊天记录生成钉钉工单：安全护栏强制 mode = info（只导出文件夹，不提真实审批）
+  if (skip.has('dingtalk') || skip.has('wxsubmit')) {
+    pushSkip('dingtalk-submit', CHAIN_SKILL_IDS.dingtalkSubmit, '已按 --skip 跳过');
+  } else {
+    await ctx.runSkill({
+      chain: 'service',
+      step: 'dingtalk-submit',
+      skillId: CHAIN_SKILL_IDS.dingtalkSubmit,
+      paramPatch: (fields, params) => {
+        const modeField = fields.find((f) => /^mode$/i.test(f.key) || /submit_?mode|run_?mode/i.test(f.key));
+        if (modeField) params[modeField.key] = 'info';
+        else params.mode = 'info';
+      },
+    });
+  }
+}
+
+async function runMomentsChain(ctx: ChainContext) {
+  const { options } = ctx;
+  const skip = options.skipSteps;
+  const pushSkip = (step: string, skillId: string, brief: string) =>
+    ctx.steps.push({ chain: 'moments', step, skillId, status: 'SKIPPED', brief });
+
+  const today = ctx.deps.now().toISOString().slice(0, 10);
+
+  // 1) 矩阵朋友圈分发（安全上限 1 条图文动态，真实素材取自共享素材库）
+  if (skip.has('publish') || skip.has('moments')) {
+    pushSkip('moments-publish', CHAIN_SKILL_IDS.momentsBatch, '已按 --skip 跳过');
+  } else {
+    const composed = composeMoments(ctx.root, { spec: 'text:1', count: 1 });
+    await ctx.runSkill({
+      chain: 'moments',
+      step: 'moments-publish',
+      skillId: CHAIN_SKILL_IDS.momentsBatch,
+      overrides: {
+        momentsSpec: 'text:1',
+        momentsItems: composed.items,
+      },
+    });
+  }
+
+  // 2) 朋友圈智能跟发：需要至少 2 个在线微信账号或显式目标账号
+  if (skip.has('follow')) {
+    pushSkip('moments-follow', CHAIN_SKILL_IDS.momentsFollow, '已按 --skip 跳过');
+  } else {
+    const followTargets = options.explicitTargets?.length
+      ? options.explicitTargets
+      : ctx.loggedInAccounts.filter((id) => id !== ctx.account);
+    if (!followTargets.length) {
+      ctx.steps.push({
+        chain: 'moments',
+        step: 'moments-follow',
+        skillId: CHAIN_SKILL_IDS.momentsFollow,
+        status: 'BLOCKED',
+        brief: '朋友圈智能跟发需要第 2 个跟发目标微信号（当前仅 1 个在线账号且未传 --targets）',
+      });
+    } else {
+      await ctx.runSkill({
+        chain: 'moments',
+        step: 'moments-follow',
+        skillId: CHAIN_SKILL_IDS.momentsFollow,
+        paramPatch: (fields, params) => {
+          const followsField = fields.find((f) => /follow/i.test(f.key));
+          if (followsField && (!Array.isArray(params[followsField.key]) || !params[followsField.key].length)) {
+            params[followsField.key] = [{ field1: ctx.account, field3: followTargets.slice(0, 1) }];
+          }
+        },
+      });
+    }
+  }
+
+  // 3) 微信朋友圈客资激活（新版 wx-activate）
+  if (skip.has('moments-activate')) {
+    pushSkip('moments-activate', CHAIN_SKILL_IDS.momentsActivate, '已按 --skip 跳过');
+  } else {
+    await ctx.runSkill({
+      chain: 'moments',
+      step: 'moments-activate',
+      skillId: CHAIN_SKILL_IDS.momentsActivate,
+    });
+  }
+
+  // 4) 朋友圈周期清理：安全护栏强制限定在测试当天日期，绝不误删历史动态
+  if (skip.has('clean') || skip.has('delete-moments')) {
+    pushSkip('moments-clean', CHAIN_SKILL_IDS.momentsClean, '已按 --skip 跳过');
+  } else {
+    await ctx.runSkill({
+      chain: 'moments',
+      step: 'moments-clean',
+      skillId: CHAIN_SKILL_IDS.momentsClean,
+      paramPatch: (fields, params) => {
+        for (const f of fields) {
+          if (/start|from|begin/i.test(f.key) && /date|time|day/i.test(f.key + f.type)) {
+            params[f.key] = today;
+          } else if (/end|to/i.test(f.key) && /date|time|day/i.test(f.key + f.type)) {
+            params[f.key] = today;
+          } else if (/days|keep_?days|range/i.test(f.key) && ['number', 'integer', 'slider'].includes(f.type)) {
+            params[f.key] = 1;
+          }
+        }
+      },
+    });
+  }
+}
+
+async function runMultiChain(ctx: ChainContext) {
+  const { options } = ctx;
+  const skip = options.skipSteps;
+  const pushSkip = (step: string, skillId: string, brief: string) =>
+    ctx.steps.push({ chain: 'multi', step, skillId, status: 'SKIPPED', brief });
+
+  // 1) 微信多开助手：实跑模式默认只预检或跳过，避免破坏当前桌面已登录微信实例（可用 --skip 显式控制）
+  if (skip.has('multi-launch')) {
+    pushSkip('multi-launch', CHAIN_SKILL_IDS.multiLaunch, '已按 --skip 跳过');
+  } else if (options.mode === 'run' && ctx.loggedInAccounts.length >= 2) {
+    pushSkip('multi-launch', CHAIN_SKILL_IDS.multiLaunch, `已检测到 ${ctx.loggedInAccounts.length} 个在线微信，直接复用跳过多开启动`);
+  } else {
+    await ctx.runSkill({
+      chain: 'multi',
+      step: 'multi-launch',
+      skillId: CHAIN_SKILL_IDS.multiLaunch,
+    });
+  }
+
+  // 2) 私域客资盘点（多账号分支）
+  if (skip.has('contacts-export')) {
+    pushSkip('contacts-export', CHAIN_SKILL_IDS.contactsExport, '已按 --skip 跳过');
+  } else {
+    await ctx.runSkill({
+      chain: 'multi',
+      step: 'contacts-export',
+      skillId: CHAIN_SKILL_IDS.contactsExport,
+      overrides: {
+        accounts: ctx.loggedInAccounts,
+        availableAccounts: ctx.loggedInAccounts,
+      },
+    });
+  }
+
+  // 3) 多账号客资去重检测：至少需要 2 个在线微信账号
+  if (skip.has('overlap-detect')) {
+    pushSkip('overlap-detect', CHAIN_SKILL_IDS.overlapDetect, '已按 --skip 跳过');
+  } else if (ctx.loggedInAccounts.length < 2) {
+    ctx.steps.push({
+      chain: 'multi',
+      step: 'overlap-detect',
+      skillId: CHAIN_SKILL_IDS.overlapDetect,
+      status: 'BLOCKED',
+      brief: `多账号客资去重检测需要至少 2 个在线微信账号（当前仅检测到 ${ctx.loggedInAccounts.length} 个）`,
+    });
+  } else {
+    await ctx.runSkill({
+      chain: 'multi',
+      step: 'overlap-detect',
+      skillId: CHAIN_SKILL_IDS.overlapDetect,
+      overrides: {
+        accounts: ctx.loggedInAccounts,
+        availableAccounts: ctx.loggedInAccounts,
+      },
+    });
+  }
+}
 
 const CHAIN_HANDLERS: Record<ChainName, ChainHandler> = {
   customer: runCustomerChain,
-  activate: placeholder('activate', '客户激活'),
-  service: placeholder('service', '智能客服'),
-  moments: placeholder('moments', '朋友圈运营'),
-  multi: placeholder('multi', '多账号管理'),
+  activate: runActivateChain,
+  service: runServiceChain,
+  moments: runMomentsChain,
+  multi: runMultiChain,
 };
 
 function parseChainArgs(flags: string[]): { ok: true; options: ChainOptions } | { ok: false; reason: string } {
   const [device, environment, third, modeFlag, ...rest] = flags;
   if (!device || !['local', 'test-pc'].includes(device)) {
-    return { ok: false, reason: '用法：--wx-chain <local|test-pc> <dev|test> <customer|activate|service|moments|multi|all> <--check|--run> [--wait] [--account <账号|auto>] [--targets id1,id2] [--group 群名] [--tag 标签名] [--add-count 1..10] [--skip add,remark,tag,invite] [--no-restore]；验收：--wx-chain <local|test-pc> <dev|test> --verify <报告路径>' };
+    return { ok: false, reason: '用法：--wx-chain <local|test-pc> <auto|dev|test|prod> <customer|activate|service|moments|multi|all> <--check|--run> [--wait] [--account <账号|auto>] [--targets id1,id2] [--group 群名] [--tag 标签名] [--add-count 1..10] [--skip add,remark,tag,invite] [--no-restore]；验收：--wx-chain <local|test-pc> <auto|dev|test|prod> --verify <报告路径>' };
   }
-  if (environment !== 'dev' && environment !== 'test') {
-    return { ok: false, reason: '环境仅支持 dev 或 test' };
+  if (!environment || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(environment)) {
+    return { ok: false, reason: '环境标识格式无效（示例：auto、dev、test、prod）' };
   }
   if (third === '--verify') {
     if (!modeFlag?.trim() || modeFlag.startsWith('--') || rest.length) {
-      return { ok: false, reason: '用法：--wx-chain <local|test-pc> <dev|test> --verify <报告路径>' };
+      return { ok: false, reason: '用法：--wx-chain <local|test-pc> <auto|dev|test|prod> --verify <报告路径>' };
     }
     return {
       ok: true,
@@ -894,6 +1232,14 @@ export async function runWxChain(root: string, flags: string[], injectedDeps: Ch
   const chosen = matches[0];
   const account = String(chosen.wechatId || chosen.accountId).trim();
   const accountId = String(chosen.accountId || chosen.wechatId).trim();
+  const loggedInAccounts = [
+    ...new Set(
+      items
+        .filter((a: any) => a?.loggedIn && (a?.wechatId || a?.accountId))
+        .map((a: any) => String(a.wechatId || a.accountId).trim())
+        .filter(Boolean),
+    ),
+  ];
   const selfIds = new Set(
     [chosen.wechatId, chosen.accountId, chosen.wxid, chosen.alias]
       .map((x) => String(x ?? '').trim())
@@ -914,6 +1260,7 @@ export async function runWxChain(root: string, flags: string[], injectedDeps: Ch
     options,
     account,
     accountId,
+    loggedInAccounts: loggedInAccounts.length ? loggedInAccounts : [account],
     selfIds,
     registry,
     steps: [],

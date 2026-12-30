@@ -1,9 +1,10 @@
 // 微信只读查询与共享盘点（从 dispatch.ts 拆出，专管只读账号/好友/群盘点）。
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { selectTarget } from './route.ts';
-import { checkReadTarget, openConnection, targetHost, type Connection } from './mcp.ts';
-import { resolveBackend, isValidEnvironment } from './controlled.ts';
+import { checkReadTarget, readConnection, targetHost, type Connection } from './mcp.ts';
+import { isValidEnvironment } from './controlled.ts';
 import { timing } from './runtime.ts';
 export type WechatQueryOptions = {
   desktop?: 'host' | 'shadow';
@@ -65,7 +66,7 @@ export async function readWechatPages(
 // 一次全量盘点包含好友和群聊。两张表在同一连接读取，跨进程只复用同账号的完整快照。
 type InventoryTool = 'wechat_contacts' | 'wechat_chatrooms';
 const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
-function inventoryDir(root: string, host: string, env: string) {
+export function inventoryDir(root: string, host: string, env: string) {
   return resolve(root, 'data/private/link-qa/inventory', digest([host, env]));
 }
 export async function sharedInventory(
@@ -147,6 +148,7 @@ export async function inspectWechat(
   target: 'local' | 'test-pc',
   env: string = 'auto',
   opts: WechatQueryOptions = {},
+  shared?: Connection,
 ) {
   if (!['local', 'test-pc'].includes(target) || !isValidEnvironment(env))
     throw Error('目标设备或环境无效');
@@ -195,7 +197,7 @@ export async function inspectWechat(
     if (tool === 'wechat_contacts' && opts.label) args.label = opts.label;
     if (opts.refresh) args.refresh = true;
   }
-  const conn = openConnection(root, target, host, resolveBackend(env));
+  const conn = readConnection(root, target, host, env, shared);
   try {
     // 联系人查询包括目标端盘点（宿主上限 210 秒）以及后续分页。
     const signal = AbortSignal.timeout(list ? 240000 : 60000);
@@ -225,7 +227,7 @@ export async function inspectWechat(
     }
     return { host, environment: env, tool, ok: true, data: reply.data };
   } finally {
-    await conn.close();
+    if (!shared) await conn.close();
   }
 }
 

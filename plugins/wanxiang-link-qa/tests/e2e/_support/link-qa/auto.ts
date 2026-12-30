@@ -1,26 +1,30 @@
 // --auto 自动编排主轨（从 dispatch.ts 拆出，专管技能发现、实时表单填参、批跑编排与验收）。
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { resolve } from 'node:path';
 import { assets } from './assets.ts';
 import {
-  ARTIFACT_PRODUCERS, extractSocialArtifacts, loadPool, recordArtifact,
-  stageFileForDevice, stageFilesForDevice,
-  type MomentItem, type MomentsNegativeKind, type TargetEntry,
+  ARTIFACT_PRODUCERS, loadPool, recordArtifact,
+  stageFileForDevice,
+  type MomentsNegativeKind, type TargetEntry,
 } from './pool.ts';
-import { checkMomentsBatch, recordPublishedMoments } from './moments.ts';
+import { resumeMomentsBatch } from './moments.ts';
 import {
-  checkSocialOutcome, deriveTestCases, detectActionKind, fillParamsFromPool,
+  deriveTestCases, fillParamsFromPool,
   genericVerify, parseLiveForm, type AutoFillOverrides, type DerivedTestCase,
   type SocialActionKind,
 } from './live-engine.ts';
+import { executeOneCase, saveAutoSubmissionSnapshot, type CaseRunnerContext, type CaseRunnerSpec } from './case-runner.ts';
 import { folder, record, type Profile, type Report } from './report.ts';
 import { profiles } from './profiles.ts';
-import { profileFor, runtimeProfile, runtimeProfiles } from './route.ts';
-import { inspectBrowsers, pickBestBrowser, targetHost, type LiveSkill } from './mcp.ts';
+import { profileFor, runtimeProfile, runtimeProfiles, type Plan } from './route.ts';
+import { inspectBrowsers, openConnection, pickBestBrowser, targetHost, type Connection, type Device, type LiveSkill } from './mcp.ts';
+import { resolveBackend } from './controlled.ts';
 import { inspectWechat } from './wechat-inspect.ts';
 import { DISABLED_SKILLS, disabledSkillReason, discoverSkills, dispatch, forms } from './dispatch.ts';
 export type AutoDeps = {
+  openConnection?: typeof openConnection;
   discoverSkills?: typeof discoverSkills;
   inspectBrowsers?: typeof inspectBrowsers;
   forms?: typeof forms;
@@ -156,7 +160,73 @@ export function replacePathsDeep(value: unknown, paths: Map<string, string>): an
   return value;
 }
 
+type AutoQueries = Required<Pick<AutoDeps, 'discoverSkills' | 'forms' | 'inspectBrowsers' | 'inspectWechat' | 'dispatch'>>;
+
+const artifactNames: Record<string, string> = {
+  keywords: '关键词', block_keywords: '屏蔽词', intent_keywords: '意向词', copywriting: '文案',
+  wechat_account: '微信账号', wechat_target: '微信目标', moments: '朋友圈素材', task_result: '来源任务',
+};
+function artifactName(type: string) {
+  return artifactNames[type] ?? ARTIFACT_PRODUCERS[type as keyof typeof ARTIFACT_PRODUCERS]?.label ?? type;
+}
+function planRow(skill: string, layer: string, guideCard: string | undefined, cases: DerivedTestCase[], reason?: string) {
+  const used = new Set<string>();
+  const missing = new Set<string>();
+  for (const { filled } of cases) {
+    for (const type of filled.usedArtifacts ?? []) used.add(artifactName(type));
+    for (const item of filled.missingArtifacts) missing.add(item.producer?.label ?? artifactName(item.type));
+    for (const label of filled.unfilledRequired ?? []) missing.add(label);
+  }
+  const compact = (values: Set<string>) =>
+    [...values].slice(0, 4).join('、') + (values.size > 4 ? `等 ${values.size} 项` : '');
+  return {
+    skill, layer, guideCard: guideCard ?? '—',
+    dataSummary: `${cases.length} 组用例` + (used.size ? ` · ${compact(used)}` : ''),
+    missingSummary: reason ?? (compact(missing) || '无'),
+  };
+}
+
 export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}) {
+  let shared: Connection | undefined;
+  async function release() {
+    const conn = shared;
+    shared = undefined;
+    await conn?.close();
+  }
+  // 只在真实查询时启动 MCP。查询异常后丢弃旧连接，下一步仍可独立继续。
+  async function query<T>(run: (conn: Connection) => Promise<T>) {
+    if (!shared) {
+      const device = flags[0] as Device;
+      const host = targetHost(root, device);
+      if (!host) throw Error('未找到目标主机绑定');
+      shared = (deps.openConnection ?? openConnection)(root, device, host, resolveBackend(flags[1]));
+    }
+    try {
+      return await run(shared);
+    } catch (error) {
+      await release();
+      throw error;
+    }
+  }
+  const queries: AutoQueries = {
+    discoverSkills: deps.discoverSkills ?? ((r, d, e, filters) => query(c => discoverSkills(r, d, e, filters, c))),
+    forms: deps.forms ?? ((r, plan, input, ensure) => query(c => forms(r, plan, input, ensure, c))),
+    inspectBrowsers: deps.inspectBrowsers ?? ((r, d, e) => query(c => inspectBrowsers(r, d, e, c))),
+    inspectWechat: deps.inspectWechat ?? ((r, d, e, opts) => query(c => inspectWechat(r, d, e, opts, c))),
+    dispatch: async (...args) => {
+      // 执行阶段独立管理写入连接，避免长任务期间一直占用读取进程。
+      await release();
+      return (deps.dispatch ?? dispatch)(...args);
+    },
+  };
+  try {
+    return await runAutoBatch(root, flags, deps, queries);
+  } finally {
+    await release();
+  }
+}
+
+async function runAutoBatch(root: string, flags: string[], deps: AutoDeps, queries: AutoQueries) {
   const blocked = (reason: string, extra: Record<string, unknown> = {}) => ({
     status: 'BLOCKED' as const,
     reason,
@@ -318,7 +388,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
       monitorStarted: 0,
     };
     for (const plat of uniquePlatforms) {
-      const sub: any = await runAuto(root, [device, environment, plat, ...rest], deps);
+      const sub: any = await runAutoBatch(root, [device, environment, plat, ...rest], deps, queries);
       batches.push(sub);
       if (sub.totals && typeof sub.totals === 'object') {
         for (const k of Object.keys(mergedTotals) as Array<keyof typeof mergedTotals>) {
@@ -349,6 +419,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
       host: multiHost,
       environment,
       totals: mergedTotals,
+      ...(mode === 'plan' ? { planTable: batches.flatMap(b => b.planTable ?? []) } : {}),
       summary: `${uniquePlatforms.join('、')}（${device}，${environment}）串行完成 ${uniquePlatforms.length} 个平台：共 ${mergedTotals.skills} 个技能，已受理/正常 ${mergedTotals.RECORDED}、通过 ${mergedTotals.PASS}、失败 ${mergedTotals.FAIL}、受阻 ${mergedTotals.BLOCKED}、未核实 ${mergedTotals.UNVERIFIED}。`,
       batches,
     };
@@ -366,8 +437,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
     (deps.forms === undefined && deps.dispatch === undefined);
   if (shouldDiscover) {
     try {
-      const discoverFn = deps.discoverSkills ?? discoverSkills;
-      const live = await discoverFn(root, device as 'local' | 'test-pc', environment);
+      const live = await queries.discoverSkills(root, device as Device, environment);
       if (Array.isArray(live.items) && live.items.length) {
         installedIds = new Set(
           live.items
@@ -449,9 +519,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
   const enqueue = mode === 'run' && !wait && !full && !negative && !negativeCase && (noWait || !!matched.platform || keys.length > 1);
   const pending = new Map<string, { spec: Spec; result: Record<string, unknown> }>();
 
-  const formsFn = deps.forms ?? forms;
-  const wechatFn = deps.inspectWechat ?? inspectWechat;
-  const dispatchFn = deps.dispatch ?? dispatch;
+  const { forms: formsFn, inspectWechat: wechatFn, dispatch: dispatchFn } = queries;
   const loadPoolFn = deps.loadPool ?? loadPool;
   const recordArtifactFn = deps.recordArtifact ?? recordArtifact;
   const fillFn = deps.fillParamsFromPool ?? fillParamsFromPool;
@@ -518,8 +586,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
     let bList: any[] = [];
     let browserFetchError: string | undefined;
     try {
-      const bFn = deps.inspectBrowsers ?? inspectBrowsers;
-      const bRes = await bFn(root, device as 'local' | 'test-pc', environment);
+      const bRes = await queries.inspectBrowsers(root, device as Device, environment);
       bList = Array.isArray(bRes.items) ? bRes.items : [];
     } catch (err) {
       browserFetchError = err instanceof Error ? err.message : String(err ?? '');
@@ -690,544 +757,39 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
   };
 
   // 整个平台联跑时优先绑定本轮基准任务，历史缓存只用于独立执行。
-  const currentLinks = new Map<string,{uid:string,urls:string[]}>();
-  const cacheOutputs = (
-    profile: Profile,
-    taskUid: string | undefined,
-    evidence: Report | undefined,
-    detail?: Record<string, unknown[]>,
-    baseline = false,
-  ): string[] => {
-    const stored: string[] = [];
-    const now = new Date().toISOString();
-    const rows = detail ?? extractEvidenceRows(evidence);
-    const platKey = platformKeyOf(profile.platform);
-    if (rows && platKey) {
-      const extracted = extractSocialArtifacts(rows, platKey, profile.skillId);
-      for (const [art, urls] of Object.entries(extracted)) {
-        if (!Array.isArray(urls) || !urls.length) continue;
-        if (baseline && taskUid && ARTIFACT_PRODUCERS[art as keyof typeof ARTIFACT_PRODUCERS]?.skillId === profile.skillId)
-          currentLinks.set(art, { uid: taskUid, urls });
-        recordArtifactFn(root, `${art}:${device}:${environment}:${profile.skillId}`, {
-          artifactType: art as any,
-          device,
-          environment,
-          taskUid,
-          skillId: profile.skillId,
-          updatedAt: now,
-          items: urls,
-        });
-        stored.push(`${art}(${urls.length})`);
-      }
-    }
-    if (taskUid) {
-      recordArtifactFn(root, `task_result:${device}:${environment}:${profile.skillId}`, {
-        artifactType: 'task_result',
-        device,
-        environment,
-        taskUid,
-        skillId: profile.skillId,
-        taskName: profile.name,
-        updatedAt: now,
-        items: [{ taskUid, skillId: profile.skillId, taskName: profile.name }],
-      });
-      stored.push('task_result');
-    }
-    return stored;
-  };
-
-  const executeOneCase = async (
-    skillKey: string,
-    liveItem: { version: string; form: Record<string, any>[]; input_schema?: Record<string, any>[] },
-    caseMeta: { id: string; label: string; kind: 'baseline' | 'branch' | 'negative' },
-    overrides: AutoFillOverrides,
-    preFilled?: ReturnType<typeof fillParamsFromPool>,
-    observe?: (uid:string, rows:Record<string,unknown[]>, params:Record<string,any>)=>void,
-  ) => {
-    const profile = profileFor(skillKey, registry);
-    const isNeg = caseMeta.kind === 'negative';
-    const isMonitor = isMonitorSkill(profile) && !isNeg;
-    const stop = (summary: string) => ({
-      mode, status: 'BLOCKED' as const, caseId: caseMeta.id, caseLabel: caseMeta.label,
-      caseKind: caseMeta.kind, skill: profile.name, skillId: profile.skillId,
-      version: liveItem.version, device, environment, summary, issues: [summary],
-    });
-    const runPlan: Plan = {
-      ...fetchPlan,
-      scenario: isNeg ? 'negative' : 'normal',
-      skills: [skillKey],
-    };
-    const baseOvr: AutoFillOverrides = {
-      ...sharedAutoOvr(profile),
-      ...overrides,
-      mode: isNeg ? 'negative' : 'normal',
-    };
-    let filled =
-      preFilled ??
-      fillFn({
-        root,
-        runId,
-        skillId: profile.skillId,
-        device: device as 'local' | 'test-pc',
-        environment,
-        rawForm: liveItem.form,
-        inputSchema: liveItem.input_schema,
-        overrides: baseOvr,
-      });
-
-    const upstreamRan: string[] = [];
-    const upstreamHints: string[] = [];
-    if (filled.missingArtifacts.length) {
-      let wechatFetched = false;
-      if (defaultWechatQueryAcct) {
-        for (const miss of filled.missingArtifacts) {
-          if (miss.type !== 'wechat_contacts' && miss.type !== 'wechat_groups') continue;
-          try {
-            const reply = await wechatFn(
-              root,
-              device as 'local' | 'test-pc',
-              environment,
-              miss.type === 'wechat_contacts'
-                ? { contacts: defaultWechatQueryAcct, all: true }
-                : { chatrooms: defaultWechatQueryAcct, all: true },
-            );
-            if (reply.ok && Array.isArray(reply.data?.items)) {
-              recordArtifactFn(root, `${miss.type}:${device}:${environment}:${defaultWechatQueryAcct}`, {
-                artifactType: miss.type,
-                device,
-                environment,
-                updatedAt: new Date().toISOString(),
-                items: reply.data.items,
-              });
-              wechatFetched = true;
-              upstreamRan.push(miss.type);
-            }
-          } catch {
-            upstreamHints.push('自动读取' + (miss.producer?.label ?? miss.type) + '失败');
-          }
-        }
-      }
-      if (wechatFetched) {
-        filled = buildSpec(skillKey, liveItem, baseOvr).filled;
-      }
-    }
-
-    if (filled.missingArtifacts.length) {
-      const producers = new Map<string, typeof filled.missingArtifacts>();
-      for (const miss of filled.missingArtifacts) {
-        const pid = miss.producer?.skillId;
-        if (!pid || pid === profile.skillId) continue;
-        const list = producers.get(pid) ?? [];
-        list.push(miss);
-        producers.set(pid, list);
-      }
-      if (mode === 'check') {
-        for (const [pid, list] of producers) {
-          const upEntry = Object.values(registry).find((p) => p.skillId === pid);
-          const label = list.map((m) => m.producer?.label ?? m.type).join('、');
-          upstreamHints.push(`缺少上游数据（${label}），实跑时可先执行${upEntry?.name ?? pid}`);
-        }
-      } else if (!isBatch) {
-        let cachedAny = false;
-        for (const [pid] of producers) {
-          const upPair = Object.entries(registry).find(([, p]) => p.skillId === pid);
-          if (!upPair) continue;
-          const [upKey, upProfile] = upPair;
-          try {
-            const upPlan: Plan = { ...fetchPlan, scenario: 'normal', skills: [upKey] };
-            const upFormRes = await formsFn(root, upPlan, { host, environment, requests: {} });
-            const upItem = upFormRes.items.find((x: any) => x.skillId === pid) as any;
-            if (!upItem || !('form' in upItem) || !Array.isArray(upItem.form)) continue;
-            const upFilled = fillFn({
-              root,
-              runId: randomUUID(),
-              skillId: pid,
-              device: device as 'local' | 'test-pc',
-              environment,
-              rawForm: upItem.form,
-              overrides: { mode: 'normal', ...(upProfile.resource === 'browser' && browserId ? { browserId } : {}) },
-            });
-            if (upFilled.missingArtifacts.length) {
-              upstreamHints.push(`上游技能「${upProfile.name}」也缺少前置数据，未继续递归`);
-              continue;
-            }
-            let upEvidence: Report | undefined;
-            const upstreamRows = new Map<string,Record<string,unknown[]>>();
-            const upBatch = await dispatchFn(
-              root,
-              { ...upPlan, action: 'wait' },
-              {
-                input: {
-                  host,
-                  environment,
-                  requests: {
-                    [pid]: {
-                      version: upItem.version,
-                      params: upFilled.params,
-                      scenario: 'normal',
-                      ...(upProfile.resource === 'browser' && browserId ? { browserIds: [browserId] } : {}),
-                    },
-                  },
-                },
-                onEvidence: (r) => { upEvidence = r; },
-              },
-              { hooks: { onRawRows: (uid, rows) => { upstreamRows.set(uid, rows); }, onSphRows: (uid, rows) => { upstreamRows.set(uid, rows); } } },
-            );
-            if (Array.isArray(upBatch)) continue;
-            const upRow = upBatch.rows[0];
-            const upTaskUid = upRow?.knownIds?.[0] ?? upRow?.taskUid ?? upRow?.tasks?.[0]?.taskUid;
-            const upState = upRow?.rawStatus ?? upRow?.state ?? upRow?.tasks?.[0]?.outcome;
-            const saved = pid.startsWith('com.wanfan.sph-') && (!upTaskUid || upState !== 'completed')
-              ? [] : cacheOutputs(upProfile, upTaskUid, upEvidence, upTaskUid ? upstreamRows.get(upTaskUid) : undefined);
-            if (saved.length) {
-              cachedAny = true;
-              upstreamRan.push(upProfile.name);
-            } else {
-              upstreamHints.push(`上游技能「${upProfile.name}」未产出可用明细`);
-            }
-          } catch {
-            upstreamHints.push(`补跑上游技能「${upProfile.name}」失败`);
-          }
-        }
-        if (cachedAny) filled = buildSpec(skillKey, liveItem, baseOvr).filled;
-      }
-    }
-
-    const missing = filled.missingArtifacts.find(m =>
-      ['wechat_account', 'moments', 'notify_email'].includes(m.type) ||
-      (profile.skillId.endsWith('-action') && ['task_result', 'xhs_author_url', 'douyin_author_url'].includes(m.type)));
-    if (missing) return stop(missing.producer?.label && missing.producer.label !== '已登录微信账号'
-      ? missing.producer.label : missing.type === 'wechat_account' ? '未检测到已登录微信账号' : '缺少必要数据：' + missing.type);
-
-    const fields = parseLiveForm(liveItem.form);
-    const picker = fields.find(f => f.type === 'task-source-picker');
-    if (profile.skillId.endsWith('-action') && (sourceUid || profile.platform === '视频号')) {
-      const source = picker && filled.params[picker.key];
-      const modeField = fields.find(f => /^source_?mode$/i.test(f.key));
-      if (!sourceUid || !actionKey || source?.taskUid !== sourceUid ||
-          (modeField && filled.params[modeField.key] !== 'task'))
-        return stop('互动需指定匹配的来源任务及单个目标，请用 --source-task 和 --key');
-      source.selection = { mode: 'include', keys: [actionKey] };
-    }
-    if (profile.skillId === 'com.wanfan.sph-action') {
-      const requested = actionsArg ?? ['like'];
-      const switches = fields.filter(f => ['switch', 'checkbox'].includes(f.type) && detectActionKind(f));
-      for (const field of switches) {
-        const action = detectActionKind(field)!;
-        filled.params[field.key] = requested.includes(action);
-      }
-      if (!switches.some(f => filled.params[f.key])) return stop('视频号没有匹配的互动动作');
-    }
-    if (profile.platform === '视频号' && !isNeg && filled.missingArtifacts.length)
-      return stop('缺少上游数据：' + filled.missingArtifacts.map((m) => m.producer?.label ?? m.type).join('、'));
-
-    if (mode !== 'plan' && device === 'test-pc' && filled.generatedFiles.length) {
-      let paths: Map<string, string>;
-      try {
-        paths = stageFilesForDevice(
-          'test-pc',
-          filled.generatedFiles,
-          runId,
-          deps.stageFileForDevice ? { stageSingle: stageFn } : undefined,
-        );
-      } catch (err) {
-        const summary = profile.name + '：临时文件上传失败';
-        return {
-          mode, status: 'BLOCKED' as const, caseId: caseMeta.id, caseLabel: caseMeta.label,
-          caseKind: caseMeta.kind, skill: profile.name, skillId: profile.skillId,
-          version: liveItem.version, device, environment, summary,
-          issues: [err instanceof Error ? err.message : summary],
-        };
-      }
-      filled.params = replacePathsDeep(filled.params, paths);
-      filled.generatedFiles = [...paths.values()];
-    }
-
-    if (mode === 'run' && !isNeg && profile.resource === 'browser' && browserId) {
-      const pickerKey = fields.find((f) => f.type.toLowerCase() === 'browser-picker')?.key ?? 'browser';
-      if (filled.params[pickerKey] === undefined) {
-        filled.params = { ...filled.params, [pickerKey]: { browserIds: [browserId] } };
-      }
-    }
-
-    const reqSpec: Spec = {
-      version: liveItem.version,
-      params: filled.params,
-      scenario: isNeg ? 'negative' : 'normal',
-      ...(profile.resource === 'browser' && browserId ? { browserIds: [browserId] } : {}),
-    };
-    const reqInput: Input = {
-      host,
-      environment,
-      requests: { [profile.skillId]: reqSpec },
-    };
-
-    if (mode === 'check') {
-      const pre = await dispatchFn(root, { ...runPlan, action: 'preflight' }, { input: reqInput });
-      if (Array.isArray(pre)) throw Error('预检返回格式异常');
-      const row = pre.rows[0];
-      const valid = row?.validation?.valid ?? null;
-      const blockedRow = row?.status === 'BLOCKED';
-      const failedRow = row?.status === 'FAIL' || valid === false;
-      const status = blockedRow ? 'BLOCKED' : failedRow ? 'FAIL' : 'RECORDED';
-      const issues: string[] = [];
-      if (row?.reason && (blockedRow || failedRow)) issues.push(row.reason);
-      if (row?.validation?.missingKeys?.length)
-        issues.push('缺少必填项：' + row.validation.missingKeys.join('、'));
-      if (row?.validation?.invalidKeys?.length)
-        issues.push('参数格式有误：' + row.validation.invalidKeys.join('、'));
-      if (row?.validation?.ignoredKeys?.length)
-        issues.push('以下参数可能不会生效：' + row.validation.ignoredKeys.join('、'));
-      return {
-        mode: 'check' as const,
-        caseId: caseMeta.id,
-        caseLabel: caseMeta.label,
-        caseKind: caseMeta.kind,
-        status,
-        skill: profile.name,
-        skillId: profile.skillId,
-        version: liveItem.version,
-        device,
-        environment,
-        browserId: browserId ?? 'auto',
-        ...(browserName ? { browserName } : {}),
-        preflightPassed: valid === true,
-        valid,
-        batch: pre.batch,
-        autoFilled: {
-          usedArtifacts: filled.usedArtifacts,
-          branches: filled.branches,
-          generatedFiles: filled.generatedFiles,
-          missingArtifacts: filled.missingArtifacts.map((m) => m.producer?.label ?? m.type),
-          ...(filled.unfilledRequired?.length ? { unfilledRequired: filled.unfilledRequired } : {}),
-          upstreamRan,
-          upstreamHints,
-        },
-        issues,
-        summary: blockedRow
-          ? `${profile.name}（${liveItem.version}，${environment}）预检受阻`
-          : valid === true
-            ? `${profile.name}（${liveItem.version}，${environment}）预检通过`
-            : valid === false
-              ? `${profile.name}（${liveItem.version}，${environment}）预检未通过`
-              : `${profile.name}（${liveItem.version}，${environment}）已完成表单校验，部分字段需客户端实测`,
-      };
-    }
-
-    let collected: Report | undefined;
-    if (enqueue) {
-      const result = { ...stop('待提交'), status: 'PENDING' as const, issues: [] as string[] };
-      pending.set(skillKey, { spec: reqSpec, result });
-      return result;
-    }
-    const submitAction = isMonitor ? 'submit' : 'wait';
-    // 本次执行按任务号关联明细，批次汇总仅引用证据文件。
-    const details = new Map<string,Record<string,unknown[]>>();
-    const duplicateWorks = new Map<string, unknown[]>();
-    const batch = await dispatchFn(
-      root,
-      { ...runPlan, action: submitAction },
-      { input: reqInput, onEvidence: (r) => { collected = r; } },
-      { hooks: {
-        onRawRows: (uid, rows) => { details.set(uid, rows); },
-        onSphRows: (uid, rows) => { details.set(uid, rows); },
-        onSphDuplicateWorks: (uid, rows) => { duplicateWorks.set(uid, rows); },
-      } },
-    );
-    if (Array.isArray(batch)) throw Error('执行返回格式异常');
-    let row = batch.rows[0];
-    let task = row?.tasks?.[0];
-    const taskUid = row?.knownIds?.[0] ?? row?.taskUid ?? task?.taskUid;
-    let terminal = row?.rawStatus ?? row?.state ?? task?.outcome;
-    let monitorRunning = false;
-    if (isNeg && (row?.status === 'BLOCKED' || [row?.code, row?.queryCode].some(code =>
-      code && ['LOGIN_REQUIRED', 'NOT_PURCHASED', 'SKILL_NOT_READY', 'PROFILE_REQUIRED',
-        'MAIN_UNAVAILABLE', 'CLIENT_READ_FAILED', 'CLIENT_NETWORK_ERROR', 'ACCOUNT_CHANGED'].includes(code)))) {
-      return { ...stop(row.reason || '前置条件不满足，无法验证负向用例'), code: row.code ?? row.queryCode, batch: batch.batch, taskUid };
-    }
-
-    if (isMonitor && row?.submission === 'accepted' && taskUid) {
-      terminal = 'accepted';
-      try {
-        const prog = await dispatchFn(root, { ...runPlan, action: 'progress', latest: true }, { id: batch.batch });
-        if (!Array.isArray(prog) && prog.rows[0]) {
-          row = prog.rows[0];
-          task = row.tasks?.[0];
-          terminal = row?.rawStatus ?? row?.state ?? task?.outcome ?? 'accepted';
-          monitorRunning = terminal === 'running' && !row.queryCode && row.status === 'RECORDED' &&
-            (task?.taskUid ?? row.taskUid ?? row.knownIds?.[0]) === taskUid;
-        }
-      } catch {
-        // 受理回执不能替代进度，本次仍按未核实处理。
-        terminal = 'accepted';
-      }
-    }
-
-    // 所有正向 --auto --run 提交统一留存轻量私有快照，供续跑与回溯，不写单技能 if
-    if (!isNeg && batch.batch) {
-      try {
-        const snapDir = resolve(root, 'data/private/link-qa/auto-submissions');
-        mkdirSync(snapDir, { recursive: true });
-        writeFileSync(
-          resolve(snapDir, `${batch.batch}.json`),
-          JSON.stringify(
-            {
-              batch: batch.batch,
-              taskUid,
-              skillId: profile.skillId,
-              skill: profile.name,
-              device,
-              host,
-              environment,
-              version: liveItem.version,
-              createdAt: new Date().toISOString(),
-              submittedParams: filled.params,
-            },
-            null,
-            2,
-          ) + '\n',
-          'utf8',
-        );
-      } catch {
-        // 私有快照写入失败不影响主流程回报
-      }
-    }
-
-    const verification = verifyFn({
-      skillId: profile.skillId,
-      skillName: profile.name,
-      host,
-      taskUid,
-      expectedGeneration: task?.expectedGeneration,
-      actualGeneration: collected?.generation ?? task?.generation,
-      terminal,
-      mode: isNeg ? 'negative' : 'normal',
-      monitorRunning,
-      submittedParams: filled.params,
-      counts: row?.counts ?? task?.counts,
-      rows: (taskUid && details.get(taskUid)) || extractEvidenceRows(collected),
-      errorMessage:
-        (typeof row?.raw?.errorMessage === 'string' ? row.raw.errorMessage : undefined) ??
-        (typeof row?.raw?.message === 'string' ? row.raw.message : undefined) ??
-        (row?.status === 'BLOCKED' ? row?.reason : undefined),
-      rejected:
-        row?.submission === 'rejected' ||
-        row?.code === 'CLIENT_REJECTED' ||
-        row?.code === 'VALIDATION_FAILED',
-    });
-
-    const detail = taskUid ? details.get(taskUid) : undefined;
-    const completed = !isNeg && !isMonitor && terminal === 'completed' && !!taskUid;
-    // 基于数据结构而非硬编码 skillId：含 accounts+moments 数组时自动逐条核对 publication 并回流活水池
-    const isMomentsPayload = !isNeg && Array.isArray(filled.params.moments) && Array.isArray(filled.params.accounts);
-    if (isMomentsPayload && terminal === 'completed') {
-      const pubRows = ((detail ?? extractEvidenceRows(collected))?.publication) as any[] | undefined;
-      const mCheck = checkMomentsBatch(
-        { accounts: filled.params.accounts, moments: filled.params.moments },
-        pubRows,
-      );
-      if (mCheck.failures.length) {
-        verification.issues.push(...mCheck.failures);
-        verification.verdict = 'FAIL';
-        verification.summary = mCheck.failures.slice(0, 3).join('；');
-      } else if (mCheck.ambiguous.length && verification.verdict === 'PASS') {
-        verification.missingEvidence.push(...mCheck.ambiguous);
-        verification.verdict = 'UNVERIFIED';
-        verification.summary = mCheck.ambiguous.slice(0, 3).join('；');
-      } else if (taskUid && mCheck.doneCount > 0 && verification.verdict !== 'FAIL') {
-        recordPublishedMoments(root, {
-          taskUid,
-          batch: batch.batch,
-          device,
-          environment,
-          accounts: filled.params.accounts,
-          moments: filled.params.moments,
-          skillId: profile.skillId,
-        });
-      }
-    }
-    if (completed && profile.platform === '视频号' && verification.verdict !== 'FAIL') {
-      const {checkSph} = await import('./sph.ts');
-      const slug = profile.skillId.split('.').pop()!;
-      const rows = (detail?.custom ?? []) as Record<string,any>[];
-      const sources = detail && duplicateWorks.has(taskUid)
-        ? { ...detail, video: [...(detail.video ?? []), ...duplicateWorks.get(taskUid)!] } : detail;
-      const checked = sources && checkSph(slug,filled.params,sources);
-      const problems = checked?.failures ?? [];
-      let missing = !rows.length ? '缺少本轮有效结果明细' : '';
-      if (slug==='sph-author' && (!sources?.video?.length || sources.video.some(v=>!(v as any)?.author_url)))
-        missing='缺少作品发布者归属证据';
-      if (slug==='sph-action') {
-        const check = checkSocialOutcome({ skillId: profile.skillId, params: filled.params, tables: detail ?? {}, actionKey });
-        problems.push(...check.failures);
-        if (checked && 'missingReceipts' in checked && checked.missingReceipts?.length)
-          missing = checked.missingReceipts.join('、');
-        if (rows.some(r => !(r.user_id || r.unique_id || r.user_key || r.author_url || r.target_url || r.uid)))
-          missing = '缺少互动对象身份';
-      }
-      if (slug==='sph-user' && rows.some(r=>!(r.user_id || r.unique_id || r.user_key || r.author_url))) missing='缺少用户身份';
-      if (slug==='sph-keyword' && !sources?.video?.length) missing='缺少本轮作品来源';
-      if (problems.length) {
-        verification.issues.push(...problems);
-        verification.verdict='FAIL';
-        verification.summary=problems.join('、');
-      } else if (missing) {
-        verification.missingEvidence.push(missing);
-        verification.verdict='UNVERIFIED';
-        verification.summary=missing;
-      }
-    } else if (completed && detail && (profile.platform === '抖音' || profile.platform === '小红书') && verification.verdict !== 'FAIL') {
-      const socialCheck = checkSocialOutcome({
-        skillId: profile.skillId,
-        params: filled.params,
-        tables: detail,
-        actionKey,
-      });
-      if (socialCheck.failures.length) {
-        verification.issues.push(...socialCheck.failures);
-        verification.verdict = 'FAIL';
-        verification.summary = socialCheck.failures.join('、');
-      }
-    }
-    if (completed && observe && taskUid && verification.verdict !== 'FAIL') {
-      observe(taskUid, detail ?? {}, filled.params);
-    }
-    const cachedArtifacts = completed && verification.verdict !== 'FAIL' && !caseMeta.id.startsWith('compare-')
-      ? cacheOutputs(profile, taskUid, collected, detail, caseMeta.kind==='baseline' && verification.verdict==='PASS')
-      : !isNeg && isMonitor && taskUid ? cacheOutputs(profile, taskUid, undefined) : [];
-
-    return {
-      mode: 'run' as const,
-      caseId: caseMeta.id,
-      caseLabel: caseMeta.label,
-      caseKind: caseMeta.kind,
-      status: row?.status === 'BLOCKED' && !taskUid ? 'BLOCKED' : verification.verdict,
-      verdict: verification.verdict,
-      summary: verification.summary,
-      issues: verification.issues,
-      missingEvidence: verification.missingEvidence,
-      checks: verification.checks,
-      skill: profile.name,
-      skillId: profile.skillId,
-      version: liveItem.version,
-      device,
-      environment,
-      browserId: browserId ?? 'auto',
-      ...(browserName ? { browserName } : {}),
-      batch: batch.batch,
-      taskUid,
-      terminal,
-      cachedArtifacts,
-      autoFilled: {
-        usedArtifacts: filled.usedArtifacts,
-        branches: filled.branches,
-        generatedFiles: filled.generatedFiles,
-        missingArtifacts: filled.missingArtifacts.map((m) => m.producer?.label ?? m.type),
-        ...(filled.unfilledRequired?.length ? { unfilledRequired: filled.unfilledRequired } : {}),
-        upstreamRan,
-        upstreamHints,
-      },
-    };
+  const currentLinks = new Map<string, { uid: string; urls: string[] }>();
+  const runnerCtx: CaseRunnerContext = {
+    root,
+    runId,
+    device: device as 'local' | 'test-pc',
+    host,
+    environment,
+    mode,
+    isBatch,
+    enqueue,
+    fetchPlan,
+    registry,
+    browserId,
+    browserName,
+    defaultWechatQueryAcct,
+    sourceUid,
+    actionKey,
+    actionsArg,
+    currentLinks,
+    pending: pending as Map<string, { spec: CaseRunnerSpec; result: any }>,
+    sharedAutoOvr,
+    buildSpec,
+    extractEvidenceRows,
+    replacePathsDeep,
+    isMonitorSkill,
+    platformKeyOf,
+    formsFn,
+    wechatFn,
+    dispatchFn,
+    fillFn,
+    verifyFn,
+    recordArtifactFn,
+    ...(deps.stageFileForDevice ? { stageSingle: stageFn } : {}),
   };
 
   if (!isBatch) {
@@ -1241,6 +803,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
       });
     }
     const single = await executeOneCase(
+      runnerCtx,
       key,
       { version: item.version, form: item.form, input_schema: item.input_schema },
       { id: negative ? 'negative' : 'baseline', label: negative ? '负向异常边界' : '主路径基线', kind: negative ? 'negative' : 'baseline' },
@@ -1250,6 +813,15 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
   }
 
   const skillReports: any[] = [];
+  const planTable: ReturnType<typeof planRow>[] = [];
+  const resolveGuideCard = (p: Profile): string | undefined => {
+    const slugCard = resolve(root, 'docs/qa-kb/cards', `${p.slug}.md`);
+    if (existsSync(slugCard)) return `docs/qa-kb/cards/${p.slug}.md`;
+    const platMap: Record<string, string> = { 抖音: 'douyin.md', 小红书: 'xhs.md', 视频号: 'sph.md', 微信: 'wechat.md' };
+    const platFile = platMap[p.platform];
+    if (platFile && existsSync(resolve(root, 'docs/qa-kb/cards', platFile))) return `docs/qa-kb/cards/${platFile}`;
+    return undefined;
+  };
   const totals = {
     skills: keys.length,
     cases: 0,
@@ -1272,31 +844,23 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
       if (code === 'NOT_PURCHASED') totals.NOT_PURCHASED++;
       else if (code === 'SKILL_NOT_READY') totals.SKILL_NOT_READY++;
       totals.BLOCKED++;
+      const reason = code === 'NOT_PURCHASED'
+        ? '当前账号未购买该技能，已跳过并继续其余技能'
+        : code === 'SKILL_NOT_READY'
+          ? '当前机器技能包尚未就绪，已跳过并继续其余技能'
+          : `未读取到实时表单（${code}）`;
+      if (mode === 'plan') planTable.push(planRow(profile.name, layer, resolveGuideCard(profile), [], reason));
       skillReports.push({
         skill: profile.name,
         skillId: profile.skillId,
         layer,
         status: 'BLOCKED',
         code,
-        reason:
-          code === 'NOT_PURCHASED'
-            ? '当前账号未购买该技能，已跳过并继续其余技能'
-            : code === 'SKILL_NOT_READY'
-              ? '当前机器技能包尚未就绪，已跳过并继续其余技能'
-              : `未读取到实时表单（${code}）`,
+        reason,
         cases: [],
       });
       continue;
     }
-
-    const resolveGuideCard = (p: Profile): string | undefined => {
-      const slugCard = resolve(root, 'docs/qa-kb/cards', `${p.slug}.md`);
-      if (existsSync(slugCard)) return `docs/qa-kb/cards/${p.slug}.md`;
-      const platMap: Record<string, string> = { 抖音: 'douyin.md', 小红书: 'xhs.md', 视频号: 'sph.md', 微信: 'wechat.md' };
-      const platFile = platMap[p.platform];
-      if (platFile && existsSync(resolve(root, 'docs/qa-kb/cards', platFile))) return `docs/qa-kb/cards/${platFile}`;
-      return undefined;
-    };
 
     // 默认只跑主路径时传 onlyBaseline=true，只给 baseline 备料，不提前给全部分支和负向造表浪费时间。
     const onlyBaseline = !full && mode !== 'plan' && !negative;
@@ -1319,6 +883,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
 
     if (mode === 'plan') {
       const guideCard = resolveGuideCard(profile);
+      planTable.push(planRow(profile.name, layer, guideCard, selectedCases));
       totals.cases += selectedCases.length;
       skillReports.push({
         skill: profile.name,
@@ -1392,6 +957,7 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
       let outcome: string | undefined;
       const followups: DerivedTestCase[] = [];
       const res = await executeOneCase(
+        runnerCtx,
         key,
         { version: item.version, form: item.form, input_schema: item.input_schema },
         { id: c.id, label: c.label, kind: c.kind },
@@ -1563,9 +1129,143 @@ export async function runAuto(root: string, flags: string[], deps: AutoDeps = {}
     ...(disabledSkipped.length ? { disabledSkipped } : {}),
     summary: summaryText,
     report: reportFile,
+    ...(mode === 'plan' ? { planTable } : {}),
     skills: skillReports,
   };
   writeFileSync(reportFile, JSON.stringify(payload, null, 2) + '\n', 'utf8');
   return payload;
+}
+
+export async function resumeAutoBatch(
+  root: string,
+  batchId: string,
+  opts?: { apply?: boolean; dispatch?: typeof dispatch; now?: () => Date },
+) {
+  const snapFile = resolve(root, 'data/private/link-qa/auto-submissions', `${batchId}.json`);
+  if (!existsSync(snapFile)) {
+    return { status: 'BLOCKED' as const, batch: batchId, reason: '未找到批次快照，无法续跑' };
+  }
+  let snap: Record<string, any>;
+  try {
+    snap = JSON.parse(readFileSync(snapFile, 'utf8'));
+  } catch {
+    return { status: 'BLOCKED' as const, batch: batchId, reason: '批次快照文件损坏，无法续跑' };
+  }
+  const submittedParams = snap?.submittedParams;
+  if (Array.isArray(submittedParams?.moments) && Array.isArray(submittedParams?.accounts)) {
+    return resumeMomentsBatch(root, batchId, opts);
+  }
+  const skillId = String(snap?.skillId ?? '').trim();
+  const device = (snap?.device === 'test-pc' ? 'test-pc' : 'local') as 'local' | 'test-pc';
+  const host = String(snap?.host ?? '').trim() || targetHost(root, device) || hostname();
+  const environment = String(snap?.environment ?? 'test').trim();
+  const version = String(snap?.version ?? '').trim();
+  if (!skillId || !submittedParams || typeof submittedParams !== 'object') {
+    return { status: 'BLOCKED' as const, batch: batchId, reason: '批次快照缺少技能标识或提交参数' };
+  }
+
+  const registry = runtimeProfiles();
+  const matchedEntry = Object.entries(registry).find(([, p]) => p.skillId === skillId);
+  const skillKey = matchedEntry ? matchedEntry[0] : skillId;
+  if (!matchedEntry) {
+    registry[skillKey] = runtimeProfile({ skillId, name: typeof snap.skill === 'string' ? snap.skill : undefined });
+  }
+  const dispatchFn = opts?.dispatch ?? dispatch;
+  const progressPlan: Plan = {
+    registry,
+    action: 'progress',
+    target: device,
+    explicitTarget: true,
+    scenario: 'normal',
+    skills: [skillKey],
+    latest: true,
+    failedOnly: false,
+  };
+  const prog = await dispatchFn(root, progressPlan, { id: batchId });
+  if (Array.isArray(prog)) {
+    return { status: 'BLOCKED' as const, batch: batchId, reason: '查询批次进度返回格式异常' };
+  }
+  const row = prog.rows.find((r: any) => r?.skillId === skillId) ?? prog.rows[0];
+  const taskUid = row?.knownIds?.[0] ?? row?.taskUid ?? row?.tasks?.[0]?.taskUid ?? snap.taskUid;
+  const terminal = String(row?.rawStatus ?? row?.state ?? row?.tasks?.[0]?.outcome ?? 'unknown');
+
+  if (terminal === 'completed') {
+    return {
+      status: 'PASS' as const,
+      batch: batchId,
+      taskUid,
+      terminal: 'completed',
+      summary: '原批次已完成，无需续跑',
+    };
+  }
+  if (terminal === 'running' || terminal === 'queued') {
+    return {
+      status: 'RECORDED' as const,
+      batch: batchId,
+      taskUid,
+      terminal,
+      summary: '原批次仍在执行中，请勿重复提交',
+    };
+  }
+  if (!opts?.apply) {
+    return {
+      status: 'RECORDED' as const,
+      batch: batchId,
+      taskUid,
+      terminal,
+      canResume: true,
+      summary: '原批次未完成，带 --apply 可按原快照重提',
+    };
+  }
+
+  const submitPlan: Plan = {
+    registry,
+    action: 'submit',
+    target: device,
+    explicitTarget: true,
+    scenario: 'normal',
+    skills: [skillKey],
+    latest: false,
+    failedOnly: false,
+  };
+  const next = await dispatchFn(root, submitPlan, {
+    input: {
+      host,
+      environment,
+      requests: {
+        [skillId]: {
+          version,
+          params: submittedParams,
+          scenario: 'normal',
+        },
+      },
+    },
+  });
+  if (Array.isArray(next)) {
+    return { status: 'BLOCKED' as const, batch: batchId, reason: '续跑提交返回格式异常' };
+  }
+  const nextRow = next.rows.find((r: any) => r?.skillId === skillId) ?? next.rows[0];
+  const nextTaskUid = nextRow?.knownIds?.[0] ?? nextRow?.taskUid ?? nextRow?.tasks?.[0]?.taskUid;
+  if (next.batch) {
+    saveAutoSubmissionSnapshot(root, {
+      batch: next.batch,
+      taskUid: nextTaskUid,
+      skillId,
+      skill: String(snap.skill ?? registry[skillKey]?.name ?? skillId),
+      device,
+      host,
+      environment,
+      version,
+      createdAt: (opts?.now ? opts.now() : new Date()).toISOString(),
+      submittedParams,
+    });
+  }
+  return {
+    status: 'RECORDED' as const,
+    batch: next.batch,
+    previousBatch: batchId,
+    taskUid: nextTaskUid,
+    summary: `已按原快照重新提交（新批次 ${next.batch ?? 'unknown'}）`,
+  };
 }
 
