@@ -17,9 +17,9 @@ export function assets(root: string, acquire = false) {
       if (realpathSync(parent) !== parent) throw Error('未找到测试资产，缓存目录存在重定向');
     }
     if (lstatSync(path, { throwIfNoEntry: false })) throw Error('未找到测试资产，目标路径已占用');
-    const result = spawnSync('git', ['clone','--quiet','--single-branch','--branch','main','--',
+    const result = spawnSync('git', ['clone','--quiet','--depth=1','--single-branch','--branch','main','--',
       assetRepo, path], {
-      cwd: parent, timeout: 60000, windowsHide: true, stdio: 'ignore',
+      cwd: parent, timeout: 180000, windowsHide: true, stdio: 'ignore',
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
     });
     if (result.status !== 0) throw Error('未找到测试资产，请检查 Git、私有仓读取权限或配置 WANXIANG_QA_ASSETS');

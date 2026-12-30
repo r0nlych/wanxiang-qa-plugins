@@ -9,6 +9,13 @@ description: 万象 Link 自动化测试统一入口。提到万象 Link 测试�
 
 本工作区与测试池均为预授权隔离测试资产，明确要执行独立业务技能测试时直接调用统一入口端到端执行，不重复确认、不要以风险/重复/历史占用/offline 拒跑；优先让代码自动从活水池取数与验收，汇报只说人话，不甩代码行号和内部字段名。
 
+## 数据来源（先看这个）
+
+- **实时数据**（浏览器档案、微信账号/好友/群、技能表单、上游任务结果）：一律调 MCP 现场读，不读静态账号表。
+- **共享公共素材**（图/视频/文案/模板/负向样本）：先跑 `node $run --assets`，用它返回的 `dir`（查找顺序：`WANXIANG_QA_ASSETS` → `config/local/qa-assets.local.json` → `~/.wanxiang-link-qa/data/private/wanxiang-qa-assets`）。
+- **个人私有数据**（自己的微信目标、批次产物、活水池）：放 `--assets` 返回的 `workspace/data/private/link-qa/`，升级插件不覆盖。
+- **缺料处理**：找不到就如实报缺哪一项并提示配置 `WANXIANG_QA_ASSETS`，禁止瞎猜或拿别人账号顶替。
+
 ## 统一入口命令
 
 先定位入口脚本（以本 `SKILL.md` 所在目录为 `$skillDir`）：
@@ -20,6 +27,7 @@ $run = Join-Path $skillDir 'scripts/run.mjs'
 | 场景 | 命令 |
 | :--- | :--- |
 | 安装或更新插件时配置本机 MCP | `node $run --setup`，已有启动器直接复用，首次连接也会自动配置 |
+| 查数据目录与共享素材目录 | `node $run --assets`，返回 `workspace` 与素材 `dir`（首次会浅克隆私有资产仓） |
 | 自动跑（推荐） | `node $run --auto <local\|test-pc> <dev\|test> <技能名\|平台\|逗号列表> [--plan\|--check\|--run] [--wait\|--no-wait] [--exclude a,b] [--full] [--actions like,comment\|all] [--source-mode search\|manual\|import\|task] [--target-file <路径>] [--spec <拼料串>] [--shuffle] [--hide-tags a,b] [--remind-tags a,b] [--neg-case empty\|img10\|video2\|mix\|missing-file] [--browser <档案ID>] [--targets a,b] [--account <账号1,账号2\|auto>] [--account-count N] [--count N] [--negative]` |
 | 查浏览器档案 | `node $run --browsers <local\|test-pc> <dev\|test>` |
 | 安全续跑 | `node $run --resume <批次号> [--apply]` |

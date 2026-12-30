@@ -80,7 +80,7 @@ export function targetHost(root: string, device: Device) {
   return h as string;
 }
 // 私有仓 qa-runtime 独立提交。只取发布时配套的两个文件，素材分支更新不影响执行代码。
-const runtimeCommit = 'e8677f521f00ad1554265104e3dee7d1fc44d5d8';
+const runtimeCommit = 'a2fc50deee24c7f6b0b7cbd3398dd6a120701422';
 function launcher(root: string) {
   if (process.env.WANXIANG_QA_HOST) return process.env.WANXIANG_QA_HOST;
   if (isWorkspace(root)) {
