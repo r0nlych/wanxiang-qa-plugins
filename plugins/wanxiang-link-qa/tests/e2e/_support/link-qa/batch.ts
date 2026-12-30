@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hostname } from 'node:os';
-import { folder, labels, record, safeId, save, type Report, type Profile } from './report.ts';
+import { folder, labels, record, safeHost, safeId, save, type Report, type Profile } from './report.ts';
 import { profiles } from './profiles.ts';
 import type { Plan } from './route.ts';
 
@@ -105,7 +105,7 @@ export function loadBatch(root: string, id?: string, tasks = false) {
     b.id !== id ||
     (!explicit && b.session !== session) ||
     !['test-pc', 'local'].includes(b.target) ||
-    !safeId(b.host) ||
+    !safeHost(b.host) ||
     !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(b.environment ?? '') ||
     !Array.isArray(b.items) ||
     b.items.some(

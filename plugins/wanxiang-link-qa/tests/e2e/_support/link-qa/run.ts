@@ -9,6 +9,7 @@ import {
   project,
   folder,
   save,
+  safeHost,
   safeId,
   validGeneration,
   type Check,
@@ -117,7 +118,7 @@ export async function start(name: string, [command, ...args]: string[]) {
       if (command !== 'preflight' && spec.offlineOnly) throw Error('离线数据不能提交');
       if (
         !isValidEnvironment(spec.environment) ||
-        !safeId(spec.host) ||
+        !safeHost(spec.host) ||
         (spec.version !== undefined && !validVersion(spec.version)) ||
         !['normal', 'negative'].includes(spec.mode) ||
         (spec.resourceId !== undefined &&

@@ -48,6 +48,11 @@ export type Profile = {
 export type Target = { host: string; taskUid: string; generation: number };
 export const safeId = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-zA-Z0-9_.-]{1,128}$/.test(value) && !/^\d{11}$/.test(value);
+export const safeHost = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^[\p{L}\p{N}][\p{L}\p{N}_.-]{0,127}$/u.test(value) &&
+  !value.includes('..') &&
+  !/^\d{11}$/.test(value);
 export const validGeneration = (v: unknown): v is number =>
   Number.isSafeInteger(v) && Number(v) >= 0;
 // 保留原维护仓的工作目录。独立安装时将用户数据放到插件缓存以外。
@@ -287,7 +292,7 @@ export function inspectEvidence(
   Object.assign(r.identity, { host, taskUid, generation });
   const actual = e?.generation ?? e?.proof?.summary?.generation;
   if (
-    !safeId(host) ||
+    !safeHost(host) ||
     !safeId(taskUid) ||
     !validGeneration(generation) ||
     e?.host !== host ||

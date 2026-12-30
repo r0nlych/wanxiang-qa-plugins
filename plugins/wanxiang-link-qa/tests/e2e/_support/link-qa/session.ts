@@ -1,5 +1,5 @@
 // 一个操作只下发一次，分任务收集事实。业务结论留给 Agent。
-import { record, safeId, validGeneration, type Profile, type Check } from './report.ts';
+import { record, safeHost, safeId, validGeneration, type Profile, type Check } from './report.ts';
 import { SchemaError, explicitRefusal, explain, preflightNote, validVersion } from './runtime.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
@@ -69,9 +69,9 @@ export async function execute(
     run.step(stage, { status, reason });
     return run.result();
   };
-  if (safeId(host)) run.identity.host = host;
+  if (safeHost(host)) run.identity.host = host;
   if (!adapter) return finish('BLOCKED', '未提供新版受控连接和执行范围，未提交任务');
-  if (!safeId(host) || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647)
+  if (!safeHost(host) || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647)
     return finish('BLOCKED', '缺少有效目标或等待时限');
   const controller = new AbortController(),
     signal = controller.signal;

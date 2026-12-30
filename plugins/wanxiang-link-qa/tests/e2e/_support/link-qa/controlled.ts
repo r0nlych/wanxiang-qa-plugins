@@ -5,7 +5,7 @@ import { isDeepStrictEqual as equal } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Client, ReadRefusal, type Rpc } from './rpc.ts';
 import { canCollect } from './session.ts';
-import { rawReply, safeId, validGeneration, type Profile } from './report.ts';
+import { rawReply, safeHost, safeId, validGeneration, type Profile } from './report.ts';
 import type {
   Context,
   Intent,
@@ -87,7 +87,7 @@ export function prepareCall(profile: Profile, opt: Options, params: unknown): Ar
     !uuid.test(operationId) ||
     ((opt.version !== '' || opt.intent === 'negative') && !validVersion(opt.version)) ||
     !object(params) ||
-    !safeId(opt.host) ||
+    !safeHost(opt.host) ||
     !isValidBackend(opt.backend) ||
     !['normal', 'negative', 'preflight'].includes(opt.intent)
   )
