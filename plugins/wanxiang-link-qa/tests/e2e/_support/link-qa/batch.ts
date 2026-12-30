@@ -24,7 +24,7 @@ export type Batch = {
   session: string;
   target: Plan['target'];
   host: string;
-  environment: 'dev' | 'test';
+  environment: string;
   action: Plan['action'];
   scenario: Plan['scenario'];
   created: string;
@@ -106,7 +106,7 @@ export function loadBatch(root: string, id?: string, tasks = false) {
     (!explicit && b.session !== session) ||
     !['test-pc', 'local'].includes(b.target) ||
     !safeId(b.host) ||
-    !['dev', 'test'].includes(b.environment) ||
+    !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(b.environment ?? '') ||
     !Array.isArray(b.items) ||
     b.items.some(
       (i) =>

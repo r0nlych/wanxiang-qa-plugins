@@ -1,7 +1,9 @@
 // 只对分发仓源码注入内存回执。无启动器、账号、网络连接或文件写入。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Controlled, identifier } from '../plugins/wanxiang-link-qa/tests/e2e/_support/link-qa/controlled.ts';
+import { Controlled } from '../plugins/wanxiang-link-qa/tests/e2e/_support/link-qa/controlled.ts';
+
+const identifier = 'com.aicodespark.worker3-app.dev';
 import { record } from '../plugins/wanxiang-link-qa/tests/e2e/_support/link-qa/report.ts';
 import { assess } from '../plugins/wanxiang-link-qa/tests/e2e/_support/link-qa/session.ts';
 import { ReadRefusal } from '../plugins/wanxiang-link-qa/tests/e2e/_support/link-qa/rpc.ts';

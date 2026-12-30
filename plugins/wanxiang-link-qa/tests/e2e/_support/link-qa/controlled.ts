@@ -56,11 +56,23 @@ export type Options = {
     signal: AbortSignal,
   ) => Promise<number | undefined>;
 };
-export const identifier = 'com.aicodespark.worker3-app.dev';
-export const backends = {
+export const isValidIdentifier = (value: unknown): value is string =>
+  typeof value === 'string' && /^com\.aicodespark\.worker3-app(?:\.[A-Za-z0-9_-]+)?$/.test(value);
+export const backends: Record<string, string> = {
   dev: 'dev.worker3-admin-web.aicodespark.com',
   test: 'test.worker3-admin-web.wfdev.cn',
+  prod: 'worker3-admin-web.aicodespark.com',
+  auto: 'auto',
 };
+export const isValidEnvironment = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,31}$/.test(value);
+export const resolveBackend = (env: string): string =>
+  Object.hasOwn(backends, env) ? backends[env] : env;
+export const isValidBackend = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  (value === 'auto' ||
+    Object.values(backends).includes(value) ||
+    /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(value));
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object = (o: any): o is Params => !!o && typeof o === 'object' && !Array.isArray(o);
 const ids = (v: unknown) => (Array.isArray(v) ? v.filter(safeId) : []);
@@ -76,7 +88,7 @@ export function prepareCall(profile: Profile, opt: Options, params: unknown): Ar
     ((opt.version !== '' || opt.intent === 'negative') && !validVersion(opt.version)) ||
     !object(params) ||
     !safeId(opt.host) ||
-    !Object.values(backends).includes(opt.backend) ||
+    !isValidBackend(opt.backend) ||
     !['normal', 'negative', 'preflight'].includes(opt.intent)
   )
     throw Error('请求范围无效');
@@ -171,7 +183,7 @@ export async function loadSkill(
     fact.state = 'unverified';
     c.invalidateSkill(skillId);
     const info = await c.probe(signal);
-    if (info.target !== prepare.host || info.identifier !== identifier || info.backend !== prepare.backend)
+    if (info.target !== prepare.host || !isValidIdentifier(info.identifier) || (prepare.backend !== 'auto' && info.backend !== prepare.backend))
       throw new ReadRefusal({ code: 'TARGET_MISMATCH' });
     // 未固定版本时仍询问市场现行版本，防止安装期间发生二次切版。
     const current = await c.read('skill_get', query, signal);
@@ -223,7 +235,7 @@ export class Controlled implements Transport {
     const c = this.client;
     await c.init(signal);
     const info = await c.probe(signal);
-    if (info.target !== host || info.identifier !== identifier || info.backend !== backend)
+    if (info.target !== host || !isValidIdentifier(info.identifier) || (backend !== 'auto' && info.backend !== backend))
       return block('设备或环境不符', 'TARGET_MISMATCH');
     if(this.opt.accountContext && this.opt.accountContext!==c.accountContext)throw Error('提交账号已变化');
     const preview = this.intent === 'preflight';
@@ -379,7 +391,7 @@ export class Controlled implements Transport {
       throw Error('查询目标账号与原任务不一致');
     if (
       info.target !== this.opt.host ||
-      info.identifier !== identifier ||
+      !isValidIdentifier(info.identifier) ||
       info.backend !== this.opt.backend
     )
       throw Error('查询环境不匹配');

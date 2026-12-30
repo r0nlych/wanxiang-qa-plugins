@@ -123,6 +123,111 @@ function readJson(path: string): Record<string, any> | null {
 
 const poolFileOf = (root: string) => resolve(root, 'data/private/link-qa/pool.json');
 
+export type ImportCaseEntry = {
+  path: string;
+  absPath: string;
+  platform: 'douyin' | 'shipinhao' | 'wechat' | 'xiaohongshu';
+  usage?: string;
+  expected?: string;
+  skills: string[];
+  offlineOnly?: boolean;
+  negative?: boolean;
+};
+
+const IMPORT_CASE_PLATFORMS: Record<string, ImportCaseEntry['platform']> = {
+  douyin: 'douyin',
+  dy: 'douyin',
+  抖音: 'douyin',
+  shipinhao: 'shipinhao',
+  sph: 'shipinhao',
+  视频号: 'shipinhao',
+  wechat: 'wechat',
+  wx: 'wechat',
+  微信: 'wechat',
+  xiaohongshu: 'xiaohongshu',
+  xhs: 'xiaohongshu',
+  小红书: 'xiaohongshu',
+};
+
+export function loadImportCases(root: string, platform?: string): ImportCaseEntry[] {
+  const assetsRoot = resolveAssetsRoot(root);
+  if (!assetsRoot) return [];
+  const targets: ImportCaseEntry['platform'][] = platform
+    ? (IMPORT_CASE_PLATFORMS[platform.toLowerCase()] ?? IMPORT_CASE_PLATFORMS[platform]
+      ? [IMPORT_CASE_PLATFORMS[platform.toLowerCase()] ?? IMPORT_CASE_PLATFORMS[platform]]
+      : [])
+    : ['douyin', 'shipinhao', 'wechat', 'xiaohongshu'];
+  const out: ImportCaseEntry[] = [];
+  for (const plat of targets) {
+    const dir = join(assetsRoot, plat, 'import-cases');
+    const manifest = join(dir, 'cases.json');
+    if (!existsSync(manifest)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(manifest, 'utf8').replace(/^\uFEFF/, ''));
+      const rows = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.cases) ? parsed.cases : [];
+      for (const row of rows) {
+        if (!row || typeof row.path !== 'string' || !row.path.trim()) continue;
+        const absPath = resolve(dir, row.path);
+        if (!existsSync(absPath)) continue;
+        out.push({
+          path: row.path,
+          absPath,
+          platform: plat,
+          usage: typeof row.usage === 'string' ? row.usage : undefined,
+          expected: typeof row.expected === 'string' ? row.expected : undefined,
+          skills: Array.isArray(row.skills) ? row.skills.map((s: unknown) => String(s).trim()).filter(Boolean) : [],
+          offlineOnly: Boolean(row.offlineOnly),
+          negative: Boolean(row.negative),
+        });
+      }
+    } catch {
+      // 单个清单解析失败不阻断其余平台
+    }
+  }
+  return out;
+}
+
+export function pickImportCaseFile(
+  root: string,
+  opts: {
+    skillId: string;
+    platform?: string;
+    negative?: boolean;
+    preferAuthor?: boolean;
+    acceptExts?: string[];
+  },
+): ImportCaseEntry | undefined {
+  const slug = opts.skillId.split('.').pop()?.toLowerCase() ?? opts.skillId.toLowerCase();
+  const inferredPlat =
+    opts.platform ??
+    (slug.startsWith('dy-') ? 'douyin'
+      : slug.startsWith('sph-') ? 'shipinhao'
+        : slug.startsWith('xhs-') ? 'xiaohongshu'
+          : slug.startsWith('wx') || slug.includes('wechat') ? 'wechat'
+            : undefined);
+  const all = loadImportCases(root, inferredPlat).filter(
+    (c) => !c.offlineOnly && c.skills.some((s) => s.toLowerCase() === slug || s.toLowerCase() === opts.skillId.toLowerCase()),
+  );
+  if (!all.length) return undefined;
+
+  const exts = (opts.acceptExts ?? []).map((e) => e.toLowerCase().replace(/^\./, '')).filter(Boolean);
+  const byExt = exts.length
+    ? all.filter((c) => exts.includes(c.path.split('.').pop()?.toLowerCase() ?? ''))
+    : all;
+  const pool = byExt.length ? byExt : all;
+
+  const isEdgeOrNeg = (c: ImportCaseEntry) => Boolean(c.negative) || /^edge[/\\]/i.test(c.path) || /invalid|empty|missing|error|duplicate|cross-platform/i.test(c.path);
+  const candidates = opts.negative ? pool.filter(isEdgeOrNeg) : pool.filter((c) => !isEdgeOrNeg(c));
+  const list = candidates.length ? candidates : (opts.negative ? [] : pool);
+  if (!list.length) return undefined;
+
+  if (opts.preferAuthor !== undefined && !opts.negative) {
+    const preferred = list.find((c) => (opts.preferAuthor ? /author/i.test(c.path) : /work|note|video/i.test(c.path)));
+    if (preferred) return preferred;
+  }
+  return list[0];
+}
+
 export function resolveAssetsRoot(root: string): string | undefined {
   const candidates = [
     process.env.WANXIANG_QA_ASSETS?.trim() || '',
@@ -532,6 +637,79 @@ function writeXlsx(
   return outPath;
 }
 
+export function writeTempWorkbook(
+  root: string, runId: string, headers: string[], rows: unknown[][], filename: string,
+): string {
+  const outPath = resolve(root, 'data/private/link-qa/runs', runId, filename);
+  return writeXlsx(outPath, headers, rows, '生成测试表格失败');
+}
+
+export function readTemplateHeaders(root: string, templateUrl: string): string[] | undefined {
+  const url = String(templateUrl ?? '').trim();
+  if (!/^https?:\/\//i.test(url)) return undefined;
+  const hash = createHash('sha256').update(url).digest('hex').slice(0, 16);
+  const cacheDir = resolve(root, 'data/private/link-qa/template-headers');
+  const cacheFile = resolve(cacheDir, `${hash}.json`);
+  try {
+    if (existsSync(cacheFile)) {
+      const parsed = JSON.parse(readFileSync(cacheFile, 'utf8'));
+      if (Array.isArray(parsed?.headers) && parsed.headers.length) {
+        return parsed.headers.map((h: unknown) => String(h ?? '').trim()).filter(Boolean);
+      }
+    }
+  } catch {
+    // 缓存损坏时重新拉取模板表头。
+  }
+  const py = `import json, sys, tempfile, urllib.request, os, openpyxl
+url = sys.argv[1]
+fd, tmp = tempfile.mkstemp(suffix=".xlsx"); os.close(fd)
+try:
+    urllib.request.urlretrieve(url, tmp)
+    wb = openpyxl.load_workbook(tmp, read_only=True, data_only=True)
+    ws = wb.active
+    row = next(ws.iter_rows(min_row=1, max_row=1, values_only=True), ())
+    wb.close()
+    print(json.dumps(["" if c is None else str(c).strip() for c in row], ensure_ascii=False))
+finally:
+    if os.path.exists(tmp): os.unlink(tmp)`;
+  try {
+    const res = spawnSync('python', ['-c', py, url], { encoding: 'utf8', timeout: 10000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+    if (res.status !== 0 || !res.stdout?.trim()) return undefined;
+    const headers = JSON.parse(res.stdout.trim().split(/\r?\n/).pop()!);
+    if (!Array.isArray(headers)) return undefined;
+    const clean = headers.map((h: unknown) => String(h ?? '').trim()).filter(Boolean);
+    if (!clean.length) return undefined;
+    mkdirSync(cacheDir, { recursive: true });
+    writeFileSync(cacheFile, JSON.stringify({ url, headers: clean, cachedAt: new Date().toISOString() }, null, 2) + '\n', 'utf8');
+    return clean;
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildRowsForTemplate(
+  headers: string[],
+  ctx: { account?: string; group?: string; targets: TargetEntry[]; message?: string; tag?: string },
+): unknown[][] {
+  return ctx.targets.map((t) =>
+    headers.map((raw) => {
+      const h = raw.trim();
+      if (/好友微信号/.test(h)) return t.id ?? '';
+      if (/群名|群聊/.test(h)) return ctx.group ?? '';
+      if (/微信号/.test(h)) {
+        return headers.some((x) => /好友微信号/.test(x)) ? (ctx.account ?? '') : (t.id ?? '');
+      }
+      if (/昵称/.test(h)) return t.id ?? '';
+      if (/原备注/.test(h)) return '';
+      if (/备注前缀|前缀/.test(h)) return t.prefix ?? '';
+      if (/新备注|备注名|备注/.test(h)) return t.remark ?? '';
+      if (/标签/.test(h)) return ctx.tag ?? '';
+      if (/消息\s*1$|^消息$/.test(h)) return ctx.message ?? '你好，这是一条测试消息。';
+      return '';
+    }),
+  );
+}
+
 export function writeTempTargetsWorkbook(
   root: string, runId: string, targets: TargetEntry[], filename = 'wechat-targets.xlsx',
 ): string {
@@ -557,6 +735,13 @@ function firstMatch(row: Record<string, any>, keys: string[], re?: RegExp): stri
   return '';
 }
 
+export function xhsLinkId(value: unknown, author = false): string | undefined {
+  const pattern = author
+    ? /^https?:\/\/(?:www\.)?xiaohongshu\.com\/user\/profile\/([a-f0-9]{24})\/?(?:[?#]|$)/i
+    : /^https?:\/\/(?:www\.)?xiaohongshu\.com\/(?:explore|discovery\/item|search_result)\/([a-f0-9]{24})\/?(?:[?#]|$)/i;
+  return String(value ?? '').trim().match(pattern)?.[1].toLowerCase();
+}
+
 export function extractSocialArtifacts(
   rows: Record<string, any[]> | undefined,
   platform: 'douyin' | 'xhs' | 'sph',
@@ -570,7 +755,8 @@ export function extractSocialArtifacts(
     if (!set) { set = new Set(); buckets.set(type, set); }
     set.add(clean);
   };
-  for (const table of Object.values(rows ?? {})) {
+  for (const [kind, table] of Object.entries(rows ?? {})) {
+    if (platform === 'xhs' && /comment|custom|action|duplicate/i.test(kind)) continue;
     if (!Array.isArray(table)) continue;
     for (const raw of table) {
       if (!raw || typeof raw !== 'object') continue;
@@ -590,16 +776,15 @@ export function extractSocialArtifacts(
         }
       } else if (platform === 'xhs') {
         const candidateNoteUrl = firstMatch(row, ['note_url', 'video_url', 'work_url', 'url']);
-        const noteUrl = candidateNoteUrl && !/\/user\/profile\//i.test(candidateNoteUrl) ? candidateNoteUrl : '';
-        if (noteUrl) add('xhs_note_url', noteUrl);
-        else {
-          const nid = firstMatch(row, ['video_id', 'note_id'], /^[a-f0-9]{16,32}$/i);
-          if (nid) add('xhs_note_url', `https://www.xiaohongshu.com/explore/${nid}`);
-        }
+        const linkId = xhsLinkId(candidateNoteUrl);
+        const nid = firstMatch(row, ['video_id', 'note_id'], /^[a-f0-9]{24}$/i)?.toLowerCase();
+        if (linkId && nid && linkId !== nid) continue;
+        if (linkId || nid) add('xhs_note_url', 'https://www.xiaohongshu.com/explore/' + (linkId || nid));
         const authorUrl = firstMatch(row, ['author_url', 'user_url', 'authorUrl'], /\/user\/profile\//i);
-        if (authorUrl) add('xhs_author_url', authorUrl);
+        const authorId = xhsLinkId(authorUrl, true);
+        if (authorId) add('xhs_author_url', 'https://www.xiaohongshu.com/user/profile/' + authorId);
         else if (sourceSkillId === ARTIFACT_PRODUCERS.xhs_author_url?.skillId) {
-          const aid = firstMatch(row, ['author_id', 'user_id'], /^[a-f0-9]{16,32}$/i);
+          const aid = firstMatch(row, ['author_id', 'user_id'], /^[a-f0-9]{24}$/i);
           if (aid) add('xhs_author_url', `https://www.xiaohongshu.com/user/profile/${aid}`);
         }
       } else {
@@ -716,23 +901,31 @@ export function stageFileForDevice(
     return commitRes.stdout.trim().split(/\r?\n/).pop()!;
   }
 
-  const base64 = readFileSync(localPath).toString('base64');
   const safeRunId = runId.replace(/[^a-zA-Z0-9_-]/g, '');
-  const remoteScript = [
+  const mkdirScript = [
     "$ErrorActionPreference = 'Stop'",
     "$dir = Join-Path $env:TEMP 'wanxiang-link-qa-runs\\" + safeRunId + "'",
     'New-Item -ItemType Directory -Force -Path $dir | Out-Null',
-    "$out = Join-Path $dir '" + safeFile + "'",
-    '$b64 = [Console]::In.ReadToEnd().Trim()',
-    '[IO.File]::WriteAllBytes($out, [Convert]::FromBase64String($b64))',
-    'Write-Output $out',
+    'Write-Output $dir',
   ].join('; ');
-  const res = runRemotePsEncoded(sshHost, remoteScript, runner, { input: base64, timeout: 20000 });
-  if (res.error || res.status !== 0 || !res.stdout?.trim()) {
-    const reason = res.error?.message || res.stderr?.trim().split(/\r?\n/)[0] || '未返回远端路径';
+  const dirRes = runRemotePsEncoded(sshHost, mkdirScript, runner, { timeout: 20000 });
+  if (dirRes.error || dirRes.status !== 0 || !dirRes.stdout?.trim()) {
+    const reason = dirRes.error?.message || dirRes.stderr?.trim().split(/\r?\n/)[0] || '创建远端目录失败';
     throw new Error('上传临时文件到测试机失败：' + reason);
   }
-  return res.stdout.trim().split(/\r?\n/).pop()!;
+  const remoteDir = dirRes.stdout.trim().split(/\r?\n/).pop()!;
+  const remoteFile = `${remoteDir}\\${safeFile}`;
+  const scpTarget = `${remoteDir.replace(/\\/g, '/')}/${safeFile}`;
+  const scpRes = runner(
+    'scp',
+    ['-B', '-q', '-oBatchMode=yes', '-oConnectTimeout=10', resolve(localPath), `${sshHost}:${scpTarget}`],
+    { encoding: 'utf8', timeout: 45000 },
+  );
+  if (scpRes.error || scpRes.status !== 0) {
+    const reason = scpRes.error?.message || scpRes.stderr?.trim().split(/\r?\n/)[0] || 'SCP 传输失败';
+    throw new Error('上传临时文件到测试机失败：' + reason);
+  }
+  return remoteFile;
 }
 
 function groupByUniqueBasename<T extends { localPath: string }>(items: T[]): T[][] {

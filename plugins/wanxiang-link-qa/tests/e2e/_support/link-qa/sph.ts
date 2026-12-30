@@ -52,9 +52,15 @@ export function checkAuthors(params:Record<string,any>,rows:Record<string,any>[]
 
 // MCP 的账号提示仅含末两位，不能作为跨账号持久化依据。
 export function localSphIdentity(device:string,env:string) {
-  if(device!=='local'||!process.env.APPDATA||env!=='dev')return;
-  const file=resolve(process.env.APPDATA,'com.aicodespark.worker3-app.dev','last-account.txt');
-  const account=existsSync(file)?readFileSync(file,'utf8').trim():'';
+  if(device!=='local'||!process.env.APPDATA)return;
+  const candidates=[
+    `com.aicodespark.worker3-app.${env}`,
+    'com.aicodespark.worker3-app.dev',
+    'com.aicodespark.worker3-app',
+  ];
+  const file=candidates.map(id=>resolve(process.env.APPDATA!,id,'last-account.txt')).find(existsSync);
+  if(!file)return;
+  const account=readFileSync(file,'utf8').trim();
   if(account)return createHash('sha256').update(account).digest('hex');
 }
 
@@ -178,9 +184,9 @@ export function checkSph(slug:string,p:Record<string,any>,tables:Record<string,u
 export async function runSph(root:string,args:string[]){
   const [device,env,skill,mode,...rest]=args;
   const block=(reason:string)=>({rows:[{status:'BLOCKED',reason}]});
-  if(!['local','test-pc'].includes(device)|| (env!=='dev'&&env!=='test')||
+  if(!['local','test-pc'].includes(device)|| !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(env ?? '')||
     !['all',...order].includes(skill)||!['--check','--run'].includes(mode)||rest.length%2)
-    return block('用法 --sph local|test-pc dev|test all|keyword|post|user|author|video|monitor|action --check|--run');
+    return block('用法 --sph local|test-pc auto|dev|test|prod all|keyword|post|user|author|video|monitor|action --check|--run');
   const values:Record<string,string>={};
   for(let i=0;i<rest.length;i+=2){
     const k=rest[i];

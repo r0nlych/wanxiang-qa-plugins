@@ -19,7 +19,7 @@ import { validVersion, timing } from './runtime.ts';
 import { execute } from './session.ts';
 import { dispatch } from './dispatch.ts';
 import { reserve, runHosted } from './mcp.ts';
-import { backends, negativeSample } from './controlled.ts';
+import { resolveBackend, isValidEnvironment, negativeSample } from './controlled.ts';
 import { profiles } from './profiles.ts';
 const read = (p: string) => JSON.parse(readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
 export async function start(name: string, [command, ...args]: string[]) {
@@ -116,7 +116,7 @@ export async function start(name: string, [command, ...args]: string[]) {
       const spec = read(args[0]);
       if (command !== 'preflight' && spec.offlineOnly) throw Error('离线数据不能提交');
       if (
-        !['dev', 'test'].includes(spec.environment) ||
+        !isValidEnvironment(spec.environment) ||
         !safeId(spec.host) ||
         (spec.version !== undefined && !validVersion(spec.version)) ||
         !['normal', 'negative'].includes(spec.mode) ||
@@ -133,7 +133,7 @@ export async function start(name: string, [command, ...args]: string[]) {
         host: spec.host,
         version: spec.version ?? '',
         pollMs: spec.pollMs,
-        backend: backends[spec.environment as keyof typeof backends],
+        backend: resolveBackend(String(spec.environment ?? 'auto')),
         resourceId: spec.resourceId,
         browserIds: spec.browserIds,
         intent: command === 'preflight' ? 'preflight' : spec.mode,

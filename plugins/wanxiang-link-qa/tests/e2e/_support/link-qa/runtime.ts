@@ -61,17 +61,24 @@ export function schema(profile: Pick<Profile, 'skillId'>, m: any, pin?: string) 
 // 只有已知前置拒绝才可从 request_failed 归为未受理。断线或已带任务号仍按未知处理。
 const refusalCodes = new Set([
   'PROFILE_REQUIRED',
+  'PROFILE_NOT_FOUND',
+  'STATE_CONFLICT',
+  'CLIENT_REJECTED',
   'VERSION_MISMATCH',
   'NOT_PURCHASED',
   'LOGIN_REQUIRED',
   'SKILL_NOT_READY',
   'ACCOUNT_CHANGED',
   'OPERATION_USED',
+  'INSUFFICIENT_CREDITS',
 ]);
 export const explicitRefusal = (code: string) => refusalCodes.has(code);
 export function explain(code: string) {
   const messages: Record<string, string> = {
     PROFILE_REQUIRED: '需要已登录的浏览器档案，未确认平台登录',
+    PROFILE_NOT_FOUND: '指定的浏览器档案在当前客户端中不存在',
+    STATE_CONFLICT: '任务状态已变化，请刷新后重试',
+    CLIENT_REJECTED: '客户端拒绝了本次请求',
     VERSION_MISMATCH: '客户端报告技能版本或身份不匹配',
     MAIN_UNAVAILABLE: '客户端主窗口不可用',
     CLIENT_NETWORK_ERROR: '客户端读取业务服务失败',
@@ -81,6 +88,8 @@ export function explain(code: string) {
     SKILL_NOT_READY: '技能未就绪',
     ACCOUNT_CHANGED: '账号上下文已变化',
     FORBIDDEN: '当前会话无此操作权限',
+    INSUFFICIENT_CREDITS: '当前账号可用积分不足',
+    INVALID_ARGUMENTS: '提交参数未通过客户端校验',
   };
   return Object.hasOwn(messages, code) ? messages[code] : '未取得有效客户端回执';
 }

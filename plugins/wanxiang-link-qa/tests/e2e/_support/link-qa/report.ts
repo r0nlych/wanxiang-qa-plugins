@@ -213,6 +213,7 @@ export type TaskEvidence = {
   taskUid: string;
   generation?: number;
   resultFilter?: 'kept' | 'duplicates' | 'all';
+  socialReview?: { failures: string[]; cached?: string[]; missing?: string };
   queryCode?: string;
   outcome?: string;
   rawStatus?: string;

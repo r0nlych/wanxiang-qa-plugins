@@ -18,7 +18,7 @@ import { createMcpWechatSource } from '../../data-prep/wechat.ts';
 import type { DataPrepTarget, ProvidedInput } from '../../data-prep/types.ts';
 import { route } from './route.ts';
 import { forms, inspectWechat, dispatch } from './dispatch.ts';
-import { backends } from './controlled.ts';
+import { resolveBackend } from './controlled.ts';
 import { checkReadTarget, openConnection } from './mcp.ts';
 import { profiles } from './profiles.ts';
 import type { Plan } from './route.ts';
@@ -345,7 +345,7 @@ export async function runSuite(
         'pause-resume',
       ].includes(s.execution.mode);
       const conn = controlled
-        ? openConnection(root, plan.target, host, backends[env])
+        ? openConnection(root, plan.target, host, resolveBackend(env))
         : undefined;
       try {
         if (conn) {

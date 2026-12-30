@@ -2,7 +2,7 @@
   "name": "wanxiang-link-qa",
   "private": true,
   "type": "module",
-  "version": "0.16.11",
+  "version": "0.17.0",
   "engines": {
     "node": ">=24"
   }

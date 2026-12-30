@@ -6,8 +6,8 @@ import { mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { hostname } from 'node:os';
 import { readFileSync, writeFileSync, mkdirSync, realpathSync, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { Controlled, backends, identifier, prepareCall, type Options, type Args } from './controlled.ts';
+import { createHash, randomUUID } from 'node:crypto';
+import { Controlled, backends, isValidIdentifier, isValidEnvironment, resolveBackend, prepareCall, type Options, type Args } from './controlled.ts';
 import { ReadRefusal, Client, stdio } from './rpc.ts';
 import { execute, assess } from './session.ts';
 import { isWorkspace, record, safeId, validGeneration, type Profile } from './report.ts';
@@ -83,7 +83,11 @@ export function targetHost(root: string, device: Device) {
 const runtimeCommit = 'e8677f521f00ad1554265104e3dee7d1fc44d5d8';
 function launcher(root: string) {
   if (process.env.WANXIANG_QA_HOST) return process.env.WANXIANG_QA_HOST;
-  if (isWorkspace(root)) return resolve(root, '../worker3-app/packages/worker3-harness/mcp/dist/controlled/qa-host.mjs');
+  if (isWorkspace(root)) {
+    const standalone = resolve(root, 'mcp/dist/qa-host.mjs');
+    if (existsSync(standalone) || existsSync(resolve(root, 'mcp/build.mjs'))) return standalone;
+    return resolve(root, '../worker3-app/packages/worker3-harness/mcp/dist/controlled/qa-host.mjs');
+  }
   const manual = resolve(root, 'bin/qa-host.mjs');
   return existsSync(manual) ? manual : resolve(root, 'bin', runtimeCommit, 'qa-host.mjs');
 }
@@ -122,13 +126,36 @@ export function setupHost(root: string) {
   }
 }
 
+function remoteQaHost(root: string, device: Device) {
+  if (device !== 'test-pc') return undefined;
+  const path = resolve(root, 'config/local/test-pc.local.json');
+  if (!existsSync(path)) return undefined;
+  try {
+    const cfg = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+    return typeof cfg.remoteQaHost === 'string' && cfg.remoteQaHost.trim()
+      ? cfg.remoteQaHost.trim()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function launchArgs(root: string, device: Device, host: string, backend: string) {
-  const channel = backend === backends.dev ? 'dev' : backend === backends.test ? 'test' : undefined;
+  const channel =
+    Object.entries(backends).find(([, hostVal]) => hostVal === backend)?.[0] ??
+    (isValidEnvironment(backend) ? backend : undefined);
   if (!channel || !host || targetHost(root, device) !== host) throw Error('目标或环境不匹配');
   const entry = launcher(root);
   if (!isAbsolute(entry) || !/[/\\]qa-host\.mjs$/i.test(entry))
     throw Error('请指定公司提供的 qa-host.mjs 绝对路径');
-  return [entry, ...(device === 'test-pc' ? ['--ssh', 'test-pc'] : ['--local']), host, channel];
+  const remoteEntry = remoteQaHost(root, device);
+  return [
+    entry,
+    ...(device === 'test-pc' ? ['--ssh', 'test-pc'] : ['--local']),
+    host,
+    channel,
+    ...(remoteEntry ? [remoteEntry] : []),
+  ];
 }
 // 客户端会话核验和写授权由目标机 MCP 处理。插件不持有 SSH 凭据或签发票据。
 export async function runHosted(
@@ -203,7 +230,105 @@ export type LiveSkill = {
   category?: string;
   tags?: string[];
   description?: string;
+  installed?: boolean;
+  source?: string;
 };
+export type BrowserInfo = {
+  browserId: string;
+  name?: string;
+  engine?: string;
+  platform?: string;
+  busy?: boolean;
+  status?: string;
+  authorizedAccounts?: Array<Record<string, unknown>>;
+};
+export async function listBrowsers(
+  client: Pick<Client, 'read' | 'has'>,
+  signal: AbortSignal,
+): Promise<BrowserInfo[]> {
+  const items: BrowserInfo[] = [];
+  for (let after = 0; ; ) {
+    const page = await client.read('browser_list', { after, limit: 100 }, signal);
+    if (
+      !Array.isArray(page.items) ||
+      !Number.isSafeInteger(page.total) ||
+      page.items.length > 100 ||
+      after + page.items.length > page.total
+    )
+      throw Error('档案列表不完整');
+    for (const b of page.items) {
+      if (typeof b?.browserId !== 'string' || !b.browserId) continue;
+      const d = client.has('browser_status')
+        ? await client.read('browser_status', { browserId: b.browserId }, signal)
+        : b;
+      if (d.browserId !== b.browserId) throw Error('档案身份不符');
+      items.push({
+        browserId: b.browserId,
+        name: typeof d.name === 'string' ? d.name : typeof b.name === 'string' ? b.name : undefined,
+        engine: typeof d.engine === 'string' ? d.engine : typeof b.engine === 'string' ? b.engine : undefined,
+        platform: typeof d.platform === 'string' ? d.platform : typeof b.platform === 'string' ? b.platform : undefined,
+        busy: typeof d.busy === 'boolean' ? d.busy : typeof b.busy === 'boolean' ? b.busy : undefined,
+        status: typeof d.status === 'string' ? d.status : typeof b.status === 'string' ? b.status : undefined,
+        authorizedAccounts: Array.isArray(d.authorizedAccounts) ? d.authorizedAccounts : undefined,
+      });
+    }
+    after += page.items.length;
+    if (after === page.total) break;
+    if (!page.items.length || page.next !== after) throw Error('档案分页异常');
+  }
+  return items;
+}
+export function pickBestBrowser(
+  browsers: BrowserInfo[],
+  platform: string,
+  engines: string[] = [],
+): BrowserInfo | undefined {
+  const normalize = (v: unknown) =>
+    String(v ?? '')
+      .toLowerCase()
+      .replace(/[\s_-]/g, '');
+  const aliases =
+    platform === '抖音'
+      ? ['抖音', 'dy', 'douyin', 'douyin.com', 'www.douyin.com']
+      : platform === '小红书'
+        ? ['小红书', 'xhs', 'xiaohongshu', 'xiaohongshu.com', 'www.xiaohongshu.com', 'rednote']
+        : platform === '视频号'
+          ? ['视频号', 'sph', 'shipinhao', 'channels', 'channels.weixin.qq.com']
+          : [normalize(platform)];
+  const matches = (v: string) => aliases.includes(v);
+  const candidates: Array<{ browser: BrowserInfo; score: number; matched: boolean }> = [];
+  for (const b of browsers) {
+    const platformTags = [b.platform].map(normalize).filter(Boolean);
+    if (platformTags.length && !platformTags.some(matches)) continue;
+    const history = Array.isArray(b.authorizedAccounts)
+      ? b.authorizedAccounts.map((r: any) => normalize(r?.platform)).filter(Boolean)
+      : [];
+    const matched = platformTags.some(matches) || history.some(matches);
+    if (!matched && history.length) continue;
+    const score =
+      Number(Boolean(b.engine && engines.includes(b.engine))) * 2 +
+      Number(b.busy === false || b.status === 'idle');
+    candidates.push({ browser: b, score, matched });
+  }
+  const ranked = candidates.filter((c) => c.matched).sort((a, b) => b.score - a.score);
+  return ranked[0]?.browser ?? (candidates.length === 1 ? candidates[0].browser : undefined);
+}
+export async function inspectBrowsers(
+  root: string,
+  target: Device,
+  env: string,
+) {
+  const host = targetHost(root, target) ?? (target === 'local' ? hostname() : undefined);
+  if (!host) throw Error('未找到目标主机绑定');
+  const conn = openConnection(root, target, host, resolveBackend(env));
+  try {
+    await checkReadTarget(conn, AbortSignal.timeout(60000));
+    const items = await listBrowsers(conn.client, AbortSignal.timeout(60000));
+    return { host, environment: env, ok: true as const, items };
+  } finally {
+    await conn.close();
+  }
+}
 export async function searchSkills(
   client: Pick<Client, 'read'>, signal: AbortSignal,
   filters: { query?: string; category?: string; source?: string } = {},
@@ -224,8 +349,10 @@ export async function getSkill(
   const query = { skillId, ...(version ? { version } : {}) };
   return schema({ skillId }, await client.read('skill_get', query, signal), version);
 }
-export type TaskCommand = 'task_logs' | 'task_history' | 'task_get' | 'task_list'
-  | 'task_list_by_skill' | 'task_history_skills' | 'task_control';
+export type TaskCommand = 'task_logs' | 'task_history' | 'task_get' | 'task_result' | 'task_list'
+  | 'task_list_by_skill' | 'task_history_skills' | 'task_control'
+  | 'task_lookup' | 'task_retry_info' | 'task_retry' | 'task_sources' | 'task_source_targets'
+  | 'schedule_create';
 export async function taskCommand(
   client: Pick<Client, 'call' | 'controlRequiresVersion'>, action: TaskCommand,
   args: Record<string, unknown>, signal: AbortSignal,
@@ -238,6 +365,9 @@ export async function taskCommand(
       throw Error('任务快照与任务号不符或缺少任务版本，未发送控制命令');
     args = { ...args, version: snapshot.data.version };
   }
+  if (action === 'task_retry' && args.operationId === undefined) {
+    args = { ...args, operationId: randomUUID() };
+  }
   return client.call(action, args, signal);
 }
 // 只转述经过白名单匹配的启动失败，不把本地路径、账号或其他 stderr 当成对外错误信息。
@@ -245,11 +375,17 @@ export async function checkReadTarget(conn: Connection, signal: AbortSignal) {
   try {
     await conn.client.init(signal);
     const info = await conn.client.probe(signal);
-    if (info.target !== conn.host || info.identifier !== identifier || info.backend !== conn.backend)
+    if (
+      info.target !== conn.host ||
+      !isValidIdentifier(info.identifier) ||
+      (conn.backend !== 'auto' && info.backend !== conn.backend)
+    )
       throw Error('请求目标环境不匹配，请核对设备、客户端和后端，未切换目标');
   } catch (err) {
     const hint = (await conn.readStderr?.()) || '';
-    const mismatch = /^QA 启动失败：QA 项目后端环境不匹配（预期 (dev|test)，实际 (dev|test|未配置)）。未切换目标。$/.exec(hint);
+    if (hint.startsWith('QA 启动失败：当前打开的客户端环境为'))
+      throw Error(hint.replace(/^QA 启动失败：/, ''));
+    const mismatch = /^QA 启动失败：QA 项目后端环境不匹配（预期 ([^，]+)，实际 ([^）]+)）。未切换目标。$/.exec(hint);
     if (mismatch)
       throw Error('请求目标后端不匹配（预期 ' + mismatch[1] + '，实际 ' + mismatch[2] + '），未切换目标。请核对 --env 与项目配置');
     if (hint.startsWith('QA 启动失败：QA 目标主机不匹配'))

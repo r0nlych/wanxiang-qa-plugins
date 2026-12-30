@@ -2,16 +2,20 @@ import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { fieldsOf } from './parameters.ts';
 import {
-  ARTIFACT_PRODUCERS, composeMoments, loadPool, pickCompletedTask, pickWechatMeta, pickWechatTargets,
-  writeTempLinksWorkbook, writeTempTargetsWorkbook,
+  ARTIFACT_PRODUCERS, composeMoments, loadPool, pickCompletedTask, pickImportCaseFile, pickWechatMeta, pickWechatTargets, xhsLinkId,
+  writeTempLinksWorkbook, writeTempTargetsWorkbook, writeTempWorkbook,
+  readTemplateHeaders, buildRowsForTemplate,
   type ArtifactType, type MomentsNegativeKind, type PoolState, type TargetEntry,
 } from './pool.ts';
 
 export type ParsedField = {
   key: string; label: string; type: string; required: boolean; defaultValue?: unknown;
-  options?: Array<{ value: unknown; label?: string }>; min?: number; max?: number;
+  options?: Array<{ value: unknown; label?: string }>; description?: string; min?: number; max?: number;
   minItems?: number; maxItems?: number; history?: string; range?: boolean; step?: number;
   when?: Array<Record<string, unknown>>; skillIds?: string[]; tabValues?: string[];
+  extraColumns?: Array<Record<string, unknown>>;
+  templateUrl?: string;
+  columnTypes?: Record<string, string>;
 };
 export type SocialActionKind = 'like' | 'follow' | 'comment' | 'msg';
 export function detectActionKind(f: Pick<ParsedField, 'key' | 'label'>): SocialActionKind | null {
@@ -81,6 +85,7 @@ export function parseLiveForm(rawForm: Record<string, any>[]): ParsedField[] {
     };
     const def = f.defaultValue !== undefined ? f.defaultValue : f.default;
     if (def !== undefined) out.defaultValue = def;
+    if (typeof f.description === 'string' && f.description) out.description = f.description;
     if (Array.isArray(f.options)) out.options = f.options.map((o: any) => (o && typeof o === 'object' ? { value: o.value ?? o.label, ...(o.label !== undefined ? { label: String(o.label) } : {}) } : { value: o, label: String(o) }));
     if (typeof f.min === 'number') out.min = f.min;
     if (typeof f.max === 'number') out.max = f.max;
@@ -90,6 +95,13 @@ export function parseLiveForm(rawForm: Record<string, any>[]): ParsedField[] {
     if (typeof f.maxItems === 'number') out.maxItems = f.maxItems;
     if (typeof f.history === 'string' && f.history) out.history = f.history;
     if (Array.isArray(f.when) && f.when.length) out.when = f.when;
+    if (Array.isArray(f.extraColumns) && f.extraColumns.length) out.extraColumns = f.extraColumns;
+    if (typeof f.templateUrl === 'string' && f.templateUrl.trim()) out.templateUrl = f.templateUrl.trim();
+    if (f.columnTypes && typeof f.columnTypes === 'object' && !Array.isArray(f.columnTypes)) {
+      out.columnTypes = Object.fromEntries(
+        Object.entries(f.columnTypes as Record<string, unknown>).map(([k, v]) => [k, String(v ?? '')]),
+      );
+    }
     if (out.type.toLowerCase() === 'tabs' && Array.isArray(f.children)) {
       const tabValues = f.children
         .map((c: any) => (c && typeof c === 'object' ? c.value : undefined))
@@ -141,7 +153,8 @@ function pickLinks(pool: PoolState, art: ArtifactType, device: string, env: stri
 
 export function fillParamsFromPool(opts: {
   root: string; runId: string; skillId: string; device: 'local' | 'test-pc';
-  environment: 'dev' | 'test'; rawForm: Record<string, any>[]; overrides?: AutoFillOverrides;
+  environment: 'dev' | 'test'; rawForm: Record<string, any>[]; inputSchema?: Record<string, any>[];
+  overrides?: AutoFillOverrides;
 }): {
   params: Record<string, any>; usedArtifacts: string[];
   missingArtifacts: Array<{ type: ArtifactType; producer?: Producer }>;
@@ -158,7 +171,10 @@ export function fillParamsFromPool(opts: {
     isArr(f) ? list.slice(0, take) : list.slice(0, take).join(',');
 
   for (const f of fields) {
-    if (f.defaultValue !== undefined) { defaults.set(f.key, f.defaultValue); params[f.key] = structuredClone(f.defaultValue); }
+    if (f.defaultValue !== undefined) {
+      defaults.set(f.key, f.defaultValue);
+      if (!SKIP_TYPES.has(f.type.toLowerCase())) params[f.key] = structuredClone(f.defaultValue);
+    }
     if (f.options?.length || f.type.toLowerCase() === 'tabs' || /(source|mode|type|来源|模式|方式)/i.test(`${f.key} ${f.label}`)) branches.push(`${f.key}:${f.type}`);
   }
 
@@ -224,17 +240,50 @@ export function fillParamsFromPool(opts: {
         : { active: '0', active_num: '0' };
       continue;
     }
+    if (fType === 'json') {
+      if (f.defaultValue !== undefined) params[f.key] = structuredClone(f.defaultValue);
+      continue;
+    }
     if (fType === 'select-month') {
       params[f.key] = f.defaultValue ?? '';
       continue;
     }
-    if (fType === 'radio' || fType === 'select') {
+    if (fType === 'radio' || fType === 'radio-group' || fType === 'select') {
       const validDefault = f.defaultValue !== undefined && (
         !f.options?.length || f.options.some((o) => String(o.value) === String(f.defaultValue))
       );
       if (validDefault) params[f.key] = f.defaultValue;
       else if (f.options?.length) params[f.key] = f.options[0].value;
       else if (f.defaultValue !== undefined) params[f.key] = f.defaultValue;
+      continue;
+    }
+    if (fType === 'form-group' && !f.required) {
+      params[f.key] = Array.isArray(f.defaultValue) ? structuredClone(f.defaultValue) : [];
+      continue;
+    }
+    if (fType === 'form-group' && f.columnTypes && Object.keys(f.columnTypes).length) {
+      const acct = ovr.accounts?.[0] ?? ovr.accountId ?? (ovr.allowPoolWechatFallback === false ? undefined : privatePool.wechatAccounts[0]?.id);
+      const tgt = pickWechatTargets(opts.root, { count: 1, explicitTargets: ovr.targets })[0]?.id;
+      const row: Record<string, unknown> = {};
+      let missingCol = false;
+      for (const [ck, ct] of Object.entries(f.columnTypes)) {
+        const low = ct.toLowerCase();
+        if (low === 'wechat-account') {
+          if (acct) row[ck] = acct;
+          else missingCol = true;
+        } else if (low === 'wechat-contacts') {
+          if (tgt) row[ck] = [tgt];
+          else missingCol = true;
+        } else {
+          row[ck] = '';
+        }
+      }
+      if (missingCol) {
+        missing.set('wechat_account', { type: 'wechat_account', producer: { label: '已登录微信账号或目标好友' } });
+      } else {
+        params[f.key] = [row];
+        used.add('wechat_account');
+      }
       continue;
     }
     if (fType === 'multiselect' || fType === 'multi-select' || fType === 'select-area') {
@@ -270,7 +319,10 @@ export function fillParamsFromPool(opts: {
       if (f.required && !params[f.key]) missing.set('notify_email', { type: 'notify_email', producer: { label: '缺少接收邮箱，可用 --notify 指定' } });
       continue;
     }
-    const isFile = /file|upload/i.test(f.type) || /(xlsx|xls|csv|source_?file|target_?file|file_?path|excel|workbook|名单|表格|上传)/i.test(text) || /(^|[_\-\s])file([_\-\s]|$)/.test(text);
+    const isFileNameText = fType !== 'file-picker' && /(file_?name|save_?name|output_?name|文件名|输出名)/i.test(text);
+    const isFile = fType === 'file-picker' || (!isFileNameText && fType !== 'folder-picker' && (
+      /file|upload/i.test(f.type) || /(xlsx|xls|csv|source_?file|target_?file|file_?path|excel|workbook|名单|表格|上传)/i.test(text) || /(^|[_\-\s])file([_\-\s]|$)/.test(text)
+    ));
     if (isFile) {
       if (ovr.targetFile) {
         params[f.key] = ovr.targetFile;
@@ -296,13 +348,61 @@ export function fillParamsFromPool(opts: {
             generatedFiles.push(xlsx);
             used.add(hitArt);
           } else {
-            missing.set(primaryArt, { type: primaryArt, producer: ARTIFACT_PRODUCERS[primaryArt] });
+            const presetCase = !ovr.targets?.length && !ovr.count
+              ? pickImportCaseFile(opts.root, {
+                  skillId: opts.skillId,
+                  platform: plat,
+                  negative: ovr.mode === 'negative',
+                  preferAuthor,
+                })
+              : undefined;
+            if (presetCase) {
+              params[f.key] = presetCase.absPath;
+              generatedFiles.push(presetCase.absPath);
+              used.add(primaryArt);
+            } else {
+              missing.set(primaryArt, { type: primaryArt, producer: ARTIFACT_PRODUCERS[primaryArt] });
+            }
           }
         } else if (/(wechat|wx|friend|contact|微信|添加|目标|微信号|手机号)/i.test(ctx)) {
-          const xlsx = writeTempTargetsWorkbook(opts.root, opts.runId, pickWechatTargets(opts.root, { count: ovr.count, explicitTargets: ovr.targets }));
-          params[f.key] = xlsx;
-          generatedFiles.push(xlsx);
-          used.add('wechat_target');
+          // 微信正向名单强依赖当前登录账号的真实好友关系，只走动态取数；仅负向边界模式优先复用现成 import-cases 样本。
+          const presetCase = ovr.mode === 'negative' && !ovr.targets?.length && !ovr.count && !f.templateUrl
+            ? pickImportCaseFile(opts.root, {
+                skillId: opts.skillId,
+                platform: 'wechat',
+                negative: true,
+              })
+            : undefined;
+          if (presetCase) {
+            params[f.key] = presetCase.absPath;
+            generatedFiles.push(presetCase.absPath);
+            used.add('wechat_target');
+          } else {
+            const targets = pickWechatTargets(opts.root, { count: ovr.count, explicitTargets: ovr.targets });
+            const tplHeaders = f.templateUrl && ovr.mode !== 'negative'
+              ? readTemplateHeaders(opts.root, f.templateUrl)
+              : undefined;
+            let xlsx: string;
+            if (tplHeaders?.length) {
+              const acct = ovr.accounts?.[0] ?? ovr.accountId ?? privatePool.wechatAccounts[0]?.id;
+              const grp = privatePool.wechatGroups?.[0];
+              const msg = Array.isArray(generic.copywriting?.messages) ? String(generic.copywriting.messages[0] ?? '') : undefined;
+              const rows = buildRowsForTemplate(tplHeaders, { account: acct, group: grp, targets, message: msg });
+              xlsx = writeTempWorkbook(opts.root, opts.runId, tplHeaders, rows, `${f.key}-template.xlsx`);
+            } else {
+              const desc = `${f.description ?? ''} ${f.label}`;
+              const hasTagCol = /标签/.test(desc) || fields.some((x) => /unified_?tag|统一标签|^tags?$/i.test(`${x.key} ${x.label}`) && !/wechat-tags/.test(x.type.toLowerCase()));
+              const isRemarkList = /表头为.*备注|新备注|备注名|目标列|原备注/.test(desc) || (/备注/.test(desc) && !/验证|前缀|招呼|发送结果/.test(desc));
+              xlsx = isRemarkList && params.action !== 'remark'
+                ? writeTempWorkbook(opts.root, opts.runId, ['微信号', '备注'], targets.map((t) => [t.id ?? '', t.remark ?? '']), 'wechat-remark.xlsx')
+                : hasTagCol && !/验证|招呼/.test(desc)
+                  ? writeTempWorkbook(opts.root, opts.runId, ['微信号', '标签'], targets.map((t) => [t.id ?? '', '']), 'wechat-tags.xlsx')
+                  : writeTempTargetsWorkbook(opts.root, opts.runId, targets);
+            }
+            params[f.key] = xlsx;
+            generatedFiles.push(xlsx);
+            used.add('wechat_target');
+          }
         }
       }
       continue;
@@ -415,6 +515,19 @@ export function fillParamsFromPool(opts: {
                 : '已登录微信账号',
             },
           });
+        } else if (fType === 'wechat-name-shortcut' && f.extraColumns?.length) {
+          const now = new Date();
+          const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          params[f.key] = deduped.slice(0, wanted).map((acct) => {
+            const row: Record<string, unknown> = { wechat: acct };
+            for (const col of f.extraColumns!) {
+              const ck = String(col.key ?? '');
+              if (!ck) continue;
+              row[ck] = String(col.type ?? '').toLowerCase() === 'date-range' ? [today, today] : '';
+            }
+            return row;
+          });
+          used.add('wechat_account');
         } else {
           params[f.key] = deduped.slice(0, wanted);
           used.add('wechat_account');
@@ -442,6 +555,9 @@ export function fillParamsFromPool(opts: {
     if (/(block|exclude|blacklist|negative_?word|filter_?word|屏蔽词|排除词|过滤词|黑名单词)/i.test(text)) { params[f.key] = asListOrStr(f, Array.isArray(generic.blockKeywords) ? generic.blockKeywords : []); used.add('block_keywords'); continue; }
     if (/(intent|trigger|lead_?word|意向词|触发词|线索词|拦截词)/i.test(text)) { params[f.key] = asListOrStr(f, Array.isArray(generic.intentKeywords) ? generic.intentKeywords : []); used.add('intent_keywords'); continue; }
     if (/(keyword|kw|search_?term|search_?word|query|industry|topic|关键词|行业词|搜索词|词条)/i.test(text)) {
+      if (typeof f.defaultValue === 'string' && f.defaultValue.trim() && /定义|标准/.test(f.label)) {
+        params[f.key] = f.defaultValue; continue;
+      }
       const kws = ovr.keywords?.length ? ovr.keywords : Array.isArray(generic.keywords) ? generic.keywords.slice(0, 2) : [];
       params[f.key] = isArr(f) ? kws : kws.join(','); used.add('keywords'); continue;
     }
@@ -463,6 +579,19 @@ export function fillParamsFromPool(opts: {
     if (f.options?.length && isBlank(params[f.key])) params[f.key] = f.options[0].value;
   }
 
+  // 文件导入已填充时，不自动并填可选的单个目标文本框（避免二选一冲突）。
+  if (fields.some((f) => f.type.toLowerCase() === 'file-picker' && !isBlank(params[f.key]))) {
+    for (const f of fields) {
+      if (
+        !f.required &&
+        f.type.toLowerCase() === 'text' &&
+        /^(wechat|wx_?id|remark)$/i.test(f.key) &&
+        !Object.hasOwn(ovrParams, f.key)
+      ) {
+        delete params[f.key];
+      }
+    }
+  }
   // 区间一致性保护：maxIntervalSec 不得小于 minIntervalSec。
   if (params.minIntervalSec !== undefined && params.maxIntervalSec !== undefined
     && Number.isFinite(Number(params.minIntervalSec)) && Number.isFinite(Number(params.maxIntervalSec))
@@ -486,7 +615,48 @@ export function fillParamsFromPool(opts: {
   for (const f of fields) {
     if (!isActive(f, params, defaults, ovrParams) && !Object.hasOwn(ovrParams, f.key)) delete params[f.key];
   }
-  Object.assign(params, ovrParams);
+  if (ovr.mode !== 'negative') {
+    const textTypeKeys = new Set<string>();
+    const rawMultiple = new Map<string, boolean>();
+    const scanForm = (nodes: Record<string, any>[]) => {
+      for (const node of nodes) {
+        if (!node || typeof node !== 'object') continue;
+        if (typeof node.key === 'string' && node.multiple === true) rawMultiple.set(node.key, true);
+        if (Array.isArray(node.children)) scanForm(node.children);
+      }
+    };
+    scanForm(opts.rawForm);
+    for (const f of fields) {
+      const t = f.type.toLowerCase();
+      if (
+        ['radio', 'radio-group', 'tabs', 'select-month', 'hidden'].includes(t) ||
+        (t === 'select' && !rawMultiple.get(f.key))
+      ) {
+        textTypeKeys.add(f.key);
+      }
+    }
+    if (Array.isArray(opts.inputSchema)) {
+      for (const def of opts.inputSchema) {
+        if (
+          def &&
+          typeof def === 'object' &&
+          typeof def.key === 'string' &&
+          (def.type === 'text' || def.type === 'textarea')
+        ) {
+          textTypeKeys.add(def.key);
+        }
+      }
+    }
+    Object.assign(params, ovrParams);
+    for (const k of textTypeKeys) {
+      if (Object.hasOwn(params, k)) {
+        const v = params[k];
+        if (typeof v === 'number' || typeof v === 'boolean') params[k] = String(v);
+      }
+    }
+  } else {
+    Object.assign(params, ovrParams);
+  }
   const unfilledRequired: string[] = [];
   if (ovr.mode !== 'negative') {
     for (const f of fields) {
@@ -506,7 +676,9 @@ export function deriveTestCases(opts: {
   device: 'local' | 'test-pc';
   environment: 'dev' | 'test';
   rawForm: Record<string, any>[];
+  inputSchema?: Record<string, any>[];
   baseOverrides?: AutoFillOverrides;
+  onlyBaseline?: boolean;
 }): DerivedTestCase[] {
   const baseOvr: AutoFillOverrides = { ...(opts.baseOverrides ?? {}) };
   const cases: DerivedTestCase[] = [];
@@ -520,6 +692,7 @@ export function deriveTestCases(opts: {
     device: opts.device,
     environment: opts.environment,
     rawForm: opts.rawForm,
+    inputSchema: opts.inputSchema,
     overrides: baseOvr,
   });
   cases.push({
@@ -529,6 +702,7 @@ export function deriveTestCases(opts: {
     overrides: baseOvr,
     filled: baselineFilled,
   });
+  if (opts.onlyBaseline) return cases;
 
   // 非监控/非互动技能的去重开关按实时表单生成对照；radio 仅限视频号避免抖音/小红书多筛选组合爆炸。
   if (!/monitor|action/.test(opts.skillId)) {
@@ -874,6 +1048,36 @@ export function matchesActionTarget(row: Record<string, any>, actionKey: string)
   return false;
 }
 
+// 结果链接可能只是提交值的回显，独立核对采集 ID 与评论归属。
+function checkXhsNotes(params: Record<string, any>, tables: Record<string, unknown[]>, failures: string[]) {
+  const raw = params.video_urls ?? params.videoUrl ?? params.targetUrls;
+  const links = Array.isArray(raw) ? raw : String(raw ?? '').split(/[\s,，]+/).filter(Boolean);
+  const targets = new Set(links.map(v => xhsLinkId(v)));
+  const explicit = targets.size && !targets.has(undefined);
+  const notes = new Set<string>();
+  for (const row of (tables.xhs_video_notes ?? []) as Record<string, any>[]) {
+    const id = norm(row?.note_id);
+    const urlId = xhsLinkId(row?.url ?? row?.note_url);
+    if (id) notes.add(id);
+    if (id && urlId && id !== urlId) failures.push('结果链接与采集笔记 ID 不一致');
+    else if (explicit && id && !targets.has(id)) failures.push('采集笔记 ID 超出提交范围');
+  }
+  for (const row of (tables.xhs_video_comments ?? []) as Record<string, any>[]) {
+    const id = norm(row?.note_id);
+    if (id && (notes.size ? !notes.has(id) : explicit && !targets.has(id)))
+      failures.push('评论所属笔记与目标或采集结果不一致');
+    const text = String(row?.content ?? row?.comment ?? '');
+    // 仅在提取值只出现在技术短语中、且没有明确留号上下文时判异常。
+    const handle = norm(row?.wechat);
+    if (row?.matched_word !== '微信号线索' || !/^[a-z]{6,20}$/.test(handle) ||
+        /微信|微[信号]|加我|wechat|\bvx\b/i.test(text)) continue;
+    const phrases = /\bAI\s+([a-z]+)\b/gi;
+    if ([...text.matchAll(phrases)].some(m => norm(m[1]) === handle) &&
+        !norm(text.replace(phrases, '')).includes(handle))
+      failures.push('把 AI 技术短语中的英文单词误识别为微信号');
+  }
+}
+
 export function checkSocialOutcome(input: {
   skillId: string;
   params: Record<string, any>;
@@ -891,13 +1095,17 @@ export function checkSocialOutcome(input: {
   }
   const rows = SOCIAL_RESULT_TABLES.flatMap((t) => (Array.isArray(input.tables?.[t]) ? input.tables[t] : []))
     .filter((r): r is Record<string, any> => Boolean(r && typeof r === 'object'));
-  if (!rows.length) return { failures };
+  if (input.skillId.endsWith('xhs-video')) checkXhsNotes(input.params, input.tables, failures);
+  if (!rows.length) return { failures: [...new Set(failures)] };
 
   const isAction = /action/i.test(input.skillId);
   const isMonitor = /monitor/i.test(input.skillId);
   const target = Number(input.params.end_num ?? input.params.targetCount ?? input.params.target_count);
-  if (!isAction && !isMonitor && Number.isFinite(target) && target > 0 && rows.length > target) {
-    failures.push('本轮入库数超过目标');
+  const authorKey = (r: Record<string, any>) => xhsLinkId(r.author_url, true) || norm(r.user_id || r.author_id || r.uid);
+  const xhsAuthors = input.skillId.endsWith('xhs-keyword-author');
+  const count = xhsAuthors ? new Set(rows.map(authorKey).filter(Boolean)).size : rows.length;
+  if (!isAction && !isMonitor && Number.isFinite(target) && target > 0 && count > target) {
+    failures.push(xhsAuthors ? '独立作者数超过目标（' + count + '/' + target + '）' : '本轮入库数超过目标');
   }
 
   const rawKws = input.params.kw ?? input.params.keywords;
@@ -915,7 +1123,7 @@ export function checkSocialOutcome(input: {
   if (dedupOn && /keyword-(author|user)/i.test(input.skillId)) {
     const seen = new Set<string>();
     for (const r of rows) {
-      const id = String(r.user_id || r.unique_id || r.user_key || r.uid || r.author_url || '').trim();
+      const id = xhsAuthors ? authorKey(r) : String(r.user_id || r.unique_id || r.user_key || r.uid || r.author_url || '').trim();
       if (!id) continue;
       if (seen.has(id)) {
         failures.push('开启去重后仍出现重复用户');
